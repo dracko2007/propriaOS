@@ -1,0 +1,8 @@
+#!/bin/sh
+# Propria OS (Etapa 6): espelha o ota.log para a corrente de
+# eventos (dados/.sistema/eventos.log): atualizacoes aplicadas e
+# rollbacks do aplicador viram elos da corrente, uma unica vez
+# (offset guardado em .sistema/eventos-ota.offset).
+[ -f /opt/propria/sistema/evento.py ] || exit 0
+python3 /opt/propria/sistema/evento.py espelhar >/dev/null 2>&1
+echo "eventos: ota.log espelhado para a corrente de eventos"

@@ -1,0 +1,7 @@
+5/6
+OK: fix4: shell abriu
+OK: fix4: root por sonda
+OK: fix4: sessao de pe (barra localizada)
+OK: fix4: tema VINHO persistiu apos reboot
+FALHOU: fix4: bridge (instalado pela Central) presente
+OK: fix4: ux.conf persistido

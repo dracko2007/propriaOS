@@ -1,0 +1,1 @@
+{"packages": [{"pkg": {"name": "busybox", "secfixes": {"99.0-r0": ["CVE-2099-0001", "CVE-2099-0002"]}}}]}

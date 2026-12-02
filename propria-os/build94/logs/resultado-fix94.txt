@@ -1,0 +1,15 @@
+8/14
+OK: fix: shell abriu
+OK: fix: root por sonda
+OK: fix: motor corrigido aplicado no disco
+OK: diag: painel responde login pelo guest
+FALHOU: fix: barra no RODAPE (faixa clara embaixo >> topo)
+OK: fix: screenshot menu gravado
+OK: fix: barra no rodape COM app Fotos aberto
+FALHOU: central: vlan INSTALADO pela Central (apk info confirma)
+FALHOU: config: barra com a paleta VINHO apos salvar
+FALHOU: config: ux.conf gravado (tema=vinho, segundos=nao)
+OK: fix2: shell abriu
+FALHOU: fix2: tema vinho PERSISTIU apos reboot
+OK: fix2: root por sonda
+FALHOU: fix2: vlan continua instalado apos reboot

@@ -1,0 +1,11 @@
+TaskBarAtBottom=1
+# Propria OS 8.9: a barra visivel e a do desktop em Propria; a do
+# IceWM fica escondida (ele segue como gerenciador de janelas).
+ShowTaskBar=0
+TaskBarShowStartMenu=1
+TaskBarShowWindowListMenu=0
+TaskBarShowWorkspaces=0
+ShowClock=1
+TimeFormat="%H:%M"
+DesktopWinMenu=1
+FocusMode=1

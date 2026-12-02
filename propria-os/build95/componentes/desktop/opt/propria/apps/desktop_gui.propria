@@ -1,0 +1,132 @@
+# Desktop Propria - prototipo da area de trabalho 100% em Propria
+# (motor v9.2, passo 3 da GUI - ver GUI.md e ROADMAP.md).
+#
+# E uma miniatura do futuro desktop do Propria OS, estilo barra do
+# Windows XP, usando so as primitivas dos passos 1-3:
+#   - janela de trabalho em tela cheia (1280x800) com icones;
+#   - barra inferior de 40px (janela propria, posicionada com a
+#     posicao() da v9.2) com o botao Iniciar a esquerda, o estado
+#     "NAS pronto" e o relogio (data + hora) a direita, atualizado
+#     a cada segundo pelo temporizador + mudar_texto;
+#   - menu Iniciar: janela que abre sobre a barra com a lista de
+#     apps (Terminal, Firefox, Arquivos, Torrent, Painel do NAS,
+#     Monitor); escolher um item lanca o app e fecha o menu.
+#
+# Lancar de verdade usa executar_cmd com um truque de destacamento:
+# o executar_cmd espera o filho terminar, e um lancador de desktop
+# nao pode esperar - entao o app sobe via "/bin/sh -c '<cmd> &" com
+# a saida desviada, e o sh sai na hora soltando o app.
+#
+# MODO DE TESTE: com a variavel de ambiente PROPRIA_DESKTOP_TESTE
+# definida, nada e executado: cada lancamento grava o nome do app em
+# "marcador-desktop.txt" e cada segundo do relogio grava o texto do
+# relogio em "marcador-relogio.txt" (e assim que o
+# testes/gui-v9/testar-gui3.sh confere tudo sem abrir app nenhum).
+#
+# Rode com o motor C numa sessao grafica (ou Xvfb):
+#   ./motor-c/propria-c apps/desktop_gui.propria
+
+funcao agora_formatado() {
+    # agora() devolve "AAAA-MM-DD HH:MM:SS"; vira "DD/MM/AAAA  HH:MM:SS"
+    seja partes = dividir(agora(), " ")
+    seja d = dividir(partes[0], "-")
+    retorne d[2] + "/" + d[1] + "/" + d[0] + "  " + partes[1]
+}
+
+funcao tique() {
+    seja txt = agora_formatado()
+    mudar_texto(relogio, txt)
+    se teste {
+        salvar("marcador-relogio.txt", txt)
+    }
+}
+
+funcao lancar(nome_app, comando) {
+    se teste {
+        salvar("marcador-desktop.txt", nome_app)
+        mostre "teste: lancaria " + nome_app
+    } senao {
+        executar_cmd(["/bin/sh", "-c", comando + " >/dev/null 2>&1 &"])
+        mostre "lancado: " + nome_app
+    }
+}
+
+funcao fechar_menu() {
+    se menu_aberto {
+        fechar(janela_menu)
+        menu_aberto = falso
+    }
+}
+
+funcao ao_escolher_app(item) {
+    se item == "Terminal" {
+        lancar("Terminal", "xterm")
+    }
+    se item == "Firefox" {
+        lancar("Firefox", "firefox-esr")
+    }
+    se item == "Arquivos" {
+        lancar("Arquivos", "pcmanfm")
+    }
+    se item == "Torrent" {
+        lancar("Torrent", "firefox-esr http://127.0.0.1:8080")
+    }
+    se item == "Painel do NAS" {
+        lancar("Painel do NAS", "firefox-esr http://127.0.0.1:8082")
+    }
+    se item == "Monitor" {
+        lancar("Monitor", "xfce4-taskmanager")
+    }
+    fechar_menu()
+}
+
+funcao ao_iniciar() {
+    se menu_aberto {
+        fechar_menu()
+    } senao {
+        # O menu nasce em (0, 0) e a posicao() o leva para logo
+        # acima da barra (800 - 40 da barra - 124 do menu = 636).
+        janela_menu = janela("Menu Iniciar", 220, 124)
+        posicao(janela_menu, 0, 636)
+        lista(janela_menu, ["Terminal", "Firefox", "Arquivos", "Torrent", "Painel do NAS", "Monitor"], 4, 4, 212, 116, ao_escolher_app)
+        menu_aberto = verdadeiro
+    }
+}
+
+funcao ao_icone_arquivos() {
+    lancar("Arquivos", "pcmanfm")
+}
+
+funcao ao_icone_terminal() {
+    lancar("Terminal", "xterm")
+}
+
+funcao ao_encerrar() {
+    fechar_menu()
+    fechar(barra)
+    fechar(area)
+}
+
+# ---- montagem da tela ----
+seja teste = ambiente("PROPRIA_DESKTOP_TESTE") != ""
+seja menu_aberto = falso
+seja janela_menu = 0
+
+# Janela de trabalho: a tela inteira; a barra cobre a faixa de baixo.
+seja area = janela("Desktop Propria", 1280, 800)
+rotulo(area, "Propria OS - area de trabalho (prototipo em Propria)", 24, 28)
+botao(area, "Arquivos", 24, 64, ao_icone_arquivos)
+botao(area, "Terminal", 24, 104, ao_icone_terminal)
+botao(area, "Encerrar", 24, 700, ao_encerrar)
+
+# Barra inferior estilo XP: janela propria de 40px no rodape.
+seja barra = janela("Barra Propria", 1280, 40)
+posicao(barra, 0, 760)
+botao(barra, "Iniciar", 8, 5, ao_iniciar)
+rotulo(barra, "NAS pronto", 140, 13)
+seja relogio = rotulo(barra, "", 1065, 13)
+
+temporizador(1000, tique)
+tique()
+mostrar(area)
+mostre "desktop encerrado"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Propria OS: compartilhamento SMB (Samba) sobre o disco de dados.
+# Sem o disco montado, nao inicia (nada de compartilhar a RAM).
+mountpoint -q /opt/propria/dados || { echo "samba: disco de dados NAO montado; nao iniciado"; exit 1; }
+mkdir -p /var/run/samba /var/lib/samba/private /var/cache/samba /var/log/samba /opt/propria/dados/.config
+# Banco de senhas SMB no disco de dados (persiste entre boots). Na
+# primeira vez ele nasce com uma senha ALEATORIA desconhecida - nao
+# ha senha de fabrica; o assistente de primeira inicializacao e
+# quem define a senha (aplicar-senha.sh atualiza o mesmo banco).
+if [ ! -f /opt/propria/dados/.config/passdb.tdb ]; then
+  RAND=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]')
+  printf '%s\n%s\n' "$RAND" "$RAND" | smbpasswd -a -s nas
+fi
+smbd
+nmbd
+echo "samba iniciado (compartilhamento: \\\\PROPRIAOS\\dados)"

@@ -1,0 +1,250 @@
+=== servidor.sh Sun Nov 29 22:01:35 UTC 2026 ===
+server: instalando pacotes do xrdp deste boot...
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/main: temporary error (try again later)
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/community: temporary error (try again later)
+(1/73) Upgrading zlib (1.3.2-r1 -> 1.4-r0)
+(2/73) Installing ncurses-terminfo-base (6.5_p20241006-r3)
+(3/73) Installing libncursesw (6.5_p20241006-r3)
+(4/73) Installing readline (8.2.13-r0)
+(5/73) Installing bash (5.2.37-r0)
+Executing bash-5.2.37-r0.post-install
+(6/73) Installing brotli-libs (1.1.1-r0)
+(7/73) Installing libbz2 (1.0.8-r6)
+(8/73) Installing libpng (1.6.59-r0)
+(9/73) Installing freetype (2.13.3-r0)
+(10/73) Installing fuse-common (3.16.2-r1)
+(11/73) Installing fuse (2.9.9-r6)
+(12/73) Installing gmp (6.3.0-r2)
+(13/73) Installing nettle (3.10.2-r0)
+(14/73) Installing libunistring (1.2-r0)
+(15/73) Installing libidn2 (2.3.7-r0)
+(16/73) Installing libffi (3.8.2-r0)
+(17/73) Installing libtasn1 (4.21.0-r0)
+(18/73) Installing p11-kit (0.26.2-r0)
+(19/73) Installing gnutls (3.8.14-r0)
+(20/73) Installing hwdata-pci (0.393-r0)
+(21/73) Installing libmd (1.1.0-r0)
+(22/73) Installing libbsd (0.12.2-r0)
+(23/73) Installing libpciaccess (0.18.1-r0)
+(24/73) Installing libdrm (2.4.123-r1)
+(25/73) Installing zstd-libs (1.6.0-r1)
+(26/73) Installing libelf (0.191-r0)
+(27/73) Installing libexpat (2.11.0-r0)
+(28/73) Installing libfontenc (1.1.10-r0)
+(29/73) Installing libgcc (14.2.0-r4)
+(30/73) Installing libice (1.1.1-r6)
+(31/73) Installing libjpeg-turbo (3.0.4-r0)
+(32/73) Installing libuuid (2.40.4-r1)
+(33/73) Installing libsm (1.2.4-r4)
+(34/73) Installing libstdc++ (14.2.0-r4)
+(35/73) Installing libturbojpeg (3.0.4-r0)
+(36/73) Installing libxau (1.0.11-r4)
+(37/73) Installing libxdmcp (1.1.5-r1)
+(38/73) Installing libxcb (1.16.1-r0)
+(39/73) Installing libx11 (1.8.10-r0)
+(40/73) Installing libxdamage (1.1.6-r5)
+(41/73) Installing libxext (1.3.6-r2)
+(42/73) Installing libxfixes (6.0.1-r4)
+(43/73) Installing libxfont2 (2.0.7-r0)
+(44/73) Installing libxkbfile (1.1.3-r0)
+(45/73) Installing xz-libs (5.8.4-r0)
+(46/73) Installing libxml2 (2.13.9-r1)
+(47/73) Installing libxt (1.3.1-r0)
+(48/73) Installing libxmu (1.2.1-r0)
+(49/73) Installing libxrender (0.9.11-r5)
+(50/73) Installing libxrandr (1.5.4-r1)
+(51/73) Installing libxshmfence (1.3.2-r6)
+(52/73) Installing libxtst (1.2.5-r0)
+(53/73) Installing libxxf86vm (1.1.5-r6)
+(54/73) Installing skalibs-libs (2.14.3.0-r0)
+(55/73) Installing utmps-libs (0.1.2.3-r2)
+(56/73) Installing linux-pam (1.6.1-r1)
+(57/73) Installing llvm19-libs (19.1.4-r1)
+(58/73) Installing mcookie (2.40.4-r1)
+(59/73) Installing mesa-glapi (24.2.8-r0)
+(60/73) Installing mesa (24.2.8-r0)
+(61/73) Installing mesa-gl (24.2.8-r0)
+(62/73) Installing opus (1.5.2-r1)
+(63/73) Installing perl (5.40.4-r0)
+(64/73) Installing pixman (0.43.4-r1)
+(65/73) Installing xauth (1.1.3-r0)
+(66/73) Installing xmodmap (1.0.11-r1)
+(67/73) Installing xrdb (1.2.2-r0)
+(68/73) Installing xinit (1.4.2-r1)
+(69/73) Installing xkbcomp (1.5.0-r0)
+(70/73) Installing xkeyboard-config (2.43-r0)
+(71/73) Installing tigervnc (1.13.1-r5)
+(72/73) Installing xorgxrdp (0.10.2-r0)
+(73/73) Installing xrdp (0.10.1-r1)
+Executing xrdp-0.10.1-r1.post-install
+
+Generating 2048 bit rsa key...
+
+ssl_gen_key_xrdp1 ok
+
+saving to /etc/xrdp/rsakeys.ini
+
+.........+..+.+......+++++++++++++++++++++++++++++++++++++++*.....+.......+........+....+.........+.....+......+......+....+...+..+...+......+.........+......+.......+...+.....+.........+...+....+.....+...+...+...+......+......+.........+++++++++++++++++++++++++++++++++++++++*...+.++++++
+........+...+....+...+......+......+.....+....+..+....+...+..+......+.......+...+++++++++++++++++++++++++++++++++++++++*....+....+.........+........+....+...........+....+...+.....+.+..+++++++++++++++++++++++++++++++++++++++*..+..+......+...+......+.+.........+........+......+....+.....+...+.............+......+...........+..........+........+.+...........+..........+..+.+...........+......+....+.........+..+...+....+.....+.+.....+......+.+.....+.......+........+.........+.+..............+.+.................+......+....+...........+.......+.........+......+..+...+...............+...+.+.....+......+...+....+..+...+.+......+...+............+......+...+..+....+...+...+..............+....+......+...........+.......+...+...+.........+.....+...+....+.....+..........+...+....................+.+.................+...+......+.............+...............+......++++++
+-----
+Executing busybox-1.37.0-r14.trigger
+OK: 354 MiB in 97 packages
+server: xrdp-sesman iniciado
+server: xrdp ouvindo na porta 3389 (so rede local, pelo firewall)
+server: instalando pacotes do Nextcloud deste boot...
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/main: temporary error (try again later)
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/community: temporary error (try again later)
+(1/53) Installing acl-libs (2.3.2-r1)
+(2/53) Installing aom-libs (3.11.0-r0)
+(3/53) Installing argon2-libs (20190702-r5)
+(4/53) Installing c-ares (1.34.9-r0)
+(5/53) Installing ca-certificates (20261020-r0)
+(6/53) Installing icu-data-en (74.2-r1)
+Executing icu-data-en-74.2-r1.post-install
+*
+* If you need ICU with non-English locales and legacy charset support, install
+* package icu-data-full.
+*
+(7/53) Installing icu-libs (74.2-r1)
+(8/53) Installing libdav1d (1.5.0-r0)
+(9/53) Installing libsharpyuv (1.4.0-r0)
+(10/53) Installing libavif (1.0.4-r0)
+(11/53) Installing nghttp2-libs (1.69.0-r0)
+(12/53) Installing libpsl (0.21.5-r3)
+(13/53) Installing libcurl (8.14.1-r3)
+(14/53) Installing libedit (20240808.3.1-r0)
+(15/53) Installing libsodium (1.0.20-r1)
+(16/53) Installing libwebp (1.4.0-r0)
+(17/53) Installing libxpm (3.5.19-r0)
+(18/53) Installing libzip (1.11.2-r0)
+(19/53) Installing php82-common (8.2.35-r0)
+(20/53) Installing pcre2 (10.43-r1)
+(21/53) Installing php82 (8.2.35-r0)
+(22/53) Installing php82-bcmath (8.2.35-r0)
+(23/53) Installing php82-ctype (8.2.35-r0)
+(24/53) Installing php82-curl (8.2.35-r0)
+(25/53) Installing php82-dom (8.2.35-r0)
+(26/53) Installing php82-gd (8.2.35-r0)
+(27/53) Installing php82-fileinfo (8.2.35-r0)
+(28/53) Installing php82-gmp (8.2.35-r0)
+(29/53) Installing php82-iconv (8.2.35-r0)
+(30/53) Installing php82-intl (8.2.35-r0)
+(31/53) Installing oniguruma (6.9.9-r0)
+(32/53) Installing php82-mbstring (8.2.35-r0)
+(33/53) Installing php82-opcache (8.2.35-r0)
+(34/53) Installing php82-openssl (8.2.35-r0)
+(35/53) Installing php82-pcntl (8.2.35-r0)
+(36/53) Installing php82-posix (8.2.35-r0)
+(37/53) Installing php82-session (8.2.35-r0)
+(38/53) Installing php82-simplexml (8.2.35-r0)
+(39/53) Installing php82-xml (8.2.35-r0)
+(40/53) Installing php82-xmlreader (8.2.35-r0)
+(41/53) Installing php82-xmlwriter (8.2.35-r0)
+(42/53) Installing php82-zip (8.2.35-r0)
+(43/53) Installing nextcloud28 (28.0.14-r0)
+Executing nextcloud28-28.0.14-r0.pre-install
+(44/53) Installing pcre (8.45-r3)
+(45/53) Installing nginx (1.26.3-r5)
+Executing nginx-1.26.3-r5.pre-install
+Executing nginx-1.26.3-r5.post-install
+(46/53) Installing php82-exif (8.2.35-r0)
+(47/53) Installing php82-fpm (8.2.35-r0)
+(48/53) Installing php82-pdo (8.2.35-r0)
+(49/53) Installing sqlite-libs (3.48.0-r4)
+(50/53) Installing php82-pdo_sqlite (8.2.35-r0)
+(51/53) Installing php82-sodium (8.2.35-r0)
+(52/53) Installing php82-sqlite3 (8.2.35-r0)
+(53/53) Installing sqlite (3.48.0-r4)
+Executing busybox-1.37.0-r14.trigger
+Executing ca-certificates-20261020-r0.trigger
+OK: 681 MiB in 150 packages
+server: primeira ativacao do Nextcloud...
+Cannot write into "config" directory!
+This can usually be fixed by giving the web server write access to the config directory.
+
+But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.
+See https://docs.nextcloud.com/server/28/go.php?to=admin-config
+Cannot write into "config" directory!
+This can usually be fixed by giving the web server write access to the config directory.
+
+But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.
+See https://docs.nextcloud.com/server/28/go.php?to=admin-config
+Cannot write into "config" directory!
+This can usually be fixed by giving the web server write access to the config directory.
+
+But, if you prefer to keep config.php file read only, set the option "config_is_read_only" to true in it.
+See https://docs.nextcloud.com/server/28/go.php?to=admin-config
+nextcloud: instalacao concluida (admin em .config/nextcloud-admin.txt)
+server: Nextcloud instalado
+server: php-fpm82 iniciado (127.0.0.1:9000)
+nginx: [emerg] open() "/opt/propria/sistema/server/fastcgi_params" failed (2: No such file or directory) in /opt/propria/sistema/server/nginx.conf:36
+server: nginx do Nextcloud ouvindo na porta 8083 (so rede local)
+=== servidor.sh fim Sun Nov 29 22:03:10 UTC 2026 ===
+=== servidor.sh Sun Nov 29 22:09:22 UTC 2026 ===
+server: instalando pacotes do xrdp deste boot...
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/main: temporary error (try again later)
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/community: temporary error (try again later)
+(1/73) Upgrading zlib (1.3.2-r1 -> 1.4-r0)
+(2/73) Installing ncurses-terminfo-base (6.5_p20241006-r3)
+(3/73) Installing libncursesw (6.5_p20241006-r3)
+(4/73) Installing readline (8.2.13-r0)
+(5/73) Installing bash (5.2.37-r0)
+Executing bash-5.2.37-r0.post-install
+(6/73) Installing brotli-libs (1.1.1-r0)
+(7/73) Installing libbz2 (1.0.8-r6)
+(8/73) Installing libpng (1.6.59-r0)
+(9/73) Installing freetype (2.13.3-r0)
+(10/73) Installing fuse-common (3.16.2-r1)
+(11/73) Installing fuse (2.9.9-r6)
+(12/73) Installing gmp (6.3.0-r2)
+(13/73) Installing nettle (3.10.2-r0)
+(14/73) Installing libunistring (1.2-r0)
+(15/73) Installing libidn2 (2.3.7-r0)
+(16/73) Installing libffi (3.8.2-r0)
+(17/73) Installing libtasn1 (4.21.0-r0)
+(18/73) Installing p11-kit (0.26.2-r0)
+(19/73) Installing gnutls (3.8.14-r0)
+(20/73) Installing hwdata-pci (0.393-r0)
+(21/73) Installing libmd (1.1.0-r0)
+(22/73) Installing libbsd (0.12.2-r0)
+(23/73) Installing libpciaccess (0.18.1-r0)
+(24/73) Installing libdrm (2.4.123-r1)
+(25/73) Installing zstd-libs (1.6.0-r1)
+(26/73) Installing libelf (0.191-r0)
+(27/73) Installing libexpat (2.11.0-r0)
+(28/73) Installing libfontenc (1.1.10-r0)
+(29/73) Installing libgcc (14.2.0-r4)
+(30/73) Installing libice (1.1.1-r6)
+(31/73) Installing libjpeg-turbo (3.0.4-r0)
+(32/73) Installing libuuid (2.40.4-r1)
+(33/73) Installing libsm (1.2.4-r4)
+(34/73) Installing libstdc++ (14.2.0-r4)
+(35/73) Installing libturbojpeg (3.0.4-r0)
+(36/73) Installing libxau (1.0.11-r4)
+(37/73) Installing libxdmcp (1.1.5-r1)
+(38/73) Installing libxcb (1.16.1-r0)
+(39/73) Installing libx11 (1.8.10-r0)
+(40/73) Installing libxdamage (1.1.6-r5)
+(41/73) Installing libxext (1.3.6-r2)
+(42/73) Installing libxfixes (6.0.1-r4)
+(43/73) Installing libxfont2 (2.0.7-r0)
+(44/73) Installing libxkbfile (1.1.3-r0)
+(45/73) Installing xz-libs (5.8.4-r0)
+(46/73) Installing libxml2 (2.13.9-r1)
+(47/73) Installing libxt (1.3.1-r0)
+(48/73) Installing libxmu (1.2.1-r0)
+(49/73) Installing libxrender (0.9.11-r5)
+(50/73) Installing libxrandr (1.5.4-r1)
+(51/73) Installing libxshmfence (1.3.2-r6)
+(52/73) Installing libxtst (1.2.5-r0)
+(53/73) Installing libxxf86vm (1.1.5-r6)
+(54/73) Installing skalibs-libs (2.14.3.0-r0)
+(55/73) Installing utmps-libs (0.1.2.3-r2)
+(56/73) Installing linux-pam (1.6.1-r1)
+(57/73) Installing llvm19-libs (19.1.4-r1)

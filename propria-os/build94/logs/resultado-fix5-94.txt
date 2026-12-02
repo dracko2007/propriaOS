@@ -1,0 +1,4 @@
+2/3
+OK: fix5: shell abriu
+OK: fix5: root por sonda
+FALHOU: fix5: bridge-utils instalado (brctl presente)

@@ -1,0 +1,716 @@
+#!/usr/bin/env python3
+# Propria OS 9.1 - logica do instalador (separada da GUI).
+#
+# Recebe um ARQUIVO DE PLANO (chave=valor) e executa a instalacao:
+# particionar -> formatar -> copiar o sistema -> bootloader ->
+# preparar dados/senha. A GUI (apps/instalador.propria) so monta o
+# plano e acompanha o arquivo de status; o MODO DE TESTE chama este
+# mesmo script com um plano escrito a mao, sem GUI.
+#
+# Plano (chaves):
+#   disco=sdb                    disco alvo (obrigatorio)
+#   modo=livre|encolher          usar o espaco livre | encolher uma
+#                                particao ext existente (a ultima)
+#   particao_encolher=sdb1       (modo encolher) particao ext a encolher
+#   encolher_para_mib=3072       (modo encolher) novo tamanho do fs
+#   raiz_mib=6144                (opcional) tamanho da particao raiz;
+#                                o restante do espaco vira PROPRIA_DADOS
+#   firmware=bios|efi|ambos      (opcional, padrao bios)
+#   confirmar_destruicao=INSTALAR  FLAG OBRIGATORIA (regra dura: sem
+#                                ela, nada destrutivo acontece)
+#   confirmacao=sdb              tem de ser IGUAL ao nome do disco
+#                                (a GUI pede isso digitado)
+#   arquivo_senha=/tmp/.senha    arquivo temporario (modo 600) com a
+#                                senha na 1a linha; e APAGADO logo
+#                                apos a leitura - a senha nunca fica
+#                                em texto puro no disco alvo
+#   status=/tmp/instalador-status.txt  arquivo de status p/ a GUI
+#
+# Particoes criadas no espaco livre (GPT):
+#   [ESP 256MiB FAT - so firmware efi/ambos]
+#   [BIOS boot 1MiB - tipo EF02, p/ o GRUB em GPT]
+#   [raiz ext4 PROPRIA_RAIZ] [dados ext4 PROPRIA_DADOS]
+# Discos com tabela MBR (sem GPT) sao RECUSADOS nesta versao.
+#
+# Fonte da copia do sistema: o rootfs LIVE em execucao (a arvore que
+# o boot live montou: base Alpine + overlay ja aplicados), excluindo
+# /proc /sys /dev /run /tmp /media /mnt /.modloop e o conteudo de
+# /opt/propria/dados. /lib/modules e /lib/firmware, que no live sao
+# links para o modloop, sao copiados como arvores reais.
+# Kernel/initramfs: payload da imagem (/opt/propria/instalador/
+# payload/), verbatim da ISO - o init do initramfs stock da Alpine
+# ja sabe bootar com root=UUID=... (modo disco).
+import os
+import re
+import struct
+import subprocess
+import sys
+import uuid
+import zlib
+
+PAYLOAD = "/opt/propria/instalador/payload"
+MNT_RAIZ = "/mnt/propria-alvo"
+MNT_DADOS = "/mnt/propria-alvo-dados"
+MNT_ESP = "/mnt/propria-alvo-esp"
+SETOR = 512
+MIB = 2048  # setores de 512B por MiB
+TIPO_LINUX = uuid.UUID("0fc63daf-8483-4772-8e79-3d69d8477de4")
+TIPO_BIOS = uuid.UUID("21686148-6449-6e6f-744e-656564454649")
+TIPO_ESP = uuid.UUID("c12a7328-f81f-11d2-ba4b-00a0c93ec93b")
+
+STATUS = "/tmp/instalador-status.txt"
+LOG = []
+
+
+def status(msg):
+    LOG.append(msg)
+    try:
+        with open(STATUS, "w") as f:
+            f.write(msg + "\n")
+    except OSError:
+        pass
+    print(msg, flush=True)
+
+
+def run(cmd, **kw):
+    print("+ " + " ".join(cmd), flush=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if r.stdout:
+        print(r.stdout, flush=True)
+    if r.returncode != 0:
+        raise RuntimeError("comando falhou (%d): %s :: %s" %
+                           (r.returncode, " ".join(cmd),
+                            (r.stderr or "")[-400:]))
+    return r.stdout
+
+
+def ler_plano(caminho):
+    plano = {}
+    with open(caminho) as f:
+        for linha in f:
+            linha = linha.strip()
+            if not linha or linha.startswith("#") or "=" not in linha:
+                continue
+            k, v = linha.split("=", 1)
+            plano[k.strip()] = v.strip()
+    return plano
+
+
+# ---------------- GPT (mesma familia de codigo do expandir.py) ----
+def ler_gpt(dev):
+    with open(dev, "rb") as f:
+        f.seek(512)
+        hdr = f.read(512)
+        if hdr[:8] != b"EFI PART":
+            return None
+        hsize = struct.unpack_from("<I", hdr, 12)[0]
+        nent = struct.unpack_from("<I", hdr, 80)[0]
+        esize = struct.unpack_from("<I", hdr, 84)[0]
+        ultimo = struct.unpack_from("<Q", hdr, 48)[0]
+        f.seek(2 * 512)
+        raw = f.read(nent * esize)
+    parts = []
+    for i in range(nent):
+        e = raw[i * esize:(i + 1) * esize]
+        if e[:16] == b"\x00" * 16:
+            continue
+        tipo = uuid.UUID(bytes_le=e[:16])
+        first, last = struct.unpack_from("<QQ", e, 32)
+        nome = e[56:128].decode("utf-16-le", "replace").rstrip("\x00")
+        parts.append({"idx": i, "tipo": tipo, "first": first,
+                      "last": last, "nome": nome, "raw": bytearray(e)})
+    return {"hdr": bytearray(hdr), "hsize": hsize, "nent": nent,
+            "esize": esize, "ultimo": ultimo, "parts": parts,
+            "raw": bytearray(raw)}
+
+
+def escrever_gpt(dev, gpt):
+    nent, esize = gpt["nent"], gpt["esize"]
+    raw = gpt["raw"]
+    crc_e = zlib.crc32(bytes(raw)) & 0xFFFFFFFF
+    total = tamanho_disco(dev)
+    backup_lba = total - 1
+    backup_arr = backup_lba - (nent * esize) // 512
+    hdr = bytearray(gpt["hdr"])
+    struct.pack_into("<Q", hdr, 32, backup_lba)
+    struct.pack_into("<Q", hdr, 48, backup_lba - (nent * esize) // 512 - 1)
+    struct.pack_into("<Q", hdr, 72, 2)
+    struct.pack_into("<I", hdr, 88, crc_e)
+    struct.pack_into("<I", hdr, 16, 0)
+    struct.pack_into("<I", hdr, 16,
+                     zlib.crc32(bytes(hdr[:gpt["hsize"]])) & 0xFFFFFFFF)
+    bhdr = bytearray(hdr)
+    struct.pack_into("<Q", bhdr, 24, backup_lba)
+    struct.pack_into("<Q", bhdr, 32, 1)
+    struct.pack_into("<Q", bhdr, 72, backup_arr)
+    struct.pack_into("<I", bhdr, 16, 0)
+    struct.pack_into("<I", bhdr, 16,
+                     zlib.crc32(bytes(bhdr[:gpt["hsize"]])) & 0xFFFFFFFF)
+    with open(dev, "r+b") as f:
+        f.seek(2 * 512)
+        f.write(bytes(raw))
+        f.seek(512)
+        f.write(bytes(hdr))
+        f.seek(backup_arr * 512)
+        f.write(bytes(raw))
+        f.seek(backup_lba * 512)
+        f.write(bytes(bhdr))
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def gpt_novo(dev):
+    total = tamanho_disco(dev)
+    nent, esize = 128, 128
+    hdr = bytearray(512)
+    hdr[:8] = b"EFI PART"
+    struct.pack_into("<I", hdr, 8, 0x00010000)
+    struct.pack_into("<I", hdr, 12, 92)
+    struct.pack_into("<Q", hdr, 24, 1)
+    struct.pack_into("<Q", hdr, 32, total - 1)
+    struct.pack_into("<Q", hdr, 40, 34)
+    struct.pack_into("<Q", hdr, 48, total - 34)
+    hdr[56:72] = uuid.uuid4().bytes_le
+    struct.pack_into("<Q", hdr, 72, 2)
+    struct.pack_into("<I", hdr, 80, nent)
+    struct.pack_into("<I", hdr, 84, esize)
+    gpt = {"hdr": hdr, "hsize": 92, "nent": nent, "esize": esize,
+           "ultimo": total - 34, "parts": [],
+           "raw": bytearray(nent * esize)}
+    # MBR protetivo
+    with open(dev, "r+b") as f:
+        mbr = bytearray(512)
+        ent = bytearray(16)
+        ent[4] = 0xEE
+        struct.pack_into("<II", ent, 8, 1, min(total - 1, 0xFFFFFFFF))
+        mbr[446:462] = ent
+        mbr[510:512] = b"\x55\xaa"
+        f.seek(0)
+        f.write(bytes(mbr))
+    return gpt
+
+
+def gpt_adicionar(gpt, tipo, first, last, nome):
+    esize = gpt["esize"]
+    for i in range(gpt["nent"]):
+        off = i * esize
+        if gpt["raw"][off:off + 16] == b"\x00" * 16:
+            e = bytearray(esize)
+            e[0:16] = tipo.bytes_le
+            e[16:32] = uuid.uuid4().bytes_le
+            struct.pack_into("<QQQ", e, 32, first, last, 0)
+            n = nome.encode("utf-16-le")
+            e[56:56 + len(n)] = n
+            gpt["raw"][off:off + esize] = e
+            gpt["parts"].append({"idx": i, "tipo": tipo, "first": first,
+                                  "last": last, "nome": nome,
+                                  "raw": e})
+            return i
+    raise RuntimeError("GPT sem entrada livre")
+
+
+def tamanho_disco(dev):
+    # /sys/class/block/<nome>/size em setores de 512B
+    nome = os.path.basename(dev)
+    with open("/sys/class/block/%s/size" % nome) as f:
+        return int(f.read().strip())
+
+
+def nome_part(disco, n):
+    if disco[-1].isdigit():
+        return "%sp%d" % (disco, n)
+    return "%s%d" % (disco, n)
+
+
+def discos_proibidos():
+    """Discos de BOOT do live: pais das montagens /media/* (a midia
+    de boot) - e so eles. NAO entra o disco da particao de dados
+    montada: com dois PROPRIA_DADOS no sistema (o do live e o de
+    uma instalacao a recuperar), o 00-dados pode montar a dados do
+    OUTRO disco - e a recuperacao precisa justamente desse disco.
+    Quem protege cada modo e a checagem especifica em main()."""
+    proib = set()
+    try:
+        with open("/proc/mounts") as f:
+            mounts = f.read()
+    except OSError:
+        mounts = ""
+    for linha in mounts.splitlines():
+        campos = linha.split()
+        if len(campos) >= 2 and campos[0].startswith("/dev/") and \
+                campos[1].startswith("/media/"):
+            proib.add(disco_pai(campos[0]))
+    proib.discard(None)
+    return proib
+
+
+def particoes_montadas(disco):
+    """Dispositivos do disco que estao montados agora."""
+    mont = []
+    try:
+        with open("/proc/mounts") as f:
+            for linha in f:
+                dev = linha.split()[0]
+                if dev.startswith("/dev/") and \
+                        disco_pai(dev) == disco:
+                    mont.append(dev)
+    except OSError:
+        pass
+    return mont
+
+
+def disco_pai(dev):
+    p = os.path.realpath("/sys/class/block/" + os.path.basename(dev))
+    pai = os.path.basename(os.path.dirname(p))
+    return pai if pai != "block" else os.path.basename(dev)
+
+
+def blkid_campo(dev, campo):
+    # O blkid do busybox (guest) ignora -s/-o value e imprime a
+    # linha inteira (/dev/x: LABEL=".." UUID=".." TYPE=".."):
+    # extrai o campo por expressao regular da saida padrao.
+    r = subprocess.run(["blkid", dev], capture_output=True, text=True)
+    m = re.search(campo + r'="([^"]*)"', r.stdout or "")
+    return m.group(1) if m else ""
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("uso: instalar.py <plano>")
+        return 2
+    plano = ler_plano(sys.argv[1])
+    global STATUS
+    STATUS = plano.get("status", STATUS)
+    senha = ""
+    arq_senha = plano.get("arquivo_senha", "")
+    if arq_senha and os.path.exists(arq_senha):
+        with open(arq_senha) as f:
+            senha = f.readline().rstrip("\n")
+        # Regra dura: a senha nao fica em texto puro em arquivo
+        # nenhum - leu, apagou (o plano em si ja foi lido tambem).
+        os.unlink(arq_senha)
+    try:
+        os.unlink(sys.argv[1])
+    except OSError:
+        pass
+
+    disco = plano.get("disco", "")
+    modo = plano.get("modo", "livre")
+    firmware = plano.get("firmware", "bios")
+    # --- validacoes (nada destrutivo antes destas checagens) ---
+    if plano.get("confirmacao") != disco or not disco:
+        status("ERRO: confirmacao digitada nao confere com o disco")
+        return 1
+    dev = "/dev/" + disco
+    if not os.path.exists(dev):
+        status("ERRO: disco %s nao existe" % dev)
+        return 1
+    if disco in discos_proibidos() and \
+            plano.get("permitir_disco_boot") != "sim":
+        status("ERRO: %s e o disco de boot/sistema - recusado" % disco)
+        return 1
+    if modo == "recuperacao":
+        return executar_recuperacao(plano, disco, dev)
+    # Instalar REPARTICIONA o disco: nenhuma particao dele pode
+    # estar montada (a dados de uma instalacao vizinha pode ter
+    # sido montada pelo live, por exemplo).
+    mont = particoes_montadas(disco)
+    if mont:
+        status("ERRO: %s tem particao montada (%s) - recusado "
+               "para instalacao" % (disco, ", ".join(mont)))
+        return 1
+    if plano.get("confirmar_destruicao") != "INSTALAR":
+        status("ERRO: plano sem a flag confirmar_destruicao=INSTALAR")
+        return 1
+    if not senha:
+        status("ERRO: senha nao fornecida (arquivo_senha)")
+        return 1
+
+    status("FASE: particionando %s (modo %s)" % (disco, modo))
+    gpt = ler_gpt(dev)
+    if gpt is None:
+        # Sem GPT: so aceita disco vazio (sem assinatura MBR util)
+        with open(dev, "rb") as f:
+            f.seek(446)
+            mbr = f.read(64)
+        if any(mbr[i * 16 + 4] != 0 for i in range(4)):
+            status("ERRO: disco com tabela MBR (sem GPT) nao "
+                   "suportado nesta versao do instalador")
+            return 1
+        gpt = gpt_novo(dev)
+
+    if modo == "encolher":
+        alvo = plano.get("particao_encolher", "")
+        part = None
+        for p in gpt["parts"]:
+            # casa pelo nome do dispositivo
+            n = p["idx"] + 1
+            if nome_part(disco, n) == alvo:
+                part = p
+        if part is None:
+            status("ERRO: particao %s nao encontrada" % alvo)
+            return 1
+        ultima = max(p["last"] for p in gpt["parts"])
+        if part["last"] != ultima:
+            status("ERRO: encolher so e suportado na ultima particao")
+            return 1
+        pdev = "/dev/" + alvo
+        if blkid_campo(pdev, "TYPE") not in ("ext2", "ext3", "ext4"):
+            status("ERRO: %s nao e ext2/3/4" % alvo)
+            return 1
+        novo_mib = int(plano.get("encolher_para_mib", "0"))
+        if novo_mib <= 0:
+            status("ERRO: encolher_para_mib invalido")
+            return 1
+        status("FASE: encolhendo %s para %d MiB" % (alvo, novo_mib))
+        subprocess.run(["e2fsck", "-f", "-y", pdev],
+                       capture_output=True, text=True)
+        run(["resize2fs", pdev, "%dM" % novo_mib])
+        # novo fim da particao = inicio + tamanho do fs (alinhado)
+        bs = 4096
+        out = subprocess.run(["dumpe2fs", "-h", pdev],
+                             capture_output=True, text=True).stdout
+        blocos = 0
+        for linha in out.splitlines():
+            if linha.startswith("Block count:"):
+                blocos = int(linha.split(":")[1])
+            if linha.startswith("Block size:"):
+                bs = int(linha.split(":")[1])
+        fs_setores = (blocos * bs) // 512
+        novo_last = part["first"] + fs_setores - 1
+        novo_last = ((novo_last + MIB) // MIB) * MIB - 1
+        esize = gpt["esize"]
+        off = part["idx"] * esize
+        struct.pack_into("<Q", gpt["raw"], off + 40, novo_last)
+        part["last"] = novo_last
+
+    # --- espaco livre: do fim da ultima particao ate o fim util ---
+    usado_ate = 33
+    for p in gpt["parts"]:
+        usado_ate = max(usado_ate, p["last"])
+    gap_ini = ((usado_ate + MIB) // MIB) * MIB
+    gap_fim = gpt["ultimo"]
+    livre_mib = (gap_fim - gap_ini + 1) // MIB
+    raiz_mib = int(plano.get("raiz_mib", "6144"))
+    esp_mib = 256 if firmware in ("efi", "ambos") else 0
+    precisa = esp_mib + 1 + raiz_mib + 1024
+    if livre_mib < 3072 + esp_mib + 1 + 1024:
+        status("ERRO: espaco livre insuficiente (%d MiB)" % livre_mib)
+        return 1
+    if livre_mib < precisa:
+        raiz_mib = livre_mib - esp_mib - 1 - 1024
+    dados_mib = livre_mib - esp_mib - 1 - raiz_mib
+
+    pos = gap_ini
+    novas = {}
+    if esp_mib:
+        gpt_adicionar(gpt, TIPO_ESP, pos, pos + esp_mib * MIB - 1, "ESP")
+        novas["esp"] = (pos, pos + esp_mib * MIB - 1)
+        pos += esp_mib * MIB
+    gpt_adicionar(gpt, TIPO_BIOS, pos, pos + MIB - 1, "BIOSBOOT")
+    novas["bios"] = (pos, pos + MIB - 1)
+    pos += MIB
+    gpt_adicionar(gpt, TIPO_LINUX, pos, pos + raiz_mib * MIB - 1,
+                  "PROPRIA_RAIZ")
+    novas["raiz"] = (pos, pos + raiz_mib * MIB - 1)
+    pos += raiz_mib * MIB
+    gpt_adicionar(gpt, TIPO_LINUX, pos, gap_fim, "PROPRIA_DADOS")
+    novas["dados"] = (pos, gap_fim)
+    escrever_gpt(dev, gpt)
+    run(["partprobe", dev])
+    run(["sync"])
+    # numeros das particoes novas (ordem das entradas GPT)
+    ordem = {}
+    gpt2 = ler_gpt(dev)
+    for p in gpt2["parts"]:
+        ordem[p["nome"]] = nome_part(disco, p["idx"] + 1)
+    dev_raiz = "/dev/" + ordem["PROPRIA_RAIZ"]
+    dev_dados = "/dev/" + ordem["PROPRIA_DADOS"]
+    dev_esp = "/dev/" + ordem["ESP"] if "ESP" in ordem else None
+    for d in (dev_raiz, dev_dados):
+        if not os.path.exists(d):
+            status("ERRO: %s nao apareceu apos particionar" % d)
+            return 1
+
+    status("FASE: formatando (raiz %d MiB, dados %d MiB)" %
+           (raiz_mib, dados_mib))
+    run(["mkfs.ext4", "-q", "-F", "-L", "PROPRIA_RAIZ", dev_raiz])
+    run(["mkfs.ext4", "-q", "-F", "-L", "PROPRIA_DADOS", dev_dados])
+    if dev_esp:
+        run(["mkfs.vfat", "-F", "32", "-n", "ESP", dev_esp])
+    uuid_raiz = blkid_campo(dev_raiz, "UUID")
+
+    status("FASE: copiando o sistema (pode demorar)")
+    for m in (MNT_RAIZ, MNT_DADOS, MNT_ESP):
+        os.makedirs(m, exist_ok=True)
+    run(["mount", dev_raiz, MNT_RAIZ])
+    run(["mount", dev_dados, MNT_DADOS])
+    try:
+        copiar_sistema(MNT_RAIZ)
+        status("FASE: preparando a particao de dados")
+        preparar_dados(MNT_DADOS)
+        status("FASE: instalando o bootloader (GRUB)")
+        instalar_grub(disco, dev_esp, uuid_raiz)
+        status("FASE: aplicando a senha no sistema instalado")
+        env = dict(os.environ)
+        env["PROPRIA_BASE_DADOS"] = MNT_DADOS
+        env["PROPRIA_MODO_ALVO"] = "1"
+        r = subprocess.run(
+            ["sh", MNT_RAIZ + "/opt/propria/sistema/aplicar-senha.sh"],
+            input=senha + "\n", capture_output=True, text=True, env=env)
+        print(r.stdout, flush=True)
+        if r.returncode != 0:
+            raise RuntimeError("aplicar-senha (alvo) falhou: " +
+                               (r.stderr or "")[-300:])
+        senha = ""
+        # log da instalacao na particao de dados do alvo (sem senha)
+        try:
+            with open(MNT_DADOS + "/.config/instalacao.log", "w") as f:
+                f.write("\n".join(LOG) + "\n")
+        except OSError:
+            pass
+    finally:
+        subprocess.run(["umount", MNT_DADOS], capture_output=True)
+        subprocess.run(["umount", MNT_RAIZ], capture_output=True)
+        if dev_esp:
+            subprocess.run(["umount", MNT_ESP], capture_output=True)
+    run(["sync"])
+    status("CONCLUIDO: Propria OS instalado em %s - remova a midia "
+           "de instalacao e reinicie pelo disco" % disco)
+    return 0
+
+
+def executar_recuperacao(plano, disco, dev):
+    """MODO RECUPERACAO (resgate) - adicao da Etapa 4.
+
+    Faz DUAS coisas e nada alem delas:
+      1. restaura a BASE do sistema: recopia a arvore do sistema
+         (a mesma fonte da instalacao) sobre a particao RAIZ da
+         instalacao existente;
+      2. repara o boot: regenera o grub.cfg e reinstala o GRUB
+         (mesmos comandos/payload da instalacao).
+    INTOCAVEIS por contrato: a particao PROPRIA_DADOS (nem sequer e
+    montada: senhas, .sistema/componentes e arquivos do usuario
+    ficam como estao - no boot seguinte o sombreamento reaplica os
+    componentes OTA sobre a base restaurada) e as demais particoes
+    do disco (o outro sistema). Nao formata nada, nao roda o
+    assistente/aplicar-senha, nao apaga a marca senha-definida.
+    PRESERVA da instalacao existente (gerados na instalacao, sao
+    especificos daquela maquina): /etc/fstab e /etc/hostname. O
+    grub.cfg NAO e preservado - e justamente um dos suspeitos do
+    estrago; ele e REGENERADO a partir do UUID descoberto da
+    particao raiz. Kernel/initramfs voltam do payload (restaura
+    kernel apagado/estragado).
+    """
+    status("FASE: recuperacao em %s - procurando a instalacao" % disco)
+    gpt = ler_gpt(dev)
+    if gpt is None:
+        status("ERRO: disco sem GPT - nenhuma instalacao Propria "
+               "reconhecida")
+        return 1
+    dev_raiz = dev_dados = dev_esp = None
+    for p in gpt["parts"]:
+        nd = "/dev/" + nome_part(disco, p["idx"] + 1)
+        if p["nome"] == "PROPRIA_RAIZ":
+            dev_raiz = nd
+        elif p["nome"] == "PROPRIA_DADOS":
+            dev_dados = nd
+        elif p["nome"] == "ESP":
+            dev_esp = nd
+    if dev_raiz is None:
+        # reserva: pelo rotulo do sistema de arquivos
+        for p in gpt["parts"]:
+            nd = "/dev/" + nome_part(disco, p["idx"] + 1)
+            if blkid_campo(nd, "LABEL") == "PROPRIA_RAIZ":
+                dev_raiz = nd
+            if blkid_campo(nd, "LABEL") == "PROPRIA_DADOS":
+                dev_dados = nd
+    if dev_raiz is None or dev_dados is None:
+        status("ERRO: instalacao Propria nao encontrada em %s "
+               "(faltam PROPRIA_RAIZ/PROPRIA_DADOS)" % disco)
+        return 1
+    uuid_raiz = blkid_campo(dev_raiz, "UUID")
+    if not uuid_raiz:
+        status("ERRO: UUID da particao raiz nao identificado")
+        return 1
+    if dev_raiz in particoes_montadas(disco):
+        status("ERRO: a particao raiz %s esta montada - "
+               "recuperacao recusada" % dev_raiz)
+        return 1
+    status("FASE: restaurando a base do sistema em %s" % dev_raiz)
+    os.makedirs(MNT_RAIZ, exist_ok=True)
+    run(["mount", dev_raiz, MNT_RAIZ])
+    try:
+        preservados = {}
+        for rel in ("etc/fstab", "etc/hostname"):
+            p = os.path.join(MNT_RAIZ, rel)
+            if os.path.exists(p):
+                with open(p, "rb") as f:
+                    preservados[rel] = f.read()
+        copiar_sistema(MNT_RAIZ)
+        for rel, conteudo in preservados.items():
+            with open(os.path.join(MNT_RAIZ, rel), "wb") as f:
+                f.write(conteudo)
+        status("FASE: reparando o bootloader (GRUB)")
+        instalar_grub(disco, dev_esp, uuid_raiz,
+                      fstab_pronto=preservados.get("etc/fstab"))
+    finally:
+        subprocess.run(["umount", MNT_RAIZ], capture_output=True)
+        if dev_esp:
+            subprocess.run(["umount", MNT_ESP], capture_output=True)
+    run(["sync"])
+    status("CONCLUIDO: recuperacao terminada em %s - dados e senhas "
+           "nao foram tocados; remova a midia e reinicie pelo disco"
+           % disco)
+    return 0
+
+
+PULAR = {"proc", "sys", "dev", "run", "tmp", "media", "mnt",
+         ".modloop"}
+
+
+def copiar_sistema(alvo):
+    for nome in sorted(os.listdir("/")):
+        src = "/" + nome
+        dst = os.path.join(alvo, nome)
+        if nome in PULAR:
+            os.makedirs(dst, exist_ok=True)
+            continue
+        if nome == "opt":
+            run(["cp", "-a", "/opt", alvo + "/"])
+            # o conteudo do dados live NAO vai para a raiz instalada
+            dd = os.path.join(alvo, "opt/propria/dados")
+            subprocess.run(["rm", "-rf", dd], capture_output=True)
+            os.makedirs(dd, exist_ok=True)
+            continue
+        if nome == "lib":
+            # Na RECUPERACAO o alvo ja tem lib/modules e
+            # lib/firmware como diretorios reais (a instalacao os
+            # converteu), enquanto no live sao symlinks p/ o
+            # modloop: o cp -a travaria no conflito symlink x dir.
+            # Remove os dois do alvo; a conversao abaixo os recopia
+            # como arvores reais.
+            for sub in ("modules", "firmware"):
+                dst_sub = os.path.join(alvo, "lib", sub)
+                if os.path.islink(dst_sub) or os.path.isdir(dst_sub):
+                    subprocess.run(["rm", "-rf", dst_sub],
+                                   capture_output=True)
+            run(["cp", "-a", src, alvo + "/"])
+            continue
+        run(["cp", "-a", src, alvo + "/"])
+    # tmp com 1777; diretorios vazios essenciais
+    os.chmod(os.path.join(alvo, "tmp"), 0o1777)
+    for d in ("dev", "proc", "sys", "run", "media", "mnt"):
+        os.makedirs(os.path.join(alvo, d), exist_ok=True)
+    # /lib/modules e /lib/firmware: no live sao links p/ o modloop;
+    # no disco viram arvores reais copiadas do alvo dos links.
+    for sub in ("modules", "firmware"):
+        dst = os.path.join(alvo, "lib", sub)
+        src = "/lib/" + sub
+        if os.path.islink(dst) or (os.path.islink(src) and
+                                   not os.path.isdir(dst)):
+            if os.path.islink(dst):
+                os.unlink(dst)
+            if os.path.isdir(src):
+                run(["cp", "-aL", src, os.path.join(alvo, "lib") + "/"])
+    # ajustes do modo instalado
+    ml = os.path.join(alvo, "etc/runlevels/sysinit/modloop")
+    if os.path.islink(ml) or os.path.exists(ml):
+        os.unlink(ml)
+    with open(os.path.join(alvo, "etc/fstab"), "w") as f:
+        pass  # preenchido em instalar_grub (precisa do UUID)
+    with open(os.path.join(alvo, "etc/apk/repositories"), "w") as f:
+        f.write("https://dl-cdn.alpinelinux.org/alpine/v3.21/main\n"
+                "https://dl-cdn.alpinelinux.org/alpine/v3.21/community\n")
+    os.makedirs(os.path.join(alvo, "boot/grub"), exist_ok=True)
+    # O /etc copiado e o da RAM do live: ele ja traz os usuarios
+    # efemeros criados no boot da sessao live (nas com a senha
+    # ALEATORIA daquela sessao, e qbit) e as chaves de host do
+    # dropbear geradas na sessao. Se ficarem, o 05-usuarios.start
+    # do sistema instalado ve o nas pronto, NAO aplica o hash da
+    # senha definida na instalacao (que esta em
+    # dados/.config/usuarios.shadow) e o stop ainda sobrescreve o
+    # arquivo salvo com o hash aleatorio. Expurga os dois usuarios
+    # dos arquivos de contas do alvo (o start os recria no 1o boot
+    # instalado, aplicando o hash salvo) e apaga as chaves de host
+    # (o dropbear gera as da propria maquina).
+    for arq in ("passwd", "shadow", "group", "gshadow",
+                "passwd-", "shadow-", "group-", "gshadow-"):
+        p = os.path.join(alvo, "etc", arq)
+        if os.path.exists(p):
+            with open(p, errors="replace") as f:
+                linhas = f.readlines()
+            with open(p, "w") as f:
+                f.writelines(l for l in linhas
+                             if not l.startswith(("nas:", "qbit:")))
+    db = os.path.join(alvo, "etc/dropbear")
+    if os.path.isdir(db):
+        for nome in os.listdir(db):
+            if "host_key" in nome:
+                os.unlink(os.path.join(db, nome))
+    for arq, dst in (("vmlinuz-lts", "boot/vmlinuz-lts"),
+                     ("initramfs-lts", "boot/initramfs-lts")):
+        run(["cp", "-a", os.path.join(PAYLOAD, arq),
+             os.path.join(alvo, dst)])
+
+
+def preparar_dados(mnt):
+    for d in ("midia", "downloads", "arquivos", ".config"):
+        os.makedirs(os.path.join(mnt, d), exist_ok=True)
+    src = "/opt/propria/dados/midia/leia-me.txt"
+    if os.path.exists(src):
+        run(["cp", "-a", src, os.path.join(mnt, "midia") + "/"])
+
+
+def instalar_grub(disco, dev_esp, uuid_raiz, fstab_pronto=None):
+    alvo = MNT_RAIZ
+    with open(os.path.join(alvo, "etc/fstab"), "wb") as f:
+        if fstab_pronto is not None:
+            f.write(fstab_pronto)
+        else:
+            f.write(("UUID=%s / ext4 rw,relatime 0 1\n"
+                     % uuid_raiz).encode())
+    cfg = (
+        "set timeout=3\nset default=0\n"
+        "menuentry \"Propria OS 9.1\" {\n"
+        "  search --no-floppy --fs-uuid --set=root %s\n"
+        "  linux /boot/vmlinuz-lts root=UUID=%s rootfstype=ext4 "
+        "rootflags=rw quiet console=tty1 console=ttyS0,115200\n"
+        "  initrd /boot/initramfs-lts\n"
+        "}\n" % (uuid_raiz, uuid_raiz))
+    with open(os.path.join(alvo, "boot/grub/grub.cfg"), "w") as f:
+        f.write(cfg)
+    grub = os.path.join(PAYLOAD, "grub")
+    env = dict(os.environ)
+    env["PATH"] = grub + "/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    env["LD_LIBRARY_PATH"] = grub + "/lib"
+    gi = grub + "/bin/grub-install"
+    r = subprocess.run([gi, "--target=i386-pc",
+                        "--directory=" + grub + "/grub-lib/i386-pc",
+                        "--boot-directory=" + alvo + "/boot",
+                        "--recheck", "/dev/" + disco],
+                       capture_output=True, text=True, env=env)
+    print(r.stdout, r.stderr, flush=True)
+    if r.returncode != 0:
+        raise RuntimeError("grub-install BIOS falhou")
+    if dev_esp:
+        os.makedirs(MNT_ESP, exist_ok=True)
+        subprocess.run(["modprobe", "vfat"], capture_output=True)
+        run(["mount", "-t", "vfat", dev_esp, MNT_ESP])
+        r = subprocess.run([gi, "--target=x86_64-efi",
+                            "--directory=" + grub + "/grub-lib/x86_64-efi",
+                            "--boot-directory=" + alvo + "/boot",
+                            "--efi-directory=" + MNT_ESP,
+                            "--removable", "--recheck"],
+                           capture_output=True, text=True, env=env)
+        print(r.stdout, r.stderr, flush=True)
+        if r.returncode != 0:
+            raise RuntimeError("grub-install EFI falhou")
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001 - o status e o contrato
+        status("ERRO: %s" % e)
+        sys.exit(1)

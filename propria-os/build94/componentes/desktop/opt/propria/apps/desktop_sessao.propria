@@ -1,0 +1,277 @@
+# Desktop Propria UX - SESSAO do Propria OS (Etapa 5, desktop 9.2).
+#
+# Evolucao da sessao da Etapa 3 (que era geometria fixa 1280x800):
+#   - Marca: o ambiente se apresenta como "Propria UX" (cabecalho
+#     do menu Iniciar e textos da barra).
+#   - Resolucao de verdade (motor 9.4): tela() da o tamanho real
+#     da tela; a barra ocupa a largura toda colada no rodape
+#     (y = altura - 40), relogio e indicador ancorados na direita
+#     de verdade, menu encostado na barra.
+#   - Texto Xft (motor 9.4): UTF-8 antialiased em tudo.
+#   - Icones PNG no menu Iniciar (primitiva imagem() com clique;
+#     o clique no icone lanca o mesmo app do rotulo ao lado).
+#   - Configuracao do usuario em dados/.config/ux.conf
+#     (tema/segundos/data/fundo_desktop), gravada pelo app
+#     Configuracoes: o tema() e chamado ANTES de criar a barra.
+#   - A barra e marcada com painel() (motor 9.4): classe WM
+#     propria-barra + tipo DOCK - so ela e dock; os apps
+#     (PropriaGUI) ficam fora da camada dock e a barra NAO sai
+#     mais do rodape quando um app abre (bug da Etapa 3).
+#   - Menu = merge das linhas 9.0.1 (imagem, com Instalador) e
+#     9.1 (OTA, com os apps proprios + indicador): tem os dois.
+#
+# Quem chama e o /etc/propria/xinitrc, dentro de um laco: se este
+# programa encerrar, a sessao o reinicia em 2 segundos (e assim
+# que o app Configuracoes "aplica" mudancas: salva e derruba a
+# sessao de proposito).
+# MODO DE TESTE: com PROPRIA_DESKTOP_TESTE definida, nada executa;
+# os lancamentos e o relogio gravam marcadores.
+
+funcao agora_formatado() {
+    # agora() = "AAAA-MM-DD HH:MM:SS"; monta conforme a config:
+    # com data: "DD/MM/AAAA  HH:MM:SS"; sem segundos corta o ":SS".
+    seja partes = dividir(agora(), " ")
+    seja hora = partes[1]
+    se nao cfg_segundos {
+        seja hp = dividir(hora, ":")
+        hora = hp[0] + ":" + hp[1]
+    }
+    se cfg_data {
+        seja d = dividir(partes[0], "-")
+        retorne d[2] + "/" + d[1] + "/" + d[0] + "  " + hora
+    }
+    retorne hora
+}
+
+funcao atualizar_dispositivos() {
+    seja st = aparar(executar_cmd(["tailscale", "status"]))
+    se st == "" ou comeca_com(st, "Logged out") ou comeca_com(st, "Tailscale is stopped") {
+        mudar_texto(dispositivos, "VPN off")
+    } senao {
+        seja n = 0
+        para l em dividir(st, "\n") {
+            se aparar(l) != "" {
+                n = n + 1
+            }
+        }
+        mudar_texto(dispositivos, "Disp: " + texto(n))
+    }
+}
+
+funcao tique() {
+    mudar_texto(relogio, agora_formatado())
+    tiques = tiques + 1
+    se tiques % 15 == 0 {
+        atualizar_dispositivos()
+    }
+    se teste {
+        salvar("marcador-relogio.txt", agora_formatado())
+    }
+}
+
+funcao lancar(nome_app, comando) {
+    se teste {
+        salvar("marcador-desktop.txt", nome_app)
+        mostre "teste: lancaria " + nome_app
+    } senao {
+        executar_cmd(["/bin/sh", "-c", comando + " >/dev/null 2>&1 &"])
+        mostre "lancado: " + nome_app
+    }
+}
+
+funcao fechar_menu() {
+    se menu_aberto {
+        fechar(janela_menu)
+        menu_aberto = falso
+    }
+}
+
+funcao escolher(nome_app) {
+    se nome_app == "Terminal" {
+        lancar("Terminal", "xterm")
+    }
+    se nome_app == "Firefox" {
+        lancar("Firefox", "firefox-esr")
+    }
+    se nome_app == "Arquivos" {
+        lancar("Arquivos", "./propria-c apps/arquivos.propria")
+    }
+    se nome_app == "Fotos e Vídeos" {
+        lancar("Fotos e Vídeos", "./propria-c apps/fotos.propria")
+    }
+    se nome_app == "VPN" {
+        lancar("VPN", "./propria-c apps/vpn.propria")
+    }
+    se nome_app == "Compartilhar" {
+        lancar("Compartilhar", "./propria-c apps/compartilhar.propria")
+    }
+    se nome_app == "Torrent" {
+        lancar("Torrent", "firefox-esr http://127.0.0.1:8080")
+    }
+    se nome_app == "Painel do NAS" {
+        lancar("Painel do NAS", "firefox-esr http://127.0.0.1:8082")
+    }
+    se nome_app == "Monitor" {
+        lancar("Monitor", "xfce4-taskmanager")
+    }
+    se nome_app == "Gestor de arquivos" {
+        lancar("Gestor de arquivos", "pcmanfm")
+    }
+    se nome_app == "Configurações" {
+        lancar("Configurações", "./propria-c apps/configuracoes.propria")
+    }
+    se nome_app == "Central de apps" {
+        lancar("Central de apps", "./propria-c apps/central.propria")
+    }
+    se nome_app == "Instalar o Propria OS" {
+        lancar("Instalador", "cd /opt/propria && ./propria-c apps/instalador.propria")
+    }
+    fechar_menu()
+}
+
+# O clique no icone chama esta funcao com o CAMINHO do icone -
+# o nome do arquivo diz qual app lancar.
+funcao ao_clicar_icone(caminho) {
+    se termina_com(caminho, "terminal.png") {
+        escolher("Terminal")
+    }
+    se termina_com(caminho, "firefox.png") {
+        escolher("Firefox")
+    }
+    se termina_com(caminho, "arquivos.png") {
+        escolher("Arquivos")
+    }
+    se termina_com(caminho, "fotos.png") {
+        escolher("Fotos e Vídeos")
+    }
+    se termina_com(caminho, "vpn.png") {
+        escolher("VPN")
+    }
+    se termina_com(caminho, "compartilhar.png") {
+        escolher("Compartilhar")
+    }
+    se termina_com(caminho, "torrent.png") {
+        escolher("Torrent")
+    }
+    se termina_com(caminho, "painel.png") {
+        escolher("Painel do NAS")
+    }
+    se termina_com(caminho, "monitor.png") {
+        escolher("Monitor")
+    }
+    se termina_com(caminho, "gestor.png") {
+        escolher("Gestor de arquivos")
+    }
+    se termina_com(caminho, "config.png") {
+        escolher("Configurações")
+    }
+    se termina_com(caminho, "central.png") {
+        escolher("Central de apps")
+    }
+    se termina_com(caminho, "instalador.png") {
+        escolher("Instalar o Propria OS")
+    }
+}
+
+funcao item_menu(x, y, icone, nome) {
+    imagem(janela_menu, "icones/" + icone, x, y, 32, 32, ao_clicar_icone)
+    rotulo(janela_menu, nome, x + 40, y + 8)
+}
+
+funcao ao_iniciar() {
+    se menu_aberto {
+        fechar_menu()
+    } senao {
+        # Menu encostado na barra: y = altura - 40 (barra) - altura do menu.
+        seja alt_menu = 320
+        janela_menu = janela("Menu Iniciar", 470, alt_menu)
+        posicao(janela_menu, 0, alt_tela - 40 - alt_menu)
+        rotulo(janela_menu, "Propria UX", 12, 8)
+        rotulo(janela_menu, "NAS pronto - escolha um app (clique no icone)", 110, 8)
+        item_menu(10, 38, "terminal.png", "Terminal")
+        item_menu(240, 38, "firefox.png", "Firefox")
+        item_menu(10, 78, "arquivos.png", "Arquivos")
+        item_menu(240, 78, "fotos.png", "Fotos e Vídeos")
+        item_menu(10, 118, "vpn.png", "VPN")
+        item_menu(240, 118, "compartilhar.png", "Compartilhar")
+        item_menu(10, 158, "torrent.png", "Torrent")
+        item_menu(240, 158, "painel.png", "Painel do NAS")
+        item_menu(10, 198, "monitor.png", "Monitor")
+        item_menu(240, 198, "gestor.png", "Gestor de arquivos")
+        item_menu(10, 238, "config.png", "Configurações")
+        item_menu(240, 238, "central.png", "Central de apps")
+        item_menu(10, 278, "instalador.png", "Instalar o Propria OS")
+        menu_aberto = verdadeiro
+    }
+}
+
+# ---- configuracao do usuario (dados/.config/ux.conf) ----
+funcao ler_conf() {
+    seja conf = {"tema": "oceano", "segundos": "sim", "data": "sim"}
+    seja bruto = carregar("dados/.config/ux.conf")
+    para linha em dividir(bruto, "\n") {
+        seja par = dividir(linha, "=")
+        se tamanho(par) == 2 {
+            conf[aparar(par[0])] = aparar(par[1])
+        }
+    }
+    retorne conf
+}
+
+seja teste = ambiente("PROPRIA_DESKTOP_TESTE") != ""
+seja menu_aberto = falso
+seja janela_menu = 0
+seja tiques = 0
+
+seja conf = ler_conf()
+seja cfg_segundos = conf["segundos"] != "nao"
+seja cfg_data = conf["data"] != "nao"
+
+# Paleta do tema escolhido (mesmos presets do app Configuracoes).
+se conf["tema"] == "grafite" {
+    tema("#26282b", "#3a3f44", "#e8e8e8")
+}
+se conf["tema"] == "verde" {
+    tema("#1d3320", "#2e5d3a", "#e6f2e6")
+}
+se conf["tema"] == "vinho" {
+    tema("#3a1d26", "#5d2e3e", "#f5e6ec")
+}
+se conf["tema"] == "claro" {
+    tema("#cfd8dc", "#90a4ae", "#102027")
+}
+se conf["tema"] == "oceano" {
+    tema("#1e3a4c", "#2f5d75", "#e8f1f5")
+}
+
+# ---- geometria real da tela (motor 9.4) ----
+seja t = tela()
+seja larg_tela = t["largura"]
+seja alt_tela = t["altura"]
+
+# Relogio ancorado na direita: estima a largura do texto do relogio
+# pelo formato ativo (~8 px por caractere no Xft 11).
+seja chars_relogio = 8
+se cfg_data {
+    chars_relogio = 12 + chars_relogio
+}
+se cfg_segundos {
+    chars_relogio = chars_relogio + 3
+}
+seja larg_relogio = chars_relogio * 8 + 10
+seja x_relogio = larg_tela - larg_relogio - 8
+seja x_dispositivos = x_relogio - 110
+
+seja barra = janela("Barra Propria", larg_tela, 40)
+painel(barra)
+posicao(barra, 0, alt_tela - 40)
+botao(barra, "Iniciar", 8, 5, ao_iniciar)
+rotulo(barra, "Propria UX - NAS pronto", 140, 13)
+seja dispositivos = rotulo(barra, "VPN off", x_dispositivos, 13)
+seja relogio = rotulo(barra, "", x_relogio, 13)
+
+temporizador(1000, tique)
+tique()
+atualizar_dispositivos()
+mostrar(barra)
+mostre "desktop encerrado"

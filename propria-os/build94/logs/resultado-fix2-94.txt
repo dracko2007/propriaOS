@@ -1,0 +1,12 @@
+6/11
+OK: fix2: shell abriu
+OK: fix2: root por sonda
+OK: fix2: localizar.py baixado
+FALHOU: fix2: janela da Central localizada
+OK: fix2: janela do Config localizada
+FALHOU: fix2: barra VINHO apos salvar
+FALHOU: fix2: ux.conf (tema=vinho, segundos=nao)
+OK: fix2b: shell abriu
+FALHOU: fix2b: vinho persistiu apos reboot
+OK: fix2b: root por sonda
+FALHOU: fix2b: vlan instalado apos reboot

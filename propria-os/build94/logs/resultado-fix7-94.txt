@@ -1,0 +1,9 @@
+8/8
+OK: fix7: shell abriu
+OK: fix7: atualizar baixou desktop 9.2.1
+OK: fix7: assinatura verificada
+OK: fix7b: shell abriu
+OK: fix7b: root por sonda
+OK: fix7b: sessao de pe
+OK: fix7b: FUNDO do desktop VINHO
+OK: fix7b: barra VINHO

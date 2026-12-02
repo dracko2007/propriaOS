@@ -1,0 +1,88 @@
+# cadeia.propria - Livro-razao da loja como CORRENTE DE ELOS (v9.4).
+#
+# Estudo de "blockchain" sem rede e sem moeda: cada lancamento da
+# loja (venda, devolucao, ...) vira um ELO de uma corrente. O elo
+# guarda os dados do lancamento e o hash (sha256) do elo ANTERIOR.
+# Como o hash de um elo entra no calculo do hash do seguinte, mexer
+# num elo antigo muda o hash dele e QUEBRA todos os elos seguintes:
+# a funcao verificar() re-percorre a corrente recalculando tudo e
+# diz se o livro esta integro ou onde foi adulterado.
+#
+# Uso:
+#   ./propria-c apps/cadeia.propria            cria a corrente de
+#                                              exemplo (se ainda nao
+#                                              existir), salva, carrega
+#                                              de volta e verifica.
+#   ./propria-c apps/cadeia.propria verificar  so carrega e verifica.
+#
+# O livro fica em dados/cadeia-loja.json (JSON, um objeto por elo).
+# Apague o arquivo para recomecar a corrente do zero.
+
+seja ARQUIVO = "dados/cadeia-loja.json"
+
+# O hash de um elo amarra: hash anterior + dados do lancamento.
+funcao hash_do_elo(anterior, tipo, descricao, valor) {
+    retorne sha256(anterior + "|" + tipo + "|" + descricao + "|" + texto(valor))
+}
+
+funcao novo_elo(corrente, tipo, descricao, valor) {
+    seja anterior = "GENESIS"
+    se tamanho(corrente) > 0 {
+        anterior = corrente[tamanho(corrente) - 1]["hash"]
+    }
+    seja elo = {"tipo": tipo, "descricao": descricao, "valor": valor, "anterior": anterior}
+    elo["hash"] = hash_do_elo(anterior, tipo, descricao, valor)
+    adicionar(corrente, elo)
+    retorne corrente
+}
+
+# Re-percorre a corrente recalculando cada hash e cada ligacao.
+# Devolve verdadeiro se esta integra; senao, mostre onde quebrou.
+funcao verificar(corrente) {
+    seja anterior = "GENESIS"
+    seja i = 0
+    enquanto i < tamanho(corrente) {
+        seja elo = corrente[i]
+        se elo["anterior"] != anterior {
+            mostre "QUEBRADA no elo " + texto(i) + ": ligacao com o anterior nao confere"
+            retorne falso
+        }
+        se elo["hash"] != hash_do_elo(elo["anterior"], elo["tipo"], elo["descricao"], elo["valor"]) {
+            mostre "QUEBRADA no elo " + texto(i) + ": hash nao confere (lancamento adulterado)"
+            retorne falso
+        }
+        anterior = elo["hash"]
+        i = i + 1
+    }
+    retorne verdadeiro
+}
+
+funcao mostrar_corrente(corrente) {
+    para elo em corrente {
+        mostre elo["tipo"] + " - " + elo["descricao"] + " - " + texto(elo["valor"]) + " (hash " + elo["hash"] + ")"
+    }
+}
+
+seja args = argumentos()
+se tamanho(args) > 0 e args[0] == "verificar" {
+    seja livro = de_json(carregar(ARQUIVO))
+    mostre "Elos carregados: " + texto(tamanho(livro))
+    se verificar(livro) {
+        mostre "Corrente INTEGRA: nenhum lancamento foi adulterado."
+    }
+} senao {
+    seja livro2 = de_json(carregar(ARQUIVO))
+    se tamanho(livro2) == 0 {
+        mostre "Criando a corrente de exemplo..."
+        livro2 = novo_elo(livro2, "venda", "Camiseta Fino Premium - pedido 1001", 89)
+        livro2 = novo_elo(livro2, "venda", "Mascara capilar - pedido 1002", 120)
+        livro2 = novo_elo(livro2, "devolucao", "Devolucao do pedido 1001 (tamanho trocado)", -89)
+        salvar(ARQUIVO, para_json(livro2))
+        mostre "Corrente salva em " + ARQUIVO
+    }
+    seja lido = de_json(carregar(ARQUIVO))
+    mostrar_corrente(lido)
+    se verificar(lido) {
+        mostre "Verificacao: corrente INTEGRA (" + texto(tamanho(lido)) + " elos)."
+    }
+}

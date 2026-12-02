@@ -1,0 +1,16 @@
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + midia: darkhttpd SO em 127.0.0.1:8081 e
+# HTTPS publico via stunnel na porta 8443 (OTA 9.0.1).
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 --addr 127.0.0.1 >/var/log/darkhttpd.log 2>&1 &
+# Certificado TLS unico (o mesmo do FTPS); gera se faltar.
+CERT=/opt/propria/dados/.config/tls.pem
+mkdir -p /opt/propria/dados/.config
+if [ ! -f "$CERT" ]; then
+  openssl req -x509 -newkey rsa:2048 -keyout "$CERT" -out "$CERT" -days 3650 -nodes -subj "/CN=propriaos" >/dev/null 2>&1 && chmod 600 "$CERT"
+fi
+mkdir -p /var/run/stunnel
+stunnel /etc/stunnel/propria-midia.conf >/var/log/stunnel.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTPS porta 8443 (HTTP so em 127.0.0.1:8081)"

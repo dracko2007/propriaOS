@@ -1,0 +1,33 @@
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + midia: darkhttpd SO em 127.0.0.1:8081 e
+# HTTPS publico via stunnel na porta 8443 (OTA 9.0.1).
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 --addr 127.0.0.1 >/var/log/darkhttpd.log 2>&1 &
+# Certificado TLS unico (o mesmo do FTPS); gera se faltar.
+CERT=/opt/propria/dados/.config/tls.pem
+mkdir -p /opt/propria/dados/.config
+if [ ! -f "$CERT" ]; then
+  openssl req -x509 -newkey rsa:2048 -keyout "$CERT" -out "$CERT" -days 3650 -nodes -subj "/CN=propriaos" >/dev/null 2>&1 && chmod 600 "$CERT"
+fi
+mkdir -p /var/run/stunnel
+stunnel /etc/stunnel/propria-midia.conf >/var/log/stunnel.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTPS porta 8443 (HTTP so em 127.0.0.1:8081)"
+# Etapa 7: lanca o vigia do fluxo publicar (dados/publicar -> midia).
+# POR QUE AQUI e nao so no 97-publicar.start: medido no aceite da
+# Etapa 7, o servico 'local' do OpenRC expande a lista de *.start
+# UMA vez, com os arquivos da IMAGEM 9.1 - starters substituidos
+# rodam com o conteudo novo (o caminho ja estava na lista), mas
+# starters NOVOS (95/96/97...) nunca entram na fila, e a raiz nao
+# persiste entre boots. Entao o laco e lancado deste starter da
+# imagem, substituido por este componente. O 97-publicar.start
+# continua no componente como ponto oficial para imagens futuras;
+# a guarda por /proc impede laco duplicado se os dois rodarem.
+if [ -f /opt/propria/sistema/publicar.py ]; then
+  mkdir -p /opt/propria/dados/publicar /opt/propria/dados/.sistema/torrents
+  if ! grep -qs 'publicar.py ciclo' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh -c 'while true; do python3 /opt/propria/sistema/publicar.py ciclo >> /opt/propria/dados/.sistema/publicar-loop.log 2>&1; sleep 30; done' >/dev/null 2>&1 &
+    echo "publicar: vigia de dados/publicar iniciado (ciclo de 30s)"
+  fi
+fi

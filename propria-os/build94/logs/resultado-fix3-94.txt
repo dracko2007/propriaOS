@@ -1,0 +1,14 @@
+10/13
+OK: fix3: shell abriu
+OK: fix3: root por sonda
+OK: fix3: clicar.py + localizar.py no guest
+OK: fix3: screenshot menu gravado
+OK: fix3: Central localizada
+FALHOU: fix3: vlan INSTALADO pela Central
+OK: fix3: Config localizada
+OK: fix3: barra VINHO apos salvar
+OK: fix3: ux.conf (tema=vinho, segundos=nao)
+OK: fix3b: shell abriu
+FALHOU: fix3b: vinho persistiu apos reboot
+OK: fix3b: root por sonda
+FALHOU: fix3b: vlan instalado apos reboot

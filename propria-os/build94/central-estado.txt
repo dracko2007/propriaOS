@@ -1,0 +1,7 @@
+DISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/central.propria >/tmp/central.log 2>&1 &'; echo CENTRALOK; echo; echo FIMCEN
+TRAL
+CENTRALOK
+
+FIMCENTRAL
+propriaos:/opt/propria# [6n
