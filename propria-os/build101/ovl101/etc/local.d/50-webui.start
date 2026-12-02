@@ -1,0 +1,18 @@
+#!/bin/sh
+# Propria OS: painel web do NAS (File Browser) na porta 8082.
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado; painel web nao iniciou."; exit 1; }
+mkdir -p /opt/propria/dados/.config
+DB=/opt/propria/dados/.config/filebrowser.db
+# Banco do painel: se nao existe, e criado com o usuario admin de
+# senha ALEATORIA desconhecida - nao ha senha de fabrica; o
+# assistente de primeira inicializacao e quem define a senha
+# (aplicar-senha.sh atualiza o mesmo banco via CLI).
+if [ ! -f "$DB" ]; then
+  RAND=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]')
+  /usr/bin/filebrowser -d "$DB" config init >/dev/null 2>&1
+  /usr/bin/filebrowser -d "$DB" config set --branding.name "Propria NAS" >/dev/null 2>&1
+  /usr/bin/filebrowser -d "$DB" users add admin "$RAND" --perm.admin --locale pt-br >/dev/null 2>&1
+  echo "Propria OS: painel web criado com senha aleatoria (o assistente de primeira inicializacao define a senha)."
+fi
+/usr/bin/filebrowser -d "$DB" -r /opt/propria/dados -p 8082 -a 0.0.0.0 >>/opt/propria/dados/.config/webui.log 2>&1 &
+echo "Propria OS: painel web do NAS iniciado (porta 8082)."

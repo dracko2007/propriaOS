@@ -1,0 +1,10 @@
+#!/bin/sh
+# Propria OS: SSH (Dropbear) na porta 22, somente rede local.
+# As chaves do servidor ficam no disco de dados (persistem).
+mountpoint -q /opt/propria/dados || { echo "ssh: disco de dados NAO montado; nao iniciado"; exit 1; }
+KD=/opt/propria/dados/.config/dropbear
+mkdir -p "$KD"
+[ -f "$KD/ed25519" ] || dropbearkey -t ed25519 -f "$KD/ed25519" >/dev/null 2>&1
+[ -f "$KD/rsa" ] || dropbearkey -t rsa -s 2048 -f "$KD/rsa" >/dev/null 2>&1
+dropbear -r "$KD/ed25519" -r "$KD/rsa" -p 22
+echo "ssh iniciado (usuario: nas)"

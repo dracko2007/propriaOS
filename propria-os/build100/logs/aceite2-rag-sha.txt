@@ -1,0 +1,2 @@
+O builtin `sha256()` é usado para gerar o resumo SHA-256 do texto, que é uma impressão digital do texto em hexadecimal minúsculo de 64 caracteres.
+Fontes: guia-simples.md (§Novidade da v9.4: sha256 e a cadeia da loja), ESPECIFICACAO.md (§6. Biblioteca padrão (funções nativas)), ESPECIFICACAO.md (§9. Propria compilada (v10.0 — Etapa 10))

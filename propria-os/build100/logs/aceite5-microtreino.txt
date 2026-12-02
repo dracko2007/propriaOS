@@ -1,0 +1,8 @@
+trainable params: 540,672 || all params: 494,573,440 || trainable%: 0.1093
+passo 1/6 loss=3.4185
+passo 2/6 loss=3.1688
+passo 3/6 loss=3.5769
+passo 4/6 loss=3.0662
+passo 5/6 loss=2.9531
+passo 6/6 loss=3.0715
+adaptador micro salvo em /home/hatch/workspace/propria-os/build100/treino/adaptador-micro

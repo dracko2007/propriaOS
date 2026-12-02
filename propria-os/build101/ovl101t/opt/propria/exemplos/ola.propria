@@ -1,0 +1,27 @@
+# Meu primeiro programa na minha linguagem
+seja nome = "Tadao"
+mostre "Ola, " + nome + "!"
+
+seja preco = 2500
+seja quantidade = 3
+mostre preco * quantidade
+
+funcao dobro(n) {
+  retorne n * 2
+}
+mostre dobro(21)
+
+funcao fatorial(n) {
+  se n <= 1 {
+    retorne 1
+  }
+  retorne n * fatorial(n - 1)
+}
+mostre fatorial(5)
+
+seja contador = 3
+enquanto contador > 0 {
+  mostre contador
+  seja contador = contador - 1
+}
+mostre "Fim!"

@@ -1,0 +1,4 @@
+# Exemplo novo da v1.1: pergunta e responde
+seja nome = leia("Qual o seu nome? ")
+mostre "Ola, " + nome + "!"
+mostre "Seja bem-vindo a sua linguagem."

@@ -1,0 +1,78 @@
+
+   OpenRC 0.55.1 is starting up Linux 6.12.114-0-lts (x86_64)
+
+ * /proc is already mounted
+ * Mounting /run ... [ ok ]
+ * /run/openrc: creating directory
+ * /run/lock: creating directory
+ * /run/lock: correcting owner
+ * Caching service dependencies ... [ ok ]
+ * Remounting devtmpfs on /dev ... [ ok ]
+ * Mounting /dev/mqueue ... [ ok ]
+ * Mounting security filesystem ... [ ok ]
+ * Mounting debug filesystem ... [ ok ]
+ * Mounting persistent storage (pstore) filesystem ... [ ok ]
+ * Starting busybox mdev ... [ ok ]
+ * Scanning hardware for mdev ... [ ok ]
+ * Loading hardware drivers ... [ ok ]
+ * Loading modules ... [ ok ]
+ * Setting system clock using the hardware clock [UTC] ... [ ok ]
+ * Checking local filesystems  ... [ ok ]
+ * Remounting filesystems ... [ ok ]
+ * Mounting local filesystems ... [ ok ]
+ * Configuring kernel parameters ... [ ok ]
+ * Creating user login records ... [ ok ]
+ * Cleaning /tmp directory ... [ ok ]
+ * Setting hostname ... [ ok ]
+ * Aplicando o firewall do Propria OS ... [ ok ]
+ * Starting networking ... *   lo ... [ ok ]
+ *   eth0 ...udhcpc: started, v1.37.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 10.0.2.15, server 10.0.2.2
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+ [ ok ]
+ * Starting busybox syslog ... [ ok ]
+ * Starting local ... [ ok ]
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+sair
+Propria OS 9.1.1 - motor Propria 9.2 (nativo em C) sobre kernel Linux
+propria> Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nmkdir -p /mnt/deb; mount -o ro /dev/sda2 /mnt/deb; cat /
+mnt/deb/DEBIAN-MARCA.txt; echo FIMDEB
+DEBIAN-MARCA-911 conteudo conhecido da particao do meio
+FIMDEB
+propriaos:/opt/propria# [6ne2fsck -n /dev/sda2 > /tmp/fsck.txt 2>&1; echo FSCKRC=$?
+; tail -3 /tmp/fsck.txt; echo FIMFSCK
+FSCKRC=0
+e2fsck 1.47.1 (20-May-2024)
+Warning!  /dev/sda2 is mounted.
+DEBIAN: clean, 18/196608 files, 34887/786432 blocks
+FIMFSCK
+propriaos:/opt/propria# [6nmkdir -p /mnt/dad; mount -o ro /dev/sda4 /mnt/dad; cat /
+mnt/dad/DADOS-MARCA.txt; sha256sum /mnt/dad/aleatorio.bin; echo FIMDAD
+DADOS-MARCA-911 armazenamento INTOCAVEL do aceite
+7586aa4ded571e4a0ce6c3d243f9c6d5874a8670fdcfdc0bb632c3532897f313  /mnt/dad/aleatorio.bin
+FIMDAD
+propriaos:/opt/propria# [6ngrep wifi_ssid /opt/propria/dados/.config/rede.conf; ech
+o FIMCONF
+wifi_ssid=RedeTeste
+FIMCONF
+propriaos:/opt/propria# [6nsmbclient //127.0.0.1/dados -U nas%senhaTeste911 -c 'ls'
+ 2>&1 | head -8; echo FIMSMB
+  .                                   D        0  Mon Nov 30 15:45:16 2026
+  ..                                  D        0  Mon Nov 30 15:45:16 2026
+  downloads                           D        0  Mon Nov 30 15:40:21 2026
+  .qbit-profile                      DH        0  Mon Nov 30 15:45:15 2026
+  arquivos                            D        0  Mon Nov 30 15:40:21 2026
+  .config                            DH        0  Mon Nov 30 15:45:27 2026
+  .minidlna                          DH        0  Mon Nov 30 15:45:19 2026
+  midia                               D        0  Mon Nov 30 15:40:21 2026
+FIMSMB
+propriaos:/opt/propria# [6n

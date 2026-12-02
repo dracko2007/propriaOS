@@ -1,0 +1,7 @@
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + HTTP de midia (darkhttpd)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 >/var/log/darkhttpd.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTP porta 8081"

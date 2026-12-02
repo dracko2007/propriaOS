@@ -1,0 +1,22 @@
+# v1.7: tentar/erro - o programa trata o erro em vez de quebrar
+tentar {
+  seja x = 10 / 0
+  mostre "isso nao aparece"
+} erro {
+  mostre "Deu erro, mas o programa continua: " + mensagem_erro
+}
+
+tentar {
+  seja lista = [1, 2]
+  mostre "Posicao 5: " + lista[5]
+} erro {
+  mostre "Outro erro tratado: " + mensagem_erro
+}
+
+tentar {
+  mostre "Quando da certo, o bloco erro e pulado"
+} erro {
+  mostre "isso nao aparece"
+}
+
+mostre "Fim - o programa nao quebrou"

@@ -1,0 +1,6 @@
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> 

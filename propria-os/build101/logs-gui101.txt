@@ -1,0 +1,109 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; ls -la /tmp/clicar.py; echo CLICAROK
+-rw-r--r--    1 root     root           767 Dec  1 09:55 [0;0m/tmp/clicar.py[m
+CLICAROK
+propriaos:/opt/propria# [6nmodprobe mac80211_hwsim radios=2; sleep 3; ip link set w
+lan0 address 02:00:00:00:00:01 2>/dev/null; ip link set wlan1 address 02:00:00:0
+0:00:02 2>/dev/null; printf 'ctrl_interface=/var/run/wpa_supplicant\nnetwork={\n
+  ssid="RedeTeste"\n  psk="senhaWifi123"\n  mode=2\n  frequency=2437\n  key_mgmt
+=WPA-PSK\n}\n' > /tmp/ap.conf; chmod 600 /tmp/ap.conf; wpa_supplicant -B -i wlan
+1 -c /tmp/ap.conf >>/tmp/ap.log 2>&1; sleep 2; ip addr add 192.168.77.1/24 dev w
+lan1; printf 'start 192.168.77.10\nend 192.168.77.20\ninterface wlan1\nlease_fil
+e /tmp/leases\n' > /tmp/udhcpd.conf; udhcpd /tmp/udhcpd.conf; sleep 1; ls /sys/c
+lass/net/; echo FIMAP
+/bin/sh: udhcpd: not found
+[1;36meth0[m        [1;36mhwsim0[m      [1;36mlo[m          [1;36mtailscale0[m  [1;36mwlan0[m       [1;36mwlan1[m
+FIMAP
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 333
+clique em 100 333
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 82
+clique em 120 82
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 245 168
+clique em 245 168
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 62
+DISPLAY=:0 python3 /tmp/clicar.py 150 238
+clique em 120 62
+propriaos:/opt/propria# DISPLAY=:0 python3 /tmp/clicar.py 150 238
+clique em 150 238
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 430 234
+clique em 430 234
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 390 398
+clique em 390 398
+propriaos:/opt/propria# [6n/opt/propria/sistema/rede.sh estado; wpa_cli -i wlan0 st
+atus 2>/dev/null | grep -E 'wpa_state|ssid|ip_address'; echo FIMWIFI
+cabo||10.0.2.15
+bssid=02:00:00:00:00:02
+ssid=RedeTeste
+wpa_state=COMPLETED
+FIMWIFI
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 333
+clique em 100 333
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 82
+clique em 120 82
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 370 168
+clique em 370 168
+DISPLAY=:0 python3 /tmp/clicar.py 80 360
+propriaos:/opt/propria# DISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 340 64
+clique em 340 64
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 150
+clique em 120 150
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 172
+clique em 120 172
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 194
+clique em 120 194
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 216
+clique em 120 216
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 250 392
+clique em 250 392
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 333
+clique em 100 333
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 60
+clique em 120 60
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 392
+clique em 80 392
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 150 94
+clique em 150 94
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 150 164
+clique em 150 164
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 274
+clique em 120 274
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 368
+clique em 100 368
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo FIMSTATUS
+cat: can't open '/tmp/instalador-status.txt': No such file or directory
+FIMSTATUS
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 70 256
+clique em 70 256
+propriaos:/opt/propria# [6npgrep -f instalador.propria; echo PGREPRC=$?
+3758
+PGREPRC=0
+propriaos:/opt/propria# [6n

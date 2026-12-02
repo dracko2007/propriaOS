@@ -1,0 +1,4 @@
+indice: 245 trechos em /opt/propria/dados/.sistema/ia/indice.json
+modelo: no ar (http://127.0.0.1:8084) - 200
+Executar_cmd() roda um comando do sistema operacional sem shell, usando apenas comandos montados pelo próprio programa. É seguro para dados que vêm de fora, mas não pode ser desligado de fora com `PROPRIA_PERMITIR_SISTEMA=0`.
+Fontes: Manual-Propria.md (§`executar_cmd(lista)`), Manual-Propria.md (§`sistema(comando)`)

@@ -1,0 +1,2 @@
+Esta tudo bem: A backup foi iniciada e concluída com sucesso. A copia foi realizada com sucesso, mas o disco PROPRIA_BACKUP não foi encontrado. Uma copia não foi realizada porque o disco não estava disponível. Uma copia não foi realizada porque o disco estava com erros de leitura e a temperatura estava acima de 58°C.
+Problemas detectados nos logs (leitura direta): 2026-11-30 03:00:01 ERRO: backup FALHOU - disco PROPRIA_BACKUP nao encontrado, copia nao realizada; 2026-11-30 06:30:00 ALERTA de disco: sda SMART com erros de leitura, temperatura 58C

@@ -1,0 +1,2 @@
+{'cache_n': 24, 'prompt_n': 16, 'prompt_ms': 2947.55, 'prompt_per_token_ms': 184.221875, 'prompt_per_second': 5.428237010398466, 'predicted_n': 128, 'predicted_ms': 8303.559, 'predicted_per_token_ms': 65.38235433070865, 'predicted_per_second': 15.294646548546233}
+uso: {'completion_tokens': 128, 'prompt_tokens': 40, 'total_tokens': 168, 'prompt_tokens_details': {'cached_tokens': 24}}

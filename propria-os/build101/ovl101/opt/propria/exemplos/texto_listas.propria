@@ -1,0 +1,21 @@
+# v1.9: biblioteca padrao de texto e listas
+seja frase = "  Fino Premium Touch em oferta  "
+mostre "Aparada: [" + aparar(frase) + "]"
+mostre "Maiusculas: " + maiusculas("fino premium")
+mostre "Minusculas: " + minusculas("FINO PREMIUM")
+mostre "Trocado: " + substituir("Shampoo 1000", "1000", "1200")
+mostre "Comeca com Fino? " + comeca_com("Fino Premium", "Fino")
+mostre "Termina com Touch? " + termina_com("Fino Touch", "Touch")
+
+# Linha de dados separada por ";" vira campos, e o preco vira numero
+seja campos = dividir("Condicionador;1100", ";")
+mostre "Nome: " + campos[0]
+mostre "Preco + 100: " + (numero(campos[1]) + 100)
+
+seja precos = [2500, 1000, 1100, 3500]
+mostre "Soma dos precos: " + soma(precos)
+mostre "Maior preco: " + maior(precos)
+mostre "Menor preco: " + menor(precos)
+mostre "Ordenados: " + juntar(ordenar(precos), ", ")
+mostre "Invertidos: " + juntar(inverter(precos), ", ")
+mostre "Como texto: " + texto(8100)

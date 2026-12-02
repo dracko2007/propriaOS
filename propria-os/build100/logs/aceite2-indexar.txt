@@ -1,0 +1,1 @@
+INDEXADO 313 trechos -> /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/indice.json

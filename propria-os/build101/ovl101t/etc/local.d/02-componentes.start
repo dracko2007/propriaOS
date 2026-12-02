@@ -1,0 +1,5 @@
+#!/bin/sh
+# Propria OS 9.0: sombreamento de componentes - copia os componentes
+# ativos do disco de dados sobre os caminhos da imagem, antes de
+# qualquer servico subir (ver sistema/ota/componentes.py).
+python3 /opt/propria/sistema/ota/componentes.py 2>&1

@@ -1,0 +1,12 @@
+[reajuste 2026-11] 1/3 reindexando o RAG...
+INDEXADO 246 trechos -> /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/indice.json
+[reajuste 2026-11] 2/3 regenerando o dataset...
+dataset: 163 pares -> /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/dataset-2026-11.jsonl
+  fonte Manual-Propria.md: 136 pares
+  fonte apps: 17 pares
+  fonte documentos: 1 pares
+  fonte exemplos: 9 pares
+[reajuste 2026-11] 3/3 QLoRA de atualizacao (GPU do aparelho)...
+IA_TREINAR_CMD nao definido: dataset regenerado em /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/dataset-2026-11.jsonl;
+rode o treino com: python3 treinar_lora.py --dataset /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/dataset-2026-11.jsonl --saida /home/hatch/workspace/propria-os/build100/host/ia-teste/.sistema/ia/adaptadores/2026-11
+[reajuste 2026-11] fim.

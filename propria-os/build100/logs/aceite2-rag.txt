@@ -1,0 +1,2 @@
+Executar_cmd() roda um comando do sistema operacional sem shell, devolvendo a saída como texto. É seguro para chamar programas do sistema, especialmente para dados externos. Use só com comandos montados pelo seu próprio programa, e não pode ser desligado de fora.
+Fontes: Manual-Propria.md (§`executar_cmd(lista)`), Manual-Propria.md (§`sistema(comando)`)

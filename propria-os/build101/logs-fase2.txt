@@ -1,0 +1,106 @@
+
+   OpenRC 0.55.1 is starting up Linux 6.12.114-0-lts (x86_64)
+
+ * /proc is already mounted
+ * Mounting /run ... [ ok ]
+ * /run/openrc: creating directory
+ * /run/lock: creating directory
+ * /run/lock: correcting owner
+ * Caching service dependencies ... [ ok ]
+ * Remounting devtmpfs on /dev ... [ ok ]
+ * Mounting /dev/mqueue ... [ ok ]
+ * Mounting security filesystem ... [ ok ]
+ * Mounting debug filesystem ... [ ok ]
+ * Mounting persistent storage (pstore) filesystem ... [ ok ]
+ * Starting busybox mdev ... [ ok ]
+ * Scanning hardware for mdev ... [ ok ]
+ * Loading hardware drivers ... [ ok ]
+ * Loading modules ... [ ok ]
+ * Setting system clock using the hardware clock [UTC] ... [ ok ]
+ * Checking local filesystems  ... [ ok ]
+ * Remounting filesystems ... [ ok ]
+ * Mounting local filesystems ... [ ok ]
+ * Configuring kernel parameters ... [ ok ]
+ * Creating user login records ... [ ok ]
+ * Cleaning /tmp directory ... [ ok ]
+ * Setting hostname ... [ ok ]
+ * Aplicando o firewall do Propria OS ... [ ok ]
+ * Starting networking ... *   lo ... [ ok ]
+ *   eth0 ...udhcpc: started, v1.37.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 10.0.2.15, server 10.0.2.2
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+ [ ok ]
+ * Starting busybox syslog ... [ ok ]
+ * Starting local ... [ ok ]
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+sair
+Propria OS 9.1.1 - motor Propria 9.2 (nativo em C) sobre kernel Linux
+propria> Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nls /opt/propria/dados/.config/; echo FIMCFG
+[1;34mcores[m             [0;0minstalacao.log[m    [0;0msenha-definida[m    [0;0musuarios.shadow[m
+[1;34mdropbear[m          [0;0mpassdb.tdb[m        [0;0mtailscale.log[m     [0;0mwebui.log[m
+[0;0mfilebrowser.db[m    [0;0msamba.log[m         [0;0mtailscaled.state[m
+FIMCFG
+propriaos:/opt/propria# [6ngrep -r senhaTeste93 /opt/propria/dados/.config/ /opt/pr
+opria/dados/.qbit-profile/ 2>/dev/null; echo FIMSEC
+FIMSEC
+propriaos:/opt/propria# [6nmkdir -p /mnt/deb; mount -o ro /dev/sda1 /mnt/deb; cat /
+mnt/deb/DEBIAN-MARCA.txt; echo FIMDEB
+DEBIAN-FALSO-MARCA-93 conteudo conhecido da particao vizinha
+FIMDEB
+propriaos:/opt/propria# [6nsmbclient //127.0.0.1/dados -U nas%senhaTeste93 -c 'ls' 
+2>&1 | head -8; echo FIMSMB
+  .                                   D        0  Mon Nov 30 17:49:16 2026
+  ..                                  D        0  Mon Nov 30 17:49:16 2026
+  downloads                           D        0  Mon Nov 30 17:45:58 2026
+  midia                               D        0  Mon Nov 30 17:45:58 2026
+  .qbit-profile                      DH        0  Mon Nov 30 17:49:16 2026
+  arquivos                            D        0  Mon Nov 30 17:45:58 2026
+  lost+found                          D        0  Mon Nov 30 17:44:07 2026
+  .sistema                           DH        0  Mon Nov 30 17:49:34 2026
+FIMSMB
+propriaos:/opt/propria# [6ncd /opt/propria && QBIT_USER=admin QBIT_PASS=senhaTeste9
+3 ./propria-c apps/cliente_torrent.propria; echo FIMQBIT
+qBittorrent: http://localhost:8080
+Meta de ratio: 2
+Login ok
+Modo de teste: nada foi pausado (passe 'aplicar' para pausar de verdade)
+FIMQBIT
+propriaos:/opt/propria# [6nprintf 'repositorio=http://10.0.2.2:8899\n' > /opt/propr
+ia/dados/.config/atualizar.conf; cd /opt/propria && ./propria-c sistema/propria_
+os.propria
+==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> atualizar
+Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Componente apps: 9.0 -> 9.1 (baixando)
+Componente desktop: 9.2.2 -> 9.1 (baixando)
+Componente motor: 9.4 -> 9.3 (baixando)
+Componente servicos: 9.0 -> 9.0.1 (baixando)
+Componente shell: 9.1 -> 9.0.2 (baixando)
+Atualizacao baixada; sera aplicada no proximo boot:
+  - apps 9.1
+  - desktop 9.1
+  - motor 9.3
+  - servicos 9.0.1
+  - shell 9.0.2
+propria> sair
+ls /opt/propria/dados/.sistema/pendentes/; echo FIMPEND
+Ate logo!
+propriaos:/opt/propria# ls /opt/propria/dados/.sistema/pendentes/; echo FIMPEND
+[0;0mapps-9.1.tar.gz[m        [0;0mmotor-9.3.tar.gz[m       [0;0mservicos-9.0.1.tar.gz[m
+[0;0mdesktop-9.1.tar.gz[m     [0;0mpendentes.json[m         [0;0mshell-9.0.2.tar.gz[m
+FIMPEND
+propriaos:/opt/propria# [6n
