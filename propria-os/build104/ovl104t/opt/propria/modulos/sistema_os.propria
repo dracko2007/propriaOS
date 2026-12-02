@@ -1,0 +1,47 @@
+# ============================================================
+# sistema_os.propria - modulo de sistema do Propria OS
+# Funcoes para servicos (OpenRC), rede e disco usando
+# executar_cmd (lista de argumentos, sem shell) em vez de
+# sistema("...") - sem risco de injecao via texto externo.
+# Uso: importar "../modulos/sistema_os.propria"
+# ============================================================
+
+funcao servico_status(nome) {
+  retorne executar_cmd(["rc-service", nome, "status"])
+}
+
+funcao servico_iniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "start"])
+}
+
+funcao servico_parar(nome) {
+  retorne executar_cmd(["rc-service", nome, "stop"])
+}
+
+funcao servico_reiniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "restart"])
+}
+
+funcao servicos_lista() {
+  retorne executar_cmd(["rc-status"])
+}
+
+funcao rede_enderecos() {
+  retorne executar_cmd(["ip", "addr", "show"])
+}
+
+funcao disco_uso() {
+  retorne executar_cmd(["df", "-h"])
+}
+
+funcao memoria_info() {
+  retorne executar_cmd(["free"])
+}
+
+funcao tempo_ligado() {
+  retorne executar_cmd(["uptime"])
+}
+
+funcao apps_status() {
+  retorne executar_cmd(["netstat", "-tln"])
+}

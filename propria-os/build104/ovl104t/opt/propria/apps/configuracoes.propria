@@ -1,0 +1,262 @@
+# Configurações - Propria UX (motor v9.4; apps 9.3.2: secao
+# Rede/Wi-Fi com o motor 9.5).
+#
+# Tema (presets da paleta), relogio (segundos/data) e cor de fundo
+# do desktop. Tudo persiste em dados/.config/ux.conf (chave=valor),
+# lido pela sessao (apps/desktop_sessao.propria) a cada inicio e
+# pelo xinitrc (fundo do PCManFM). Ao salvar, este app encerra a
+# sessao do desktop de proposito: o laco do xinitrc a relanca em
+# ~2 s ja com a configuracao nova. Vale tambem no proximo boot.
+#
+# Rede/Wi-Fi: estado, escaneamento e conexao pelo MESMO caminho
+# do comando "wifi" do shell (9.5.2): /opt/propria/sistema/rede.sh
+# (estado/escanear/conectar), a senha viaja num arquivo temporario
+# 0600 que o rede.sh apaga, e ao conectar a rede e salva em
+# dados/.config/rede.conf (0600) - o 04-rede.start reconecta nela
+# sozinho a cada boot. A senha aparece enquanto digita (o motor
+# ainda nao tem campo com mascara - limitacao conhecida).
+
+seja ARQ = "dados/.config/ux.conf"
+seja NOMES = ["oceano", "grafite", "verde", "vinho", "claro"]
+seja FUNDOS = ["#1e3a4c", "#26282b", "#1d3320", "#3a1d26", "#cfd8dc"]
+seja BOTOES = ["#2f5d75", "#3a3f44", "#2e5d3a", "#5d2e3e", "#90a4ae"]
+seja TEXTOS = ["#e8f1f5", "#e8e8e8", "#e6f2e6", "#f5e6ec", "#102027"]
+
+funcao ler_conf() {
+    seja conf = {"tema": "oceano", "segundos": "sim", "data": "sim", "fundo_desktop": "#1e3a4c"}
+    seja bruto = carregar(ARQ)
+    para linha em dividir(bruto, "\n") {
+        seja par = dividir(linha, "=")
+        se tamanho(par) == 2 {
+            conf[aparar(par[0])] = aparar(par[1])
+        }
+    }
+    retorne conf
+}
+
+funcao indice_tema(nome) {
+    seja i = 0
+    enquanto i < tamanho(NOMES) {
+        se NOMES[i] == nome {
+            retorne i
+        }
+        i = i + 1
+    }
+    retorne 0
+}
+
+funcao mostrar_escolha() {
+    mudar_texto(rot_escolha, "Tema escolhido: " + NOMES[tema_idx] + "  (fundo " + FUNDOS[tema_idx] + ", botoes " + BOTOES[tema_idx] + ", texto " + TEXTOS[tema_idx] + ")")
+}
+
+funcao ao_oceano() {
+    tema_idx = 0
+    mostrar_escolha()
+}
+funcao ao_grafite() {
+    tema_idx = 1
+    mostrar_escolha()
+}
+funcao ao_verde() {
+    tema_idx = 2
+    mostrar_escolha()
+}
+funcao ao_vinho() {
+    tema_idx = 3
+    mostrar_escolha()
+}
+funcao ao_claro() {
+    tema_idx = 4
+    mostrar_escolha()
+}
+
+funcao mostrar_relogio() {
+    seja s = "nao"
+    se com_segundos { s = "sim" }
+    seja d = "nao"
+    se com_data { d = "sim" }
+    mudar_texto(rot_relogio, "Relogio: segundos=" + s + "  data=" + d)
+}
+
+funcao ao_segundos() {
+    com_segundos = nao com_segundos
+    mostrar_relogio()
+}
+
+funcao ao_data() {
+    com_data = nao com_data
+    mostrar_relogio()
+}
+
+funcao ao_salvar() {
+    seja s = "nao"
+    se com_segundos { s = "sim" }
+    seja d = "nao"
+    se com_data { d = "sim" }
+    seja txt = "tema=" + NOMES[tema_idx] + "\nsegundos=" + s + "\ndata=" + d + "\nfundo_desktop=" + FUNDOS[tema_idx] + "\n"
+    salvar(ARQ, txt)
+    mudar_texto(rot_estado, "Salvo em " + ARQ + " - a sessao vai reiniciar para aplicar...")
+    # Encerra a sessao do desktop de proposito: o xinitrc a relanca
+    # ja lendo a configuracao nova (tema, relogio e fundo).
+    executar_cmd(["/bin/sh", "-c", "sleep 1; pkill -f desktop_sessao.propria >/dev/null 2>&1 &"])
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+# ---- Rede / Wi-Fi (apps 9.3.2): mesmo caminho do shell ----
+funcao rede_suporte() {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -x /usr/sbin/wpa_supplicant && test -f /opt/propria/sistema/rede.sh && echo SIM || echo NAO"]))
+    retorne r == "SIM"
+}
+
+funcao mostrar_rede_estado() {
+    se nao rede_suporte() {
+        mudar_texto(rot_rede_estado, "Rede: Wi-Fi indisponivel neste sistema (sem o suporte instalado).")
+        retorne 0
+    }
+    seja est = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "estado"]))
+    seja partes = dividir(est, "|")
+    seja tipo = ""
+    seja ssid = ""
+    seja det = ""
+    se tamanho(partes) > 0 {
+        tipo = partes[0]
+    }
+    se tamanho(partes) > 1 {
+        ssid = partes[1]
+    }
+    se tamanho(partes) > 2 {
+        det = partes[2]
+    }
+    se tipo == "cabo" {
+        mudar_texto(rot_rede_estado, "Rede atual: cabo (IP " + det + ")")
+    } senao {
+        se tipo == "wifi" {
+            mudar_texto(rot_rede_estado, "Rede atual: Wi-Fi " + ssid + " (IP " + det + ")")
+        } senao {
+            mudar_texto(rot_rede_estado, "Rede atual: sem conexao")
+        }
+    }
+    retorne 0
+}
+
+funcao ao_escanear() {
+    se nao rede_suporte() {
+        mudar_texto(rot_rede_result, "Wi-Fi indisponivel neste sistema.")
+        retorne 0
+    }
+    mudar_texto(rot_rede_result, "Procurando redes Wi-Fi (alguns segundos)...")
+    seja saida = executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "escanear"])
+    se comeca_com(aparar(saida), "WIFIERR:") {
+        mudar_texto(rot_rede_result, "Erro: " + aparar(resto_depois(aparar(saida), 8)))
+        retorne 0
+    }
+    redes_lista = []
+    para l em dividir(saida, "\n") {
+        se aparar(l) != "" {
+            adicionar(redes_lista, aparar(l))
+        }
+    }
+    seja i = 0
+    enquanto i < 6 {
+        se i < tamanho(redes_lista) {
+            mudar_texto(rot_slots[i], redes_lista[i])
+        } senao {
+            mudar_texto(rot_slots[i], "")
+        }
+        i = i + 1
+    }
+    se tamanho(redes_lista) == 0 {
+        mudar_texto(rot_rede_result, "Nenhuma rede Wi-Fi visivel.")
+    } senao {
+        mudar_texto(rot_rede_result, "Clique numa rede da lista para escolher.")
+    }
+    retorne 0
+}
+
+funcao ao_rede_escolher(idx_txt) {
+    seja i = numero(idx_txt)
+    se i < tamanho(redes_lista) {
+        rede_escolhida = redes_lista[i]
+        mudar_texto(rot_rede_result, "Rede escolhida: " + rede_escolhida + " - digite a senha e toque em Conectar.")
+    }
+}
+
+funcao ao_conectar() {
+    se nao rede_suporte() {
+        mudar_texto(rot_rede_result, "Wi-Fi indisponivel neste sistema.")
+        retorne 0
+    }
+    se rede_escolhida == "" {
+        mudar_texto(rot_rede_result, "Escolha uma rede na lista antes de conectar (toque em Escanear).")
+        retorne 0
+    }
+    seja senha = valor(campo_senha)
+    mudar_texto(rot_rede_result, "Conectando na rede " + rede_escolhida + "...")
+    salvar("dados/.sistema/.wifi-conectar.tmp", "ssid=" + rede_escolhida + "\nsenha=" + senha + "\n")
+    executar_cmd(["chmod", "600", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"])
+    seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "conectar", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"]))
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"])
+    se comeca_com(saida, "WIFIOK:") {
+        salvar("dados/.config/rede.conf", "wifi_ssid=" + rede_escolhida + "\nwifi_senha=" + senha + "\n")
+        executar_cmd(["chmod", "600", "/opt/propria/dados/.config/rede.conf"])
+        mudar_texto(rot_rede_result, "Conectado: " + rede_escolhida + " - IP " + resto_depois(saida, 7) + " (rede salva p/ o boot)")
+    } senao {
+        se comeca_com(saida, "WIFIERR:") {
+            mudar_texto(rot_rede_result, "Nao conectou: " + resto_depois(saida, 8))
+        } senao {
+            mudar_texto(rot_rede_result, "Nao conectou (resposta inesperada do sistema de rede).")
+        }
+    }
+    mostrar_rede_estado()
+    retorne 0
+}
+
+seja conf0 = ler_conf()
+seja tema_idx = indice_tema(conf0["tema"])
+seja com_segundos = conf0["segundos"] != "nao"
+seja com_data = conf0["data"] != "nao"
+seja redes_lista = []
+seja rede_escolhida = ""
+seja rot_slots = []
+
+seja t = tela()
+seja tela = janela("Configurações - Propria UX", 620, 750)
+posicao(tela, (t["largura"] - 620) / 2, (t["altura"] - 750) / 2)
+rotulo(tela, "Configurações do Propria UX", 20, 16)
+rotulo(tela, "Tema (paleta da sessao):", 20, 52)
+botao(tela, "Oceano", 20, 78, ao_oceano)
+botao(tela, "Grafite", 130, 78, ao_grafite)
+botao(tela, "Verde", 240, 78, ao_verde)
+botao(tela, "Vinho", 350, 78, ao_vinho)
+botao(tela, "Claro", 460, 78, ao_claro)
+seja rot_escolha = rotulo(tela, "", 20, 122)
+rotulo(tela, "A cor de fundo do desktop acompanha o tema.", 20, 148)
+rotulo(tela, "Relógio da barra:", 20, 196)
+botao(tela, "Alternar segundos", 20, 222, ao_segundos)
+botao(tela, "Alternar data", 240, 222, ao_data)
+seja rot_relogio = rotulo(tela, "", 20, 266)
+rotulo(tela, "Rede / Wi-Fi:", 20, 310)
+seja rot_rede_estado = rotulo(tela, "", 20, 336)
+botao(tela, "Escanear redes", 20, 362, ao_escanear)
+rotulo(tela, "O mesmo sistema do comando wifi do shell.", 240, 370)
+seja si = 0
+enquanto si < 6 {
+    adicionar(rot_slots, rotulo(tela, "", 24, 404 + si * 28))
+    area_clique(tela, 16, 400 + si * 28, 588, 28, ao_rede_escolher, texto(si))
+    si = si + 1
+}
+rotulo(tela, "Senha da rede escolhida (Enter = rede aberta):", 20, 580)
+seja campo_senha = campo(tela, 20, 604, 300)
+rotulo(tela, "A senha aparece ao digitar.", 340, 610)
+botao(tela, "Conectar", 20, 640, ao_conectar)
+seja rot_rede_result = rotulo(tela, "", 150, 648)
+seja rot_estado = rotulo(tela, "Mudancas de tema/relogio valem ao salvar (a sessao reinicia) e ficam apos reboot.", 20, 684)
+botao(tela, "Salvar e aplicar", 20, 710, ao_salvar)
+botao(tela, "Fechar", 240, 710, ao_fechar)
+mostrar_escolha()
+mostrar_relogio()
+mostrar_rede_estado()
+mostrar(tela)

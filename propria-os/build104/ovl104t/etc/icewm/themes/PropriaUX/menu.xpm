@@ -1,0 +1,24 @@
+/* XPM */
+static char * menu_xpm[] = {
+"18 18 2 1",
+"  c None",
+"W c #e8f1f5",
+"                  ",
+"                  ",
+"                  ",
+"                  ",
+"                  ",
+"    WWWWWWWWWW    ",
+"                  ",
+"                  ",
+"    WWWWWWWWWW    ",
+"    WWWWWWWWWW    ",
+"                  ",
+"    WWWWWWWWWW    ",
+"                  ",
+"    WWWWWWWWWW    ",
+"                  ",
+"                  ",
+"                  ",
+"                  "
+};
