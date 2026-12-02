@@ -1,0 +1,38 @@
+#!/bin/sh
+# Propria OS Terminal: monta a particao PROPRIA_DADOS (pequena).
+# Ela guarda UMA coisa so: .config/terminal.conf, com a linha
+# servidor=<endereco> lembrada pela tela de login (e, opcional,
+# ip=<ip/mascara> para rede estatica - ver 04-rede.start). Nada de
+# usuario, senha ou arquivos e gravado nela, nunca.
+# Mesmo mecanismo da imagem do NAS (montagem direta; se o disco de
+# boot ja estiver montado como midia, monta via loop com offset).
+DEV=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | head -n 1 | cut -d: -f1)
+if [ -n "$DEV" ]; then
+  if mount "$DEV" /opt/propria/dados 2>/dev/null; then
+    echo "Propria Terminal: dados montados de $DEV"
+  else
+    PART=$(basename "$DEV")
+    START=$(cat /sys/class/block/"$PART"/start 2>/dev/null)
+    DISCO=$(basename "$(dirname "$(readlink -f /sys/class/block/"$PART")")")
+    OK=""
+    if [ -n "$START" ] && [ -n "$DISCO" ] && [ "$DISCO" != "block" ]; then
+      for L in 7 6 5 4 3 2 1; do
+        if losetup -o $((START * 512)) /dev/loop$L /dev/"$DISCO" 2>/dev/null; then
+          if mount /dev/loop$L /opt/propria/dados 2>/dev/null; then
+            OK=1
+            break
+          fi
+          losetup -d /dev/loop$L 2>/dev/null
+        fi
+      done
+    fi
+    if [ -n "$OK" ]; then
+      echo "Propria Terminal: dados montados via loop de $DEV"
+    else
+      echo "Propria Terminal: FALHA ao montar $DEV (servidor nao sera lembrado)"
+    fi
+  fi
+  mkdir -p /opt/propria/dados/.config
+else
+  echo "Propria Terminal: sem PROPRIA_DADOS - servidor lembrado so na RAM"
+fi

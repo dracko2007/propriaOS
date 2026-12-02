@@ -1,0 +1,213 @@
+# Propria OS Terminal - tela de login do cliente magro (Etapa 9).
+#
+# 100% em Propria (motor C 9.4, primitivas GUI v9.x). Tela cheia com
+# a identidade Propria UX (tema oceano, o padrao da sessao: fundo
+# #1e3a4c, botao #2f5d75, texto #e8f1f5). Campos Servidor / Usuario /
+# Senha (campo(): a senha APARECE enquanto digita, como em todos os
+# apps do projeto - nao ha primitiva de campo mascarado no motor),
+# alternador "Lembrar servidor" e o botao Conectar.
+#
+# Ao conectar:
+#   - se "lembrar" estiver marcado, grava SO o endereco do servidor
+#     em dados/.config/terminal.conf (na particao PROPRIA_DADOS,
+#     quando ela existe; sem particao, fica so na RAM ate desligar);
+#   - a senha vai para um arquivo temporario 0600 na RAM
+#     (terminal-pass.tmp, apagado pelo lanca-rdp.sh ao ler) e NUNCA
+#     e gravada em disco nem no terminal.conf;
+#   - executa sistema/conectar.sh, que roda o xfreerdp em tela
+#     cheia e ESPERA ele encerrar (logout ou queda);
+#   - ao voltar, a tela de login e recriada do zero: os campos
+#     nascem vazios, ou seja, a senha volta LIMPA por construcao.
+#
+# Erro de conexao (servidor inalcancavel, senha errada): o
+# conectar.sh devolve o codigo de saida do xfreerdp; diferente de
+# zero, a tela mostra a mensagem e volta aos campos - nunca uma
+# tela preta, nunca um shell grafico.
+#
+# A senha aparece no argv do xfreerdp (/p:) durante a sessao:
+# exposicao conhecida e aceita deste quiosque mono-usuario (o unico
+# acesso local e o console root de emergencia); o FreeRDP 2.11 do
+# Alpine 3.21 nao tem /from-stdin (isso e do FreeRDP 3). Ver
+# NOTAS.md da Etapa 9.
+
+funcao texto_conf(chave) {
+    # le dados/.config/terminal.conf (chave=valor por linha)
+    seja bruto = ""
+    tentar {
+        bruto = carregar("dados/.config/terminal.conf")
+    } erro {
+        bruto = ""
+    }
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja par = dividir(linhas[i], "=")
+        se tamanho(par) == 2 e aparar(par[0]) == chave {
+            retorne aparar(par[1])
+        }
+        i = i + 1
+    }
+    retorne ""
+}
+
+funcao valido(txt) {
+    # servidor/usuario entram numa linha de comando: sem espacos,
+    # sem aspas, sem separadores de comando
+    se txt == "" {
+        retorne falso
+    }
+    seja proibidos = " ;'\"|&$`<>(){}\n\t"
+    seja i = 0
+    enquanto i < tamanho(txt) {
+        seja j = 0
+        enquanto j < tamanho(proibidos) {
+            se txt[i] == proibidos[j] {
+                retorne falso
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    retorne verdadeiro
+}
+
+funcao salvar_servidor() {
+    # grava servidor=<atual> no terminal.conf PRESERVANDO as
+    # outras linhas (ip=/gateway= sao da rede estatica: apaga-las
+    # faria o terminal perder o endereco no proximo boot - bug
+    # pego no aceite da Etapa 9, fase 1)
+    seja bruto = ""
+    tentar {
+        bruto = carregar("dados/.config/terminal.conf")
+    } erro {
+        bruto = ""
+    }
+    seja manter = []
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" e nao contem(l, "servidor=") {
+            adicionar(manter, l)
+        }
+        i = i + 1
+    }
+    adicionar(manter, "servidor=" + serv)
+    salvar("dados/.config/terminal.conf", juntar(manter, "\n") + "\n")
+}
+
+funcao ao_alternar_lembrar() {
+    se lembrar {
+        lembrar = falso
+        mudar_texto(rot_lembrar, "[ ] Lembrar servidor (so o endereco)")
+    } senao {
+        lembrar = verdadeiro
+        mudar_texto(rot_lembrar, "[X] Lembrar servidor (so o endereco)")
+    }
+}
+
+funcao ao_conectar() {
+    seja s = aparar(valor(campo_serv))
+    seja u = aparar(valor(campo_usu))
+    seja p = valor(campo_senha)
+    se nao valido(s) {
+        mudar_texto(rot_msg, "Informe o servidor (endereco IP ou nome, sem espacos).")
+        retorne 0
+    }
+    se nao valido(u) {
+        mudar_texto(rot_msg, "Informe o usuario (sem espacos).")
+        retorne 0
+    }
+    se p == "" {
+        mudar_texto(rot_msg, "Informe a senha.")
+        retorne 0
+    }
+    serv = s
+    usu = u
+    senha = p
+    etapa = 2
+    fechar(jan)
+    retorne 0
+}
+
+# ---------------- fluxo principal ----------------
+tema("#1e3a4c", "#2f5d75", "#e8f1f5")
+seja tam = tela()
+seja larg_tela = tam["largura"]
+seja alt_tela = tam["altura"]
+
+seja serv_ini = texto_conf("servidor")
+seja lembrar = serv_ini != ""
+seja mensagem = ""
+seja etapa = 1
+seja jan = 0
+seja serv = ""
+seja usu = ""
+seja senha = ""
+seja campo_serv = 0
+seja campo_usu = 0
+seja campo_senha = 0
+seja rot_msg = 0
+seja rot_lembrar = 0
+
+enquanto etapa >= 1 {
+    se etapa == 1 {
+        seja cx = (larg_tela - 460) / 2
+        se cx < 20 {
+            cx = 20
+        }
+        seja cy = (alt_tela - 430) / 2
+        se cy < 10 {
+            cy = 10
+        }
+        jan = janela("Propria OS Terminal", larg_tela, alt_tela)
+        posicao(jan, 0, 0)
+        rotulo(jan, "Propria OS Terminal", cx, cy)
+        rotulo(jan, "Cliente magro - a sessao roda no servidor Propria OS.", cx, cy + 30)
+        rotulo(jan, "Servidor:", cx, cy + 84)
+        campo_serv = campo(jan, cx, cy + 108, 460)
+        se serv_ini != "" {
+            mudar_texto(campo_serv, serv_ini)
+        }
+        rotulo(jan, "Usuario:", cx, cy + 156)
+        campo_usu = campo(jan, cx, cy + 180, 460)
+        rotulo(jan, "Senha:", cx, cy + 228)
+        campo_senha = campo(jan, cx, cy + 252, 460)
+        ao_enviar(campo_senha, ao_conectar)
+        botao(jan, "Alternar", cx, cy + 300, ao_alternar_lembrar)
+        se lembrar {
+            rot_lembrar = rotulo(jan, "[X] Lembrar servidor (so o endereco)", cx + 130, cy + 307)
+        } senao {
+            rot_lembrar = rotulo(jan, "[ ] Lembrar servidor (so o endereco)", cx + 130, cy + 307)
+        }
+        botao(jan, "Conectar", cx, cy + 348, ao_conectar)
+        rot_msg = rotulo(jan, mensagem, cx, cy + 396)
+        mostrar(jan)
+        se etapa == 1 {
+            etapa = 0
+        }
+    }
+    se etapa == 2 {
+        # fora da GUI: (talvez) lembra o servidor, conecta, espera
+        se lembrar {
+            tentar {
+                salvar_servidor()
+            } erro {
+                mostre "terminal: sem particao de dados; servidor so nesta sessao"
+            }
+            serv_ini = serv
+        }
+        salvar("terminal-pass.tmp", senha)
+        executar_cmd(["/bin/sh", "-c", "chmod 600 /opt/propria/terminal-pass.tmp"])
+        seja cmd = "/opt/propria/sistema/conectar.sh " + serv + " " + usu
+        seja saida = executar_cmd(["/bin/sh", "-c", cmd])
+        senha = ""
+        se contem(saida, "RDPFIM:0") {
+            mensagem = "Sessao encerrada. Conecte de novo quando quiser."
+        } senao {
+            mensagem = "Nao foi possivel conectar. Confira servidor, usuario e senha."
+        }
+        etapa = 1
+    }
+}
+mostre "terminal_login encerrado"

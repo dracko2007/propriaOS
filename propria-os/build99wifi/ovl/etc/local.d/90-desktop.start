@@ -1,0 +1,19 @@
+#!/bin/sh
+# Propria OS Terminal: sobe a sessao grafica (Xorg + tela de login)
+# no vt7. O console de texto fica no tty1 (Ctrl+Alt+F1).
+# Mesmo mecanismo da 9.x do NAS (udev para entrada libinput, xinit
+# com o xinitrc proprio); o udevd/udevadm desta imagem ficam em
+# /usr/sbin e /usr/bin (binarios reais do eudev, ver NOTAS).
+[ -x /usr/bin/Xorg ] || { echo "terminal: Xorg nao instalado; pulando"; exit 0; }
+if [ -x /usr/sbin/udevd ]; then
+  grep -q mdev /proc/sys/kernel/hotplug 2>/dev/null && \
+    echo "" > /proc/sys/kernel/hotplug
+  /usr/sbin/udevd --daemon >/dev/null 2>&1
+  /usr/bin/udevadm trigger --action=add >/dev/null 2>&1
+  /usr/bin/udevadm settle >/dev/null 2>&1
+fi
+mkdir -p /var/log /var/lib/dbus
+[ -x /usr/bin/dbus-uuidgen ] && dbus-uuidgen --ensure >/dev/null 2>&1
+nohup xinit /etc/propria/xinitrc -- /usr/bin/Xorg :0 vt7 \
+  >/var/log/desktop.log 2>&1 &
+echo "terminal: tela de login iniciada no vt7 (Ctrl+Alt+F7)"

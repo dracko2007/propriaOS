@@ -1,0 +1,8 @@
+# /etc/inittab - Propria OS Terminal (TESTE)
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+tty1::respawn:/opt/propria/console-teste.sh
+ttyS0::respawn:/opt/propria/console-teste.sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/sbin/openrc shutdown

@@ -1,0 +1,54 @@
+Propria OS Terminal (Etapa 9, revisao Wi-Fi) - cliente magro
+============================================================
+
+O que esta imagem E:
+- Um terminal que liga direto na tela de login (Propria, tela
+  cheia) e abre a sessao Propria UX do SERVIDOR (edicao Server,
+  Etapa 8) via RDP (xfreerdp, tela cheia). Ao sair da sessao
+  (logout ou queda), volta para a tela de login, com a senha limpa.
+- Conteudo: kernel/init da ISO Alpine 3.21.9, Xorg + libinput/
+  eudev, IceWM minimo (sem barra), motor Propria 9.4, fontes
+  DejaVu, freerdp (cliente) e a app de login. NADA de servicos do
+  NAS: sem torrent, File Browser, Samba, FTP, web, DLNA, VPN,
+  Nextcloud e sem servidor RDP.
+
+Persistencia (minima):
+- A particao PROPRIA_DADOS (pequena) guarda so
+  .config/terminal.conf com servidor=<endereco> quando "Lembrar
+  servidor" esta marcado - e, opcionalmente, ip=<ip/mascara> e
+  gateway=<ip> para rede estatica, wifi_ssid=/wifi_senha= da
+  rede sem fio do aparelho, e .config/root.hash com o hash
+  da senha do console de emergencia. Usuario, senha e arquivos do
+  usuario NUNCA sao gravados no Terminal: vivem no Server.
+- Sem particao de dados (ISO pura), o servidor lembrado e a senha
+  do console valem so ate desligar.
+
+Rede (cabo ou Wi-Fi):
+- Com cabo ligado (eth0 com link), a rede e a cabeada de
+  sempre: DHCP, ou ip=/gateway= estaticos do terminal.conf.
+- Sem cabo, o Terminal usa o Wi-Fi do aparelho: o botao
+  "Configurar Wi-Fi" da tela de login pede o nome da rede
+  (SSID) e a senha da rede UMA vez; os dois ficam salvos no
+  terminal.conf (wifi_ssid=/wifi_senha=) - sao configuracao
+  do APARELHO, como o endereco do servidor, e NAO sao a senha
+  da sessao. Nos boots seguintes o Wi-Fi sobe sozinho.
+- A tela de login mostra o estado: "Rede: cabo (<ip>)",
+  "Rede: Wi-Fi <ssid> (<ip>)" ou o erro (rede nao encontrada,
+  nao associou, sem DHCP). A configuracao do wpa_supplicant e
+  gerada na RAM a cada conexao (a senha da rede nao ganha
+  copia fora do terminal.conf).
+- A senha da rede tambem APARECE enquanto e digitada (o motor
+  9.4 nao tem campo mascarado).
+
+Console de emergencia:
+- Ctrl+Alt+F1: na primeira vez pede para CRIAR a senha do root
+  (sem senha de fabrica); depois, login normal como root.
+- A tela grafica fica no Ctrl+Alt+F7.
+
+Senha na tela de login:
+- O campo Senha mostra o que e digitado (o motor Propria 9.4 nao
+  tem campo mascarado - igual aos outros apps do projeto).
+- Durante a sessao, a senha aparece no argv do xfreerdp (/p:):
+  exposicao conhecida deste quiosque mono-usuario, documentada
+  nas NOTAS da Etapa 9. O arquivo temporario da senha (RAM, 0600)
+  e apagado pelo conectar.sh assim que lido.

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Sessao grafica do Propria OS Terminal (Etapa 9).
+#
+# Minima de proposito: IceWM como gerenciador (barra dele escondida,
+# ShowTaskBar=0) so para enquadrar as janelas, e o laco da app de
+# login em Propria (apps/terminal_login.propria, motor C 9.4) em
+# tela cheia. Sem PCManFM, sem area de trabalho, sem icones: o
+# Terminal nao tem arquivos nem apps locais - a sessao de trabalho
+# e a do Server, via xfreerdp.
+# Se a app de login encerrar (ou cair), o laco a relanca em 2 s:
+# o Terminal sempre volta para a tela de login.
+setxkbmap jp 2>/dev/null
+eval $(dbus-launch --sh-syntax) 2>/dev/null
+icewm >/dev/null 2>&1 &
+cd /opt/propria || exit 1
+while true; do
+  ./propria-c apps/terminal_login.propria
+  echo "app de login encerrada - reiniciando em 2 segundos..."
+  sleep 2
+done

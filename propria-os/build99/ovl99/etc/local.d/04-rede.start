@@ -1,0 +1,18 @@
+#!/bin/sh
+# Propria OS Terminal: rede estatica opcional do terminal.conf.
+# Sem a linha ip=, vale o DHCP da eth0 (/etc/network/interfaces).
+# Com ip=10.99.0.3/24 (e gateway= opcional) no terminal.conf da
+# particao de dados, aplica o endereco estatico na eth0. E assim
+# que um terminal sem servidor DHCP na rede ganha endereco - e o
+# mecanismo usado no aceite da Etapa 9 (Server 10.99.0.2,
+# Terminal 10.99.0.3, segmento QEMU socket sem DHCP).
+CONF=/opt/propria/dados/.config/terminal.conf
+[ -f "$CONF" ] || exit 0
+IP=$(grep '^ip=' "$CONF" | head -n 1 | cut -d= -f2)
+GW=$(grep '^gateway=' "$CONF" | head -n 1 | cut -d= -f2)
+[ -n "$IP" ] || exit 0
+ip addr flush dev eth0 2>/dev/null
+ip addr add "$IP" dev eth0 2>/dev/null || ifconfig eth0 "${IP%/*}" netmask 255.255.255.0 up
+ip link set eth0 up 2>/dev/null
+[ -n "$GW" ] && ip route replace default via "$GW" dev eth0 2>/dev/null
+echo "Propria Terminal: IP estatico $IP aplicado na eth0 (terminal.conf)"

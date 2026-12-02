@@ -1,0 +1,9 @@
+#!/bin/sh
+# Propria OS Terminal: aplica o hash da senha do root de emergencia
+# gravado pelo console (dados/.config/root.hash) ao /etc/shadow
+# deste boot. Sem arquivo, nada muda (o console.sh cria no tty1).
+HASHARQ=/opt/propria/dados/.config/root.hash
+if [ -f "$HASHARQ" ]; then
+  cat "$HASHARQ" | chpasswd -e 2>/dev/null \
+    && echo "terminal: senha do console de emergencia aplicada"
+fi

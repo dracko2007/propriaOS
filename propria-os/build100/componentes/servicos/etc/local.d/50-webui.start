@@ -1,0 +1,31 @@
+#!/bin/sh
+# Propria OS: painel web do NAS (File Browser) na porta 8082.
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado; painel web nao iniciou."; exit 1; }
+mkdir -p /opt/propria/dados/.config
+# OTA 9.0.1: o painel serve SOMENTE dados/arquivos (o .config e o resto
+# do disco de dados NAO aparecem mais na navegacao). Links para midia/ e
+# downloads/ preservam o uso sem expor o restante do disco.
+mkdir -p /opt/propria/dados/arquivos
+[ -e /opt/propria/dados/arquivos/midia ] || ln -s ../midia /opt/propria/dados/arquivos/midia 2>/dev/null
+[ -e /opt/propria/dados/arquivos/downloads ] || ln -s ../downloads /opt/propria/dados/arquivos/downloads 2>/dev/null
+# Etapa 8 (Server): as pastas dos usuarios vivem em dados/usuarios/;
+# o link arquivos/usuarios -> ../usuarios deixa cada usuario do
+# painel com escopo /usuarios/<nome> (o File Browser resolve o link;
+# o isolamento entre usuarios e o escopo da conta + o modo 700).
+mkdir -p /opt/propria/dados/usuarios
+[ -e /opt/propria/dados/arquivos/usuarios ] || ln -s ../usuarios /opt/propria/dados/arquivos/usuarios 2>/dev/null
+DB=/opt/propria/dados/.config/filebrowser.db
+# Banco do painel: se nao existe, e criado com o usuario admin de
+# senha ALEATORIA desconhecida - nao ha senha de fabrica; o
+# assistente de primeira inicializacao e quem define a senha
+# (aplicar-senha.sh atualiza o mesmo banco via CLI).
+if [ ! -f "$DB" ]; then
+  RAND=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]')
+  /usr/bin/filebrowser -d "$DB" config init >/dev/null 2>&1
+  /usr/bin/filebrowser -d "$DB" config set --branding.name "Propria NAS" >/dev/null 2>&1
+  /usr/bin/filebrowser -d "$DB" config set --root /opt/propria/dados/arquivos >/dev/null 2>&1
+  /usr/bin/filebrowser -d "$DB" users add admin "$RAND" --perm.admin --locale pt-br >/dev/null 2>&1
+  echo "Propria OS: painel web criado com senha aleatoria (o assistente de primeira inicializacao define a senha)."
+fi
+/usr/bin/filebrowser -d "$DB" -r /opt/propria/dados/arquivos -p 8082 -a 0.0.0.0 >>/opt/propria/dados/.config/webui.log 2>&1 &
+echo "Propria OS: painel web do NAS iniciado (porta 8082)."

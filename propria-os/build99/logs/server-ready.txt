@@ -1,0 +1,19 @@
+pronto=True
+75 :::*                    LISTEN      
+tcp        0      0 :::8080                 :::*                    LISTEN      
+tcp        0      0 :::8082                 :::*                    LISTEN      
+tcp        0      0 fe80::5054:ff:fe12:3456:53275 :::*                    LISTEN      
+tcp        0      0 ::1:53275               :::*                    LISTEN      
+tcp        0      0 :::139                  :::*                    LISTEN      
+tcp        0      0 :::22                   :::*                    LISTEN      
+tcp        0      0 :::445                  :::*                    LISTEN      
+tcp        0      0 fec0::5054:ff:fe12:3456:53275 :::*                    LISTEN      
+===
+server: instalando pacotes do xrdp deste boot...
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/main: temporary error (try again later)
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/community: temporary error (try again later)
+
+FIMFIM
+propriaos:/opt/propria# [6n

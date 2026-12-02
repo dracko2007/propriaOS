@@ -1,0 +1,21 @@
+# Propria OS 8.9: as janelas da GUI Propria (classe WM PropriaGUI,
+# definida no motor v9.2) sao paineis da sessao, nao janelas comuns:
+# sem barra de titulo, sem borda, em todas as areas de trabalho e
+# na camada de dock (por cima dos apps, como uma barra de tarefas).
+# Sintaxe conferida no exemplo oficial desta versao do IceWM
+# (/usr/share/icewm/winoptions): as opcoes de decoracao sao
+# dTitleBar/dBorder, e a camada aceita o nome "Dock".
+PropriaGUI.dTitleBar: 0
+PropriaGUI.dBorder: 0
+PropriaGUI.allWorkspaces: 1
+propria-gui.dTitleBar: 0
+propria-gui.dBorder: 0
+propria-gui.allWorkspaces: 1
+propria-gui.PropriaGUI.dTitleBar: 0
+propria-gui.PropriaGUI.dBorder: 0
+propria-gui.PropriaGUI.allWorkspaces: 1
+propria-gui.PropriaGUI.layer: Dock
+Barra Propria.dTitleBar: 0
+Barra Propria.dBorder: 0
+Menu Iniciar.dTitleBar: 0
+Menu Iniciar.dBorder: 0

@@ -1,0 +1,432 @@
+# Propria OS Terminal - tela de login do cliente magro (Etapa 9,
+# revisao Wi-Fi).
+#
+# 100% em Propria (motor C 9.4, primitivas GUI v9.x). Tela cheia com
+# a identidade Propria UX (tema oceano, o padrao da sessao: fundo
+# #1e3a4c, botao #2f5d75, texto #e8f1f5). Campos Servidor / Usuario /
+# Senha (campo(): a senha APARECE enquanto digita, como em todos os
+# apps do projeto - nao ha primitiva de campo mascarado no motor),
+# alternador "Lembrar servidor", o botao Conectar e o botao
+# "Configurar Wi-Fi".
+#
+# Rede do aparelho (cabo x Wi-Fi):
+# - a tela de login mostra o estado da rede ("Rede: cabo (...)",
+#   "Rede: Wi-Fi <ssid> (...)", "Rede: sem conexao ..."), lido de
+#   rede-estado.tmp, que o sistema/wifi.sh mantem na RAM;
+# - no boot, o 04-rede.start chama wifi.sh aplicar: cabo com link
+#   tem prioridade; sem cabo, o Wi-Fi salvo sobe sozinho;
+# - "Configurar Wi-Fi" (etapa 3) pede o nome da rede (SSID) e a
+#   senha da rede: sao configuracao do APARELHO e ficam salvos no
+#   terminal.conf (particao de dados), como o endereco do
+#   servidor. Ao conectar (etapa 4), a app salva e chama
+#   wifi.sh conectar, que associa e pede DHCP; o estado resultante
+#   (associado + endereco, ou o erro) aparece na tela de login
+#   antes de o usuario entrar no Server;
+# - a senha da rede aparece enquanto e digitada (a mesma
+#   limitacao do campo de senha: nao ha campo mascarado).
+#
+# Ao conectar:
+#   - se "lembrar" estiver marcado, grava SO o endereco do servidor
+#     em dados/.config/terminal.conf (na particao PROPRIA_DADOS,
+#     quando ela existe; sem particao, fica so na RAM ate desligar);
+#   - a senha vai para um arquivo temporario 0600 na RAM
+#     (terminal-pass.tmp, apagado pelo lanca-rdp.sh ao ler) e NUNCA
+#     e gravada em disco nem no terminal.conf;
+#   - executa sistema/conectar.sh, que roda o xfreerdp em tela
+#     cheia e ESPERA ele encerrar (logout ou queda);
+#   - ao voltar, a tela de login e recriada do zero: os campos
+#     nascem vazios, ou seja, a senha volta LIMPA por construcao.
+#
+# Erro de conexao (servidor inalcancavel, senha errada): o
+# conectar.sh devolve o codigo de saida do xfreerdp; diferente de
+# zero, a tela mostra a mensagem e volta aos campos - nunca uma
+# tela preta, nunca um shell grafico.
+#
+# A senha aparece no argv do xfreerdp (/p:) durante a sessao:
+# exposicao conhecida e aceita deste quiosque mono-usuario (o unico
+# acesso local e o console root de emergencia); o FreeRDP 2.11 do
+# Alpine 3.21 nao tem /from-stdin (isso e do FreeRDP 3). Ver
+# NOTAS.md da Etapa 9.
+
+funcao depois(txt, marca) {
+    # devolve txt sem o prefixo marca (se ele estiver la)
+    se tamanho(txt) >= tamanho(marca) {
+        seja ok = verdadeiro
+        seja j = 0
+        enquanto j < tamanho(marca) {
+            se txt[j] != marca[j] {
+                ok = falso
+            }
+            j = j + 1
+        }
+        se ok {
+            seja r = ""
+            seja k = tamanho(marca)
+            enquanto k < tamanho(txt) {
+                r = r + txt[k]
+                k = k + 1
+            }
+            retorne r
+        }
+    }
+    retorne txt
+}
+
+funcao texto_conf(chave) {
+    # le dados/.config/terminal.conf (chave=valor por linha);
+    # o valor e o resto da linha apos o PRIMEIRO "=" (SSID e
+    # senha de rede podem conter "=" e espacos)
+    seja bruto = ""
+    tentar {
+        bruto = carregar("dados/.config/terminal.conf")
+    } erro {
+        bruto = ""
+    }
+    seja prefixo = chave + "="
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = linhas[i]
+        se tamanho(l) >= tamanho(prefixo) {
+            seja ok = verdadeiro
+            seja j = 0
+            enquanto j < tamanho(prefixo) {
+                se l[j] != prefixo[j] {
+                    ok = falso
+                }
+                j = j + 1
+            }
+            se ok {
+                seja resto = ""
+                seja k = tamanho(prefixo)
+                enquanto k < tamanho(l) {
+                    resto = resto + l[k]
+                    k = k + 1
+                }
+                retorne aparar(resto)
+            }
+        }
+        i = i + 1
+    }
+    retorne ""
+}
+
+funcao estado_rede_texto() {
+    # rede-estado.tmp (RAM, mantido pelo wifi.sh):
+    # "tipo|ssid|detalhe", detalhe = "ip:<endereco>"/"erro:<motivo>"
+    seja bruto = ""
+    tentar {
+        bruto = carregar("rede-estado.tmp")
+    } erro {
+        bruto = ""
+    }
+    bruto = aparar(bruto)
+    se bruto == "" {
+        retorne "Rede: estado desconhecido"
+    }
+    seja p = dividir(bruto, "|")
+    se tamanho(p) < 3 {
+        retorne "Rede: estado desconhecido"
+    }
+    se p[0] == "cabo" {
+        se contem(p[2], "ip:") {
+            retorne "Rede: cabo (" + depois(p[2], "ip:") + ")"
+        }
+        retorne "Rede: cabo - " + depois(p[2], "erro:")
+    }
+    se p[0] == "wifi" {
+        se contem(p[2], "ip:") {
+            retorne "Rede: Wi-Fi " + p[1] + " (" + depois(p[2], "ip:") + ")"
+        }
+        retorne "Rede: Wi-Fi " + p[1] + " - " + depois(p[2], "erro:")
+    }
+    retorne "Rede: sem conexao - conecte o cabo ou configure o Wi-Fi"
+}
+
+funcao valido(txt) {
+    # servidor/usuario entram numa linha de comando: sem espacos,
+    # sem aspas, sem separadores de comando
+    se txt == "" {
+        retorne falso
+    }
+    seja proibidos = " ;'\"|&$`<>(){}\n\t"
+    seja i = 0
+    enquanto i < tamanho(txt) {
+        seja j = 0
+        enquanto j < tamanho(proibidos) {
+            se txt[i] == proibidos[j] {
+                retorne falso
+            }
+            j = j + 1
+        }
+        i = i + 1
+    }
+    retorne verdadeiro
+}
+
+funcao valido_rede(txt) {
+    # nome/senha da rede vao para o terminal.conf e para o
+    # wpa_supplicant.conf (gerado pelo wifi.sh, com escapes):
+    # espacos e "=" sao aceitos; quebra de linha e tab, nao
+    se txt == "" {
+        retorne falso
+    }
+    se contem(txt, "\n") ou contem(txt, "\t") {
+        retorne falso
+    }
+    retorne verdadeiro
+}
+
+funcao salvar_servidor() {
+    # grava servidor=<atual> no terminal.conf PRESERVANDO as
+    # outras linhas (ip=/gateway= sao da rede estatica: apaga-las
+    # faria o terminal perder o endereco no proximo boot - bug
+    # pego no aceite da Etapa 9, fase 1)
+    seja bruto = ""
+    tentar {
+        bruto = carregar("dados/.config/terminal.conf")
+    } erro {
+        bruto = ""
+    }
+    seja manter = []
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" e nao contem(l, "servidor=") {
+            adicionar(manter, l)
+        }
+        i = i + 1
+    }
+    adicionar(manter, "servidor=" + serv)
+    salvar("dados/.config/terminal.conf", juntar(manter, "\n") + "\n")
+}
+
+funcao salvar_wifi() {
+    # grava wifi_ssid=/wifi_senha= no terminal.conf PRESERVANDO
+    # as outras linhas (servidor=/ip=/gateway= nao sao tocados)
+    seja bruto = ""
+    tentar {
+        bruto = carregar("dados/.config/terminal.conf")
+    } erro {
+        bruto = ""
+    }
+    seja manter = []
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" e nao contem(l, "wifi_ssid=") e nao contem(l, "wifi_senha=") {
+            adicionar(manter, l)
+        }
+        i = i + 1
+    }
+    adicionar(manter, "wifi_ssid=" + w_ssid)
+    adicionar(manter, "wifi_senha=" + w_senha)
+    salvar("dados/.config/terminal.conf", juntar(manter, "\n") + "\n")
+}
+
+funcao ao_alternar_lembrar() {
+    se lembrar {
+        lembrar = falso
+        mudar_texto(rot_lembrar, "[ ] Lembrar servidor (so o endereco)")
+    } senao {
+        lembrar = verdadeiro
+        mudar_texto(rot_lembrar, "[X] Lembrar servidor (so o endereco)")
+    }
+}
+
+funcao ao_conectar() {
+    seja s = aparar(valor(campo_serv))
+    seja u = aparar(valor(campo_usu))
+    seja p = valor(campo_senha)
+    se nao valido(s) {
+        mudar_texto(rot_msg, "Informe o servidor (endereco IP ou nome, sem espacos).")
+        retorne 0
+    }
+    se nao valido(u) {
+        mudar_texto(rot_msg, "Informe o usuario (sem espacos).")
+        retorne 0
+    }
+    se p == "" {
+        mudar_texto(rot_msg, "Informe a senha.")
+        retorne 0
+    }
+    serv = s
+    usu = u
+    senha = p
+    etapa = 2
+    fechar(jan)
+    retorne 0
+}
+
+funcao ao_abrir_wifi() {
+    etapa = 3
+    fechar(jan)
+    retorne 0
+}
+
+funcao ao_voltar_wifi() {
+    etapa = 1
+    fechar(jan)
+    retorne 0
+}
+
+funcao ao_conectar_wifi() {
+    seja s = aparar(valor(campo_wrede))
+    seja p = valor(campo_wsenha)
+    se nao valido_rede(s) {
+        mudar_texto(rot_wmsg, "Informe o nome da rede (SSID).")
+        retorne 0
+    }
+    se p != "" e nao valido_rede(p) {
+        mudar_texto(rot_wmsg, "Senha da rede invalida (sem tabulacoes).")
+        retorne 0
+    }
+    w_ssid = s
+    w_senha = p
+    etapa = 4
+    fechar(jan)
+    retorne 0
+}
+
+# ---------------- fluxo principal ----------------
+tema("#1e3a4c", "#2f5d75", "#e8f1f5")
+seja tam = tela()
+seja larg_tela = tam["largura"]
+seja alt_tela = tam["altura"]
+
+seja serv_ini = texto_conf("servidor")
+seja lembrar = serv_ini != ""
+seja mensagem = ""
+seja wmensagem = ""
+seja etapa = 1
+seja jan = 0
+seja serv = ""
+seja usu = ""
+seja senha = ""
+seja w_ssid = ""
+seja w_senha = ""
+seja campo_serv = 0
+seja campo_usu = 0
+seja campo_senha = 0
+seja campo_wrede = 0
+seja campo_wsenha = 0
+seja rot_msg = 0
+seja rot_wmsg = 0
+seja rot_lembrar = 0
+
+enquanto etapa >= 1 {
+    se etapa == 1 {
+        seja cx = (larg_tela - 460) / 2
+        se cx < 20 {
+            cx = 20
+        }
+        seja cy = (alt_tela - 430) / 2
+        se cy < 10 {
+            cy = 10
+        }
+        jan = janela("Propria OS Terminal", larg_tela, alt_tela)
+        posicao(jan, 0, 0)
+        rotulo(jan, "Propria OS Terminal", cx, cy)
+        rotulo(jan, "Cliente magro - a sessao roda no servidor Propria OS.", cx, cy + 30)
+        rotulo(jan, estado_rede_texto(), cx, cy + 58)
+        rotulo(jan, "Servidor:", cx, cy + 84)
+        campo_serv = campo(jan, cx, cy + 108, 460)
+        se serv_ini != "" {
+            mudar_texto(campo_serv, serv_ini)
+        }
+        rotulo(jan, "Usuario:", cx, cy + 156)
+        campo_usu = campo(jan, cx, cy + 180, 460)
+        rotulo(jan, "Senha:", cx, cy + 228)
+        campo_senha = campo(jan, cx, cy + 252, 460)
+        ao_enviar(campo_senha, ao_conectar)
+        botao(jan, "Alternar", cx, cy + 300, ao_alternar_lembrar)
+        se lembrar {
+            rot_lembrar = rotulo(jan, "[X] Lembrar servidor (so o endereco)", cx + 130, cy + 307)
+        } senao {
+            rot_lembrar = rotulo(jan, "[ ] Lembrar servidor (so o endereco)", cx + 130, cy + 307)
+        }
+        botao(jan, "Conectar", cx, cy + 348, ao_conectar)
+        botao(jan, "Configurar Wi-Fi", cx + 250, cy + 348, ao_abrir_wifi)
+        rot_msg = rotulo(jan, mensagem, cx, cy + 396)
+        mostrar(jan)
+        se etapa == 1 {
+            etapa = 0
+        }
+    }
+    se etapa == 2 {
+        # fora da GUI: (talvez) lembra o servidor, conecta, espera
+        se lembrar {
+            tentar {
+                salvar_servidor()
+            } erro {
+                mostre "terminal: sem particao de dados; servidor so nesta sessao"
+            }
+            serv_ini = serv
+        }
+        salvar("terminal-pass.tmp", senha)
+        executar_cmd(["/bin/sh", "-c", "chmod 600 /opt/propria/terminal-pass.tmp"])
+        seja cmd = "/opt/propria/sistema/conectar.sh " + serv + " " + usu
+        seja saida = executar_cmd(["/bin/sh", "-c", cmd])
+        senha = ""
+        se contem(saida, "RDPFIM:0") {
+            mensagem = "Sessao encerrada. Conecte de novo quando quiser."
+        } senao {
+            mensagem = "Nao foi possivel conectar. Confira servidor, usuario e senha."
+        }
+        etapa = 1
+    }
+    se etapa == 3 {
+        # tela "Configurar Wi-Fi": nome e senha da rede do aparelho
+        seja cx = (larg_tela - 460) / 2
+        se cx < 20 {
+            cx = 20
+        }
+        seja cy = (alt_tela - 360) / 2
+        se cy < 10 {
+            cy = 10
+        }
+        jan = janela("Propria OS Terminal - Wi-Fi", larg_tela, alt_tela)
+        posicao(jan, 0, 0)
+        rotulo(jan, "Configurar Wi-Fi", cx, cy)
+        rotulo(jan, estado_rede_texto(), cx, cy + 30)
+        rotulo(jan, "Rede (SSID):", cx, cy + 84)
+        campo_wrede = campo(jan, cx, cy + 108, 460)
+        seja ssid_ini = texto_conf("wifi_ssid")
+        se ssid_ini != "" {
+            mudar_texto(campo_wrede, ssid_ini)
+        }
+        rotulo(jan, "Senha da rede:", cx, cy + 156)
+        campo_wsenha = campo(jan, cx, cy + 180, 460)
+        seja wsenha_ini = texto_conf("wifi_senha")
+        se wsenha_ini != "" {
+            mudar_texto(campo_wsenha, wsenha_ini)
+        }
+        ao_enviar(campo_wsenha, ao_conectar_wifi)
+        rotulo(jan, "A senha da rede fica salva neste aparelho (terminal.conf).", cx, cy + 228)
+        botao(jan, "Conectar", cx, cy + 264, ao_conectar_wifi)
+        botao(jan, "Voltar", cx + 250, cy + 264, ao_voltar_wifi)
+        rot_wmsg = rotulo(jan, wmensagem, cx, cy + 312)
+        mostrar(jan)
+        se etapa == 3 {
+            etapa = 0
+        }
+    }
+    se etapa == 4 {
+        # fora da GUI: salva a rede no terminal.conf e conecta
+        tentar {
+            salvar_wifi()
+        } erro {
+            mostre "terminal: sem particao de dados; Wi-Fi so nesta sessao"
+        }
+        seja saida = executar_cmd(["/bin/sh", "-c", "/opt/propria/sistema/wifi.sh conectar"])
+        se contem(saida, "WIFIOK:") {
+            mensagem = estado_rede_texto() + " - agora conecte no servidor."
+        } senao {
+            mensagem = estado_rede_texto()
+        }
+        etapa = 1
+    }
+}
+mostre "terminal_login encerrado"

@@ -1,0 +1,36 @@
+Propria OS Terminal (Etapa 9) - cliente magro
+=============================================
+
+O que esta imagem E:
+- Um terminal que liga direto na tela de login (Propria, tela
+  cheia) e abre a sessao Propria UX do SERVIDOR (edicao Server,
+  Etapa 8) via RDP (xfreerdp, tela cheia). Ao sair da sessao
+  (logout ou queda), volta para a tela de login, com a senha limpa.
+- Conteudo: kernel/init da ISO Alpine 3.21.9, Xorg + libinput/
+  eudev, IceWM minimo (sem barra), motor Propria 9.4, fontes
+  DejaVu, freerdp (cliente) e a app de login. NADA de servicos do
+  NAS: sem torrent, File Browser, Samba, FTP, web, DLNA, VPN,
+  Nextcloud e sem servidor RDP.
+
+Persistencia (minima):
+- A particao PROPRIA_DADOS (pequena) guarda so
+  .config/terminal.conf com servidor=<endereco> quando "Lembrar
+  servidor" esta marcado - e, opcionalmente, ip=<ip/mascara> e
+  gateway=<ip> para rede estatica, e .config/root.hash com o hash
+  da senha do console de emergencia. Usuario, senha e arquivos do
+  usuario NUNCA sao gravados no Terminal: vivem no Server.
+- Sem particao de dados (ISO pura), o servidor lembrado e a senha
+  do console valem so ate desligar.
+
+Console de emergencia:
+- Ctrl+Alt+F1: na primeira vez pede para CRIAR a senha do root
+  (sem senha de fabrica); depois, login normal como root.
+- A tela grafica fica no Ctrl+Alt+F7.
+
+Senha na tela de login:
+- O campo Senha mostra o que e digitado (o motor Propria 9.4 nao
+  tem campo mascarado - igual aos outros apps do projeto).
+- Durante a sessao, a senha aparece no argv do xfreerdp (/p:):
+  exposicao conhecida deste quiosque mono-usuario, documentada
+  nas NOTAS da Etapa 9. O arquivo temporario da senha (RAM, 0600)
+  e apagado pelo conectar.sh assim que lido.
