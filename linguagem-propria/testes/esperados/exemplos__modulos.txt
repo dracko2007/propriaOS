@@ -1,0 +1,6 @@
+Ola, Tadao!
+PI: 3.14
+Fino com 10% off: 2250
+Modulo carregado: 1 vez
+Importar arquivo que nao existe: linha 11: modulo nao encontrado: <PROJ>/exemplos/nao_existe.propria
+Fim

@@ -1,0 +1,69 @@
+# Loja v1.6: catalogo estruturado em JSON (dados/catalogo.json)
+# Correcoes da v1.5:
+# 1. Produto e dicionario {nome, preco} - nome com ":" nao quebra nada
+# 2. Duplicata e checada pelo NOME, nao pela linha inteira
+# 3. O retorno de salvar() e verificado: se nao ok, avisa o erro
+
+funcao ja_existe(catalogo, nome) {
+  para produto em catalogo {
+    se produto["nome"] == nome {
+      retorne verdadeiro
+    }
+  }
+  retorne falso
+}
+
+funcao tentar_adicionar(catalogo, nome, preco) {
+  se ja_existe(catalogo, nome) {
+    mostre "Ja existe (mesmo nome, preco ignorado): " + nome
+    retorne falso
+  }
+  adicionar(catalogo, {"nome": nome, "preco": preco})
+  mostre "Adicionado: " + nome + ": " + preco
+  retorne verdadeiro
+}
+
+funcao guardar(catalogo) {
+  seja ok = salvar("dados/catalogo.json", para_json(catalogo))
+  se ok {
+    mostre "Catalogo salvo."
+  } senao {
+    mostre "ERRO ao salvar o catalogo!"
+  }
+  retorne ok
+}
+
+# Carrega; se o arquivo ainda nao existe, de_json("") devolve lista vazia
+seja mudou = falso
+seja catalogo = de_json(carregar("dados/catalogo.json"))
+se tamanho(catalogo) == 0 {
+  seja catalogo = [
+    {"nome": "Fino Premium Touch", "preco": 2500},
+    {"nome": "Shampoo", "preco": 1000},
+    {"nome": "Condicionador", "preco": 1100}
+  ]
+  seja mudou = verdadeiro
+  mostre "Catalogo novo criado com os produtos iniciais."
+}
+
+mostre "Produtos guardados: " + tamanho(catalogo)
+para produto em catalogo {
+  mostre "- " + produto["nome"] + ": " + produto["preco"]
+}
+
+# Produto novo, com dois pontos no nome: no .txt isso quebrava
+se tentar_adicionar(catalogo, "Kit Capilar: Shampoo + Condicionador", 3500) {
+  seja mudou = verdadeiro
+}
+# Mesmo nome, preco diferente: na v1.5 duplicava; agora bloqueia
+se tentar_adicionar(catalogo, "Shampoo", 9999) {
+  seja mudou = verdadeiro
+}
+
+# So grava no disco se algo realmente mudou
+se mudou {
+  guardar(catalogo)
+} senao {
+  mostre "Nada mudou - arquivo nao foi regravado."
+}
+mostre "Total de produtos agora: " + tamanho(catalogo)

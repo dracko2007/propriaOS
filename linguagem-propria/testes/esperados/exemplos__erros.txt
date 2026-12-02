@@ -1,0 +1,4 @@
+Deu erro, mas o programa continua: linha 3: divisao por zero
+Outro erro tratado: linha 11: posicao invalida: 5
+Quando da certo, o bloco erro e pulado
+Fim - o programa nao quebrou

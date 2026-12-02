@@ -1,0 +1,6 @@
+Produtos guardados: 3
+- Fino Premium Touch: 2500
+- Shampoo: 1000
+- Condicionador: 1100
+Adicionado e salvo: Sérum Facial: 1800
+Total de produtos agora: 4

@@ -1,0 +1,7 @@
+Produtos na vitrine: 3
+- Fino Premium Touch: 2500
+- Shampoo: 1200
+- Condicionador: 1100
+Total se comprar um de cada: 4800
+Primeiro produto: Fino Premium Touch
+Novo preco do Shampoo: 1000

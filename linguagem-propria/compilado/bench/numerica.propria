@@ -1,0 +1,15 @@
+# Benchmark 3: numerica - fib recursivo + fatorial de 50 (bigint exato)
+funcao fib(n) {
+  se n < 2 {
+    retorne n
+  }
+  retorne fib(n - 1) + fib(n - 2)
+}
+mostre fib(28)
+seja fat = 1
+seja i = 2
+enquanto i <= 50 {
+  seja fat = fat * i
+  seja i = i + 1
+}
+mostre fat

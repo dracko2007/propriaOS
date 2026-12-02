@@ -1,0 +1,90 @@
+# ============================================================
+# ia.propria - modulo do Nucleo IA Propria (Etapa 11)
+# Fala com o servico de modelo local (llama.cpp / llama-server,
+# endpoint compativel com OpenAI) usando requisicao().
+# A URL vem da variavel de ambiente IA_URL; padrao:
+# http://127.0.0.1:8084 (porta do Nucleo no Propria OS Server).
+#
+# Uso:
+#   importar "modulos/ia.propria"   (ajuste o caminho)
+#   mostre ia_perguntar("o que faz o builtin sha256()?")
+#   seja r = ia_perguntar_com_fontes("como funciona o tentar/erro?")
+#   mostre r["resposta"]
+#   mostre r["fontes"]   # lista de rotulos, ex.: "Manual-Propria.md (§...)"
+#
+# A citacao e DETERMINISTICA: as fontes sao os rotulos dos trechos
+# que a camada de consulta (ia.py, no aparelho) recuperou - o
+# modelo nunca inventa a fonte. Sem o servico no ar, as funcoes
+# devolvem uma mensagem clara em vez de travar.
+# ============================================================
+
+funcao ia_url() {
+  seja u = ambiente("IA_URL")
+  se u == "" {
+    u = "http://127.0.0.1:8084"
+  }
+  retorne u
+}
+
+funcao ia_no_ar() {
+  tentar {
+    seja r = requisicao("GET", ia_url() + "/health", {})
+    retorne r["status"] == 200
+  } erro {
+    retorne falso
+  }
+}
+
+# Pergunta direta ao modelo (sem RAG). Devolve o texto da resposta
+# ou uma mensagem clara se o servico estiver fora do ar.
+funcao ia_perguntar(texto) {
+  tentar {
+    seja corpo = para_json({"messages": [{"role": "user", "content": texto}], "max_tokens": 400, "temperature": 0.2})
+    seja r = requisicao("POST", ia_url() + "/v1/chat/completions", {"corpo": corpo, "cabecalhos": {"Content-Type": "application/json"}})
+    se r["status"] != 200 {
+      retorne "Nucleo IA: o servico respondeu com erro (status " + texto(r["status"]) + ")."
+    }
+    seja d = de_json(r["corpo"])
+    retorne d["choices"][0]["message"]["content"]
+  } erro {
+    retorne "Nucleo IA indisponivel: o servico de modelo nao esta no ar (" + ia_url() + "). No Propria OS Server, ele sobe sozinho no boot; veja 'ia status' no aparelho."
+  }
+}
+
+# Pergunta COM fontes (RAG): delega a consulta ao ia.py do aparelho
+# (o indice e os documentos vivem no disco de dados, nao na linguagem).
+# Devolve {"resposta": texto, "fontes": [rotulos]}.
+funcao ia_perguntar_com_fontes(texto) {
+  tentar {
+    seja saida = executar_cmd(["python3", "/opt/propria/sistema/ia/ia.py", "perguntar", texto])
+    seja fontes = []
+    seja resposta = saida
+    para l em dividir(saida, "\n") {
+      se comeca_com(l, "Fontes: ") {
+        fontes = dividir(resto_texto(l, 8), ", ")
+        resposta = ""
+        para l2 em dividir(saida, "\n") {
+          se nao comeca_com(l2, "Fontes: ") {
+            se resposta != "" {
+              resposta = resposta + "\n"
+            }
+            resposta = resposta + l2
+          }
+        }
+      }
+    }
+    retorne {"resposta": aparar(resposta), "fontes": fontes}
+  } erro {
+    retorne {"resposta": "Nucleo IA indisponivel neste aparelho (camada de consulta nao encontrada).", "fontes": []}
+  }
+}
+
+funcao resto_texto(t, n) {
+  seja r = ""
+  seja i = n
+  enquanto i < tamanho(t) {
+    r = r + t[i]
+    i = i + 1
+  }
+  retorne r
+}

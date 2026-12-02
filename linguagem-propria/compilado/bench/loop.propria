@@ -1,0 +1,8 @@
+# Benchmark 1: o loop classico do projeto (300 mil voltas, soma em laco)
+seja soma = 0
+seja i = 0
+enquanto i < 300000 {
+  seja soma = soma + i
+  seja i = i + 1
+}
+mostre soma

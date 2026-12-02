@@ -1,0 +1,4 @@
+#!/bin/sh
+# Compila um programa .propria para binario nativo (Propria 10.0).
+# Uso: ./compilar programa.propria [-o saida]
+exec python3 "$(dirname "$0")/compilador.py" "$@"

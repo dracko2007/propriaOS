@@ -1,0 +1,8 @@
+=== Relatorio do sistema ===
+Gerado em: 2026-11-28 14:09:32
+Maquina: htch-runtime
+Tempo ligado: up 1 hour, 43 minutes
+Disco raiz: overlay         7.5G   74M  7.5G   1% /
+Memoria: Mem:            7934        7408         292          59         541         526
+Produtos no catalogo da loja: 4
+Valor total do catalogo: 8100

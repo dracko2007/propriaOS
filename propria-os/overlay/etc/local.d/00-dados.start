@@ -1,0 +1,34 @@
+#!/bin/sh
+# Propria OS: monta o disco de dados persistente (rotulo PROPRIA_DADOS)
+DEV=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | head -n 1 | cut -d: -f1)
+if [ -n "$DEV" ]; then
+  if mount "$DEV" /opt/propria/dados 2>/dev/null; then
+    echo "Propria OS: dados persistentes montados de $DEV em /opt/propria/dados"
+  else
+    # Particao no mesmo disco do boot (imagem unica): o disco inteiro ja
+    # esta montado como midia de boot, entao a particao direta fica "busy";
+    # monta via loop com o offset da particao.
+    PART=$(basename "$DEV")
+    START=$(cat /sys/class/block/"$PART"/start 2>/dev/null)
+    DISCO=$(basename "$(dirname "$(readlink -f /sys/class/block/"$PART")")")
+    OK=""
+    if [ -n "$START" ] && [ -n "$DISCO" ] && [ "$DISCO" != "block" ]; then
+      for L in 7 6 5 4 3 2 1; do
+        if losetup -o $((START * 512)) /dev/loop$L /dev/"$DISCO" 2>/dev/null; then
+          if mount /dev/loop$L /opt/propria/dados 2>/dev/null; then
+            OK=1
+            break
+          fi
+          losetup -d /dev/loop$L 2>/dev/null
+        fi
+      done
+    fi
+    if [ -n "$OK" ]; then
+      echo "Propria OS: dados persistentes montados via loop de $DEV"
+    else
+      echo "Propria OS: FALHA ao montar o disco de dados $DEV"
+    fi
+  fi
+else
+  echo "Propria OS: nenhum disco PROPRIA_DADOS - dados em RAM (volateis)"
+fi

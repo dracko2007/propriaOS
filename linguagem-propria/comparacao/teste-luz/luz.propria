@@ -1,0 +1,26 @@
+# Teste A: 3 interruptores no 1o andar, 1 luz no 2o andar.
+# So da para subir UMA vez. Estrategia classica:
+#   ligar o interruptor 1 por 10 minutos (a luz esquenta), desligar,
+#   ligar o interruptor 2 e subir.
+# Na unica subida:
+#   luz acesa           -> interruptor 2
+#   apagada, mas quente -> interruptor 1
+#   apagada e fria      -> interruptor 3
+
+funcao descobrir(correto) {
+    seja acesa = (correto == 2)
+    seja quente = (correto == 1)
+    se (acesa) {
+        retorne 2
+    }
+    se (quente) {
+        retorne 1
+    }
+    retorne 3
+}
+
+para correto em [1, 2, 3] {
+    seja achado = descobrir(correto)
+    mostre "interruptor certo: " + texto(correto) + " -> a subida unica apontou: " + texto(achado)
+}
+mostre "estrategia certa nas 3 possibilidades, com uma subida so"

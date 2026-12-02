@@ -1,0 +1,4413 @@
+======================================================================
+PROPRIA OS 8.3 NAS Edition - AUDITORIA (arquivos de texto)
+Extraidos do overlay que compoe a ISO 8.3 (Alpine 3.21.9 + Propria).
+Binarios excluidos: motor compilado propria-c e pacotes Alpine
+(Python, qBittorrent, vsftpd, minidlna, darkhttpd, nft).
+======================================================================
+
+RUNLEVELS (links simbolicos -> /etc/init.d/):
+  etc/runlevels/boot/bootmisc -> /etc/init.d/bootmisc
+  etc/runlevels/boot/hostname -> /etc/init.d/hostname
+  etc/runlevels/boot/hwclock -> /etc/init.d/hwclock
+  etc/runlevels/boot/modules -> /etc/init.d/modules
+  etc/runlevels/boot/networking -> /etc/init.d/networking
+  etc/runlevels/boot/sysctl -> /etc/init.d/sysctl
+  etc/runlevels/boot/syslog -> /etc/init.d/syslog
+  etc/runlevels/default/firstboot -> /etc/init.d/firstboot
+  etc/runlevels/default/local -> /etc/init.d/local
+  etc/runlevels/shutdown/killprocs -> /etc/init.d/killprocs
+  etc/runlevels/shutdown/mount-ro -> /etc/init.d/mount-ro
+  etc/runlevels/shutdown/savecache -> /etc/init.d/savecache
+  etc/runlevels/sysinit/devfs -> /etc/init.d/devfs
+  etc/runlevels/sysinit/dmesg -> /etc/init.d/dmesg
+  etc/runlevels/sysinit/hwdrivers -> /etc/init.d/hwdrivers
+  etc/runlevels/sysinit/mdev -> /etc/init.d/mdev
+  etc/runlevels/sysinit/modloop -> /etc/init.d/modloop
+
+
+######################################################################
+# ARQUIVO: etc/hostname
+######################################################################
+propriaos
+
+######################################################################
+# ARQUIVO: etc/inittab
+######################################################################
+# /etc/inittab - Propria OS
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+tty1::respawn:/opt/propria/iniciar.sh
+ttyS0::respawn:/opt/propria/iniciar.sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/sbin/openrc shutdown
+
+######################################################################
+# ARQUIVO: etc/local.d/00-dados.start
+######################################################################
+#!/bin/sh
+# Propria OS: monta o disco de dados persistente (rotulo PROPRIA_DADOS)
+DEV=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | head -n 1 | cut -d: -f1)
+if [ -n "$DEV" ]; then
+  if mount "$DEV" /opt/propria/dados 2>/dev/null; then
+    echo "Propria OS: dados persistentes montados de $DEV em /opt/propria/dados"
+  else
+    echo "Propria OS: FALHA ao montar o disco de dados $DEV"
+  fi
+else
+  echo "Propria OS: nenhum disco PROPRIA_DADOS - dados em RAM (volateis)"
+fi
+
+######################################################################
+# ARQUIVO: etc/local.d/05-usuarios.start
+######################################################################
+#!/bin/sh
+# Propria OS: usuarios do NAS (criados no boot; /etc vive em RAM)
+if ! grep -q '^nas:' /etc/passwd; then
+  adduser -D -h /opt/propria/dados -s /bin/sh nas 2>/dev/null
+  sed -i 's|^nas:[^:]*:|nas:$6$propriaos$FT2AaIAa48azY7inW08RzXd8LiqBhgm82E6hm0ILYRNwfw3e369kCbQTJj.HX66HpJIL50lO7HOgmBuc3w.RA.:1700000000:0:99999:7:::|' /etc/shadow
+  echo "Propria OS: usuario FTP 'nas' criado (senha padrao propria123 - troque!)"
+fi
+if ! grep -q '^qbit:' /etc/passwd; then
+  adduser -D -H -s /bin/sh qbit 2>/dev/null
+fi
+
+######################################################################
+# ARQUIVO: etc/local.d/10-firewall.start
+######################################################################
+#!/bin/sh
+# Propria OS: aplica o firewall se o nftables estiver disponivel
+modprobe nf_tables 2>/dev/null; modprobe nf_conntrack 2>/dev/null; modprobe nft_ct 2>/dev/null
+if [ -x /usr/sbin/nft ] && [ -f /etc/nftables/propria.nft ]; then
+  if nft -f /etc/nftables/propria.nft 2>/dev/null; then
+    echo "Propria OS: firewall nftables ativo"
+  else
+    echo "Propria OS: firewall nao aplicado (modulos do kernel indisponiveis)"
+  fi
+fi
+
+######################################################################
+# ARQUIVO: etc/local.d/20-torrent.start
+######################################################################
+#!/bin/sh
+# Propria OS: qBittorrent (downloads e config no disco de dados)
+mkdir -p /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile/qBittorrent/config
+if [ ! -f /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf ]; then
+  printf '[Preferences]\nDownloads\\SavePath=/opt/propria/dados/downloads/\nWebUI\\Port=8080\n' > /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf
+fi
+chown -R qbit /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile 2>/dev/null
+su qbit -c '/usr/bin/qbittorrent-nox --profile=/opt/propria/dados/.qbit-profile --webui-port=8080 >/opt/propria/dados/.qbit-profile/qbit.log 2>&1' &
+echo "Propria OS: qBittorrent iniciado (WebUI na porta 8080, senha temporaria no qbit.log do disco de dados)"
+
+######################################################################
+# ARQUIVO: etc/local.d/30-ftp.start
+######################################################################
+#!/bin/sh
+# Propria OS: servidor FTP (vsftpd)
+vsftpd /etc/vsftpd/vsftpd.conf 2>/dev/null
+echo "Propria OS: FTP iniciado na porta 21 (usuario nas)"
+
+######################################################################
+# ARQUIVO: etc/local.d/40-midia.start
+######################################################################
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + HTTP de midia (darkhttpd)
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 >/var/log/darkhttpd.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTP porta 8081"
+
+######################################################################
+# ARQUIVO: etc/minidlna.conf
+######################################################################
+# Propria OS - servidor DLNA de fotos e videos
+port=8200
+media_dir=AVP,/opt/propria/dados/midia
+friendly_name=PropriaOS Midia
+db_dir=/opt/propria/dados/.minidlna
+log_dir=/var/log
+inotify=yes
+root_container=B
+
+######################################################################
+# ARQUIVO: etc/network/interfaces
+######################################################################
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+
+######################################################################
+# ARQUIVO: etc/nftables/propria.nft
+######################################################################
+# Propria OS - firewall padrao (nftables)
+# Entrada: bloqueia tudo, exceto conexoes ja estabelecidas, loopback,
+# ping e SSH. Saida liberada. Encaminhamento bloqueado.
+table inet propria {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+        tcp dport 22 accept
+        # Servicos do NAS (rede local): FTP + passivo, torrent, WebUI, midia, DLNA
+        tcp dport 21 accept
+        tcp dport 40000-40100 accept
+        tcp dport 6881 accept
+        udp dport 6881 accept
+        tcp dport 8080 accept
+        tcp dport 8081 accept
+        tcp dport 8200 accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
+
+######################################################################
+# ARQUIVO: etc/pam.d/vsftpd
+######################################################################
+auth required pam_unix.so
+account required pam_unix.so
+session required pam_unix.so
+
+######################################################################
+# ARQUIVO: etc/vsftpd/vsftpd.conf
+######################################################################
+# Propria OS - FTP do NAS (usuario local, raiz = disco de dados)
+listen=YES
+background=YES
+anonymous_enable=NO
+local_enable=YES
+write_enable=YES
+local_umask=022
+local_root=/opt/propria/dados
+chroot_local_user=YES
+allow_writeable_chroot=YES
+pasv_enable=YES
+pasv_min_port=40000
+pasv_max_port=40100
+seccomp_sandbox=NO
+xferlog_enable=YES
+check_shell=NO
+
+######################################################################
+# ARQUIVO: opt/propria/apps/cliente_torrent.propria
+######################################################################
+# Cliente qBittorrent 100% em Propria - sem ponte Python.
+# Aplica a politica de seeding 24/7 direto na Web API do qBittorrent:
+# lista os torrents, compara o ratio com a meta e pausa quem ja atingiu.
+#
+# Uso (motor C ou Python, tanto faz):
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria            # so mostra
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria aplicar    # pausa de verdade
+#
+# Configuracao por variaveis de ambiente:
+#   QBIT_URL  (padrao http://localhost:8080)
+#   QBIT_USER e QBIT_PASS (login; vazio = sem autenticacao)
+#   META_RATIO (padrao 2)
+#
+# Semeie apenas conteudo que voce tem direito de distribuir.
+
+funcao codificar(valor) {
+  seja s = texto(valor)
+  s = substituir(s, "%", "%25")
+  s = substituir(s, " ", "%20")
+  s = substituir(s, "&", "%26")
+  s = substituir(s, "=", "%3D")
+  s = substituir(s, "+", "%2B")
+  s = substituir(s, "@", "%40")
+  s = substituir(s, ":", "%3A")
+  s = substituir(s, "/", "%2F")
+  retorne s
+}
+
+funcao extrair_sid(cabecalhos) {
+  se nao tem_chave(cabecalhos, "set-cookie") {
+    retorne ""
+  }
+  seja valor = cabecalhos["set-cookie"]
+  seja partes = dividir(valor, ";")
+  retorne aparar(partes[0])
+}
+
+funcao estado_pausado(estado) {
+  retorne estado == "pausedUP" ou estado == "stoppedUP" ou estado == "pausedDL" ou estado == "stoppedDL"
+}
+
+funcao nome_do(t) {
+  se tem_chave(t, "name") {
+    retorne t["name"]
+  }
+  retorne t["nome"]
+}
+
+funcao principal() {
+  seja base = ambiente("QBIT_URL")
+  se base == "" {
+    base = "http://localhost:8080"
+  }
+  seja usuario = ambiente("QBIT_USER")
+  seja senha = ambiente("QBIT_PASS")
+  seja meta = 2
+  seja meta_texto = ambiente("META_RATIO")
+  se meta_texto != "" {
+    meta = numero(meta_texto)
+  }
+  seja aplicar = tamanho(argumentos()) > 0 e argumentos()[0] == "aplicar"
+
+  mostre "qBittorrent: " + base
+  mostre "Meta de ratio: " + meta
+
+  seja cookie = ""
+  se usuario != "" {
+    seja login = requisicao("POST", base + "/api/v2/auth/login", {
+      "corpo": "username=" + codificar(usuario) + "&password=" + codificar(senha),
+      "cabecalhos": {"Content-Type": "application/x-www-form-urlencoded"}
+    })
+    se login["status"] != 200 {
+      mostre "Login falhou (HTTP " + login["status"] + ")"
+      retorne 0
+    }
+    cookie = extrair_sid(login["cabecalhos"])
+    se cookie == "" {
+      mostre "Login sem cookie de sessao - verifique usuario e senha"
+      retorne 0
+    }
+    mostre "Login ok"
+  }
+
+  seja cabecalhos = {}
+  se cookie != "" {
+    cabecalhos["Cookie"] = cookie
+  }
+  seja resposta = requisicao("GET", base + "/api/v2/torrents/info", {"cabecalhos": cabecalhos})
+  se resposta["status"] != 200 {
+    mostre "Nao consegui listar os torrents (HTTP " + resposta["status"] + ")"
+    retorne 0
+  }
+  seja torrents = de_json(resposta["corpo"])
+  seja pausados = 0
+  seja i = 0
+  enquanto i < tamanho(torrents) {
+    seja t = torrents[i]
+    seja ratio = t["ratio"]
+    seja estado = t["state"]
+    seja acao = "continuar semeando"
+    se ratio >= meta {
+      acao = "meta atingida"
+    }
+    mostre nome_do(t) + ": ratio " + ratio + " (meta " + meta + ") -> " + acao
+    se aplicar e ratio >= meta e nao estado_pausado(estado) {
+      seja parada = requisicao("POST", base + "/api/v2/torrents/stop", {
+        "corpo": "hashes=" + t["hash"],
+        "cabecalhos": {"Cookie": cookie, "Content-Type": "application/x-www-form-urlencoded"}
+      })
+      se parada["status"] == 200 {
+        mostre "  pausado."
+        pausados = pausados + 1
+      } senao {
+        mostre "  falha ao pausar (HTTP " + parada["status"] + ")"
+      }
+    }
+    i = i + 1
+  }
+  se aplicar {
+    mostre "Pausados nesta rodada: " + pausados
+  } senao {
+    mostre "Modo de teste: nada foi pausado (passe 'aplicar' para pausar de verdade)"
+  }
+  retorne 0
+}
+
+principal()
+
+######################################################################
+# ARQUIVO: opt/propria/apps/gerenciador.propria
+######################################################################
+# Gerenciador Propria v5.0 - programa real de producao escrito em Propria.
+# Gera um relatorio do sistema (serve no NAS): disco, memoria, tempo ligado.
+# Uso: ./propria apps/gerenciador.propria [completo]
+seja linhas_rel = []
+adicionar(linhas_rel, "=== Relatorio do sistema ===")
+adicionar(linhas_rel, "Gerado em: " + agora())
+adicionar(linhas_rel, "Maquina: " + sistema("hostname"))
+adicionar(linhas_rel, "Tempo ligado: " + aparar(sistema("uptime -p")))
+adicionar(linhas_rel, "Disco raiz: " + aparar(sistema("df -h / | tail -1")))
+adicionar(linhas_rel, "Memoria: " + aparar(sistema("free -m | head -2 | tail -1")))
+
+se tamanho(argumentos()) > 0 e argumentos()[0] == "completo" {
+  adicionar(linhas_rel, "Processos ativos: " + aparar(sistema("ps aux | wc -l")))
+  adicionar(linhas_rel, "Usuario: " + ambiente("USER"))
+}
+
+seja catalogo = de_json(carregar("dados/catalogo.json"))
+adicionar(linhas_rel, "Produtos no catalogo da loja: " + tamanho(catalogo))
+adicionar(linhas_rel, "Valor total do catalogo: " + soma([2500, 1000, 1100, 3500]))
+
+seja texto_rel = juntar(linhas_rel, "\n")
+mostre texto_rel
+tentar {
+  se salvar("dados/relatorio.txt", texto_rel + "\n") {
+    mostre "Relatorio salvo em dados/relatorio.txt"
+  } senao {
+    mostre "ERRO ao salvar o relatorio"
+  }
+} erro {
+  mostre "Falha inesperada: " + mensagem_erro
+}
+
+######################################################################
+# ARQUIVO: opt/propria/apps/loja.propria
+######################################################################
+# App da loja - agora com dicionarios (v1.3)
+# Cada produto tem nome e preco juntos, numa lista so.
+# Antes eram duas listas separadas (produtos e precos).
+seja produtos = [
+  {"nome": "Fino Premium Touch", "preco": 2500},
+  {"nome": "Shampoo", "preco": 1200},
+  {"nome": "Condicionador", "preco": 1100}
+]
+
+mostre "Produtos na vitrine: " + tamanho(produtos)
+seja total = 0
+para produto em produtos {
+  mostre "- " + produto["nome"] + ": " + produto["preco"]
+  seja total = total + produto["preco"]
+}
+mostre "Total se comprar um de cada: " + total
+mostre "Primeiro produto: " + produtos[0]["nome"]
+
+# Mudar o preco de um produto
+produtos[1]["preco"] = 1000
+mostre "Novo preco do Shampoo: " + produtos[1]["preco"]
+
+######################################################################
+# ARQUIVO: opt/propria/apps/loja_persistente.propria
+######################################################################
+# Loja persistente (v1.5): o catalogo vive no arquivo dados/catalogo.txt
+# e nao some quando o programa fecha. Carrega, mostra, adiciona
+# um produto novo (so se ainda nao existir) e salva de volta.
+
+seja texto = carregar("dados/catalogo.txt")
+seja linhas_catalogo = linhas(texto)
+
+mostre "Produtos guardados: " + tamanho(linhas_catalogo)
+para linha em linhas_catalogo {
+  mostre "- " + linha
+}
+
+seja novo = "Sérum Facial: 1800"
+se contem(linhas_catalogo, novo) {
+  mostre "Ja existe: " + novo
+} senao {
+  adicionar(linhas_catalogo, novo)
+  seja ok = salvar("dados/catalogo.txt", juntar(linhas_catalogo, "\n") + "\n")
+  mostre "Adicionado e salvo: " + novo
+}
+
+mostre "Total de produtos agora: " + tamanho(linhas_catalogo)
+
+######################################################################
+# ARQUIVO: opt/propria/apps/loja_v16.propria
+######################################################################
+# Loja v1.6: catalogo estruturado em JSON (dados/catalogo.json)
+# Correcoes da v1.5:
+# 1. Produto e dicionario {nome, preco} - nome com ":" nao quebra nada
+# 2. Duplicata e checada pelo NOME, nao pela linha inteira
+# 3. O retorno de salvar() e verificado: se nao ok, avisa o erro
+
+funcao ja_existe(catalogo, nome) {
+  para produto em catalogo {
+    se produto["nome"] == nome {
+      retorne verdadeiro
+    }
+  }
+  retorne falso
+}
+
+funcao tentar_adicionar(catalogo, nome, preco) {
+  se ja_existe(catalogo, nome) {
+    mostre "Ja existe (mesmo nome, preco ignorado): " + nome
+    retorne falso
+  }
+  adicionar(catalogo, {"nome": nome, "preco": preco})
+  mostre "Adicionado: " + nome + ": " + preco
+  retorne verdadeiro
+}
+
+funcao guardar(catalogo) {
+  seja ok = salvar("dados/catalogo.json", para_json(catalogo))
+  se ok {
+    mostre "Catalogo salvo."
+  } senao {
+    mostre "ERRO ao salvar o catalogo!"
+  }
+  retorne ok
+}
+
+# Carrega; se o arquivo ainda nao existe, de_json("") devolve lista vazia
+seja mudou = falso
+seja catalogo = de_json(carregar("dados/catalogo.json"))
+se tamanho(catalogo) == 0 {
+  seja catalogo = [
+    {"nome": "Fino Premium Touch", "preco": 2500},
+    {"nome": "Shampoo", "preco": 1000},
+    {"nome": "Condicionador", "preco": 1100}
+  ]
+  seja mudou = verdadeiro
+  mostre "Catalogo novo criado com os produtos iniciais."
+}
+
+mostre "Produtos guardados: " + tamanho(catalogo)
+para produto em catalogo {
+  mostre "- " + produto["nome"] + ": " + produto["preco"]
+}
+
+# Produto novo, com dois pontos no nome: no .txt isso quebrava
+se tentar_adicionar(catalogo, "Kit Capilar: Shampoo + Condicionador", 3500) {
+  seja mudou = verdadeiro
+}
+# Mesmo nome, preco diferente: na v1.5 duplicava; agora bloqueia
+se tentar_adicionar(catalogo, "Shampoo", 9999) {
+  seja mudou = verdadeiro
+}
+
+# So grava no disco se algo realmente mudou
+se mudou {
+  guardar(catalogo)
+} senao {
+  mostre "Nada mudou - arquivo nao foi regravado."
+}
+mostre "Total de produtos agora: " + tamanho(catalogo)
+
+######################################################################
+# ARQUIVO: opt/propria/apps/torrent.propria
+######################################################################
+# App de gerenciamento de torrent - escrito na sua linguagem
+# Politica de seeding 24/7: semear ate atingir a meta de ratio,
+# respeitando o limite de upload. A ponte (gerenciador_torrent.py)
+# le estas regras e aplica no cliente torrent de verdade.
+
+funcao ratio(enviado, baixado) {
+  se baixado == 0 {
+    retorne 0
+  }
+  retorne enviado / baixado
+}
+
+funcao deve_continuar(enviado, baixado, meta) {
+  retorne ratio(enviado, baixado) < meta
+}
+
+# Configuracao
+seja meta_ratio = 2
+seja limite_upload_mbps = 10
+seja baixado_gb = 50
+seja enviado_gb = 80
+
+mostre "Meta de ratio: " + meta_ratio
+mostre "Ratio atual: " + ratio(enviado_gb, baixado_gb)
+
+se deve_continuar(enviado_gb, baixado_gb, meta_ratio) {
+  mostre "Continuar semeando 24/7"
+} senao {
+  mostre "Meta atingida - pode pausar"
+}
+
+# Quanto falta enviar ate a meta
+seja falta_gb = meta_ratio * baixado_gb - enviado_gb
+se falta_gb < 0 {
+  seja falta_gb = 0
+}
+mostre "Faltam GB ate a meta: " + falta_gb
+
+######################################################################
+# ARQUIVO: opt/propria/dados/catalogo.json
+######################################################################
+[{"nome": "Fino Premium Touch", "preco": 2500}, {"nome": "Shampoo", "preco": 1000}, {"nome": "Condicionador", "preco": 1100}, {"nome": "Kit Capilar: Shampoo + Condicionador", "preco": 3500}]
+
+######################################################################
+# ARQUIVO: opt/propria/dados/catalogo.txt
+######################################################################
+Fino Premium Touch: 2500
+Shampoo: 1000
+Condicionador: 1100
+Sérum Facial: 1800
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/arquivos.propria
+######################################################################
+# Arquivos na Propria (v1.4): salvar e carregar texto
+# A loja pode guardar o catalogo e ler de volta na proxima execucao.
+seja catalogo = "Fino Premium Touch: 2500\nShampoo: 1000\nCondicionador: 1100\n"
+seja ok = salvar("dados/catalogo.txt", catalogo)
+mostre "Salvou? " + ok
+
+seja lido = carregar("dados/catalogo.txt")
+mostre "Catalogo guardado:"
+mostre lido
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/erros.propria
+######################################################################
+# v1.7: tentar/erro - o programa trata o erro em vez de quebrar
+tentar {
+  seja x = 10 / 0
+  mostre "isso nao aparece"
+} erro {
+  mostre "Deu erro, mas o programa continua: " + mensagem_erro
+}
+
+tentar {
+  seja lista = [1, 2]
+  mostre "Posicao 5: " + lista[5]
+} erro {
+  mostre "Outro erro tratado: " + mensagem_erro
+}
+
+tentar {
+  mostre "Quando da certo, o bloco erro e pulado"
+} erro {
+  mostre "isso nao aparece"
+}
+
+mostre "Fim - o programa nao quebrou"
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/escopo.propria
+######################################################################
+# Teste de escopo da Propria (regra da v1.6, refinada na v5.1):
+# - Bloco (se/enquanto/para) NAO cria escopo novo: seja dentro do bloco
+#   vale no escopo atual e continua valendo depois que o bloco fecha.
+# - Funcao CRIA escopo novo: seja dentro da funcao e local e nao vaza.
+# - Declarar (seja) e no escopo atual; reatribuir (sem seja) sobe a
+#   cadeia e altera a variavel no escopo onde ela foi declarada.
+seja x = 1
+se verdadeiro {
+  seja x = 2
+  seja y = 5
+}
+mostre "x depois do bloco: " + x
+mostre "y criado dentro do bloco: " + y
+funcao teste() {
+  seja x = 99
+  retorne x
+}
+mostre "dentro da funcao: " + teste()
+mostre "x global depois da funcao: " + x
+seja contador = 0
+funcao incrementar() {
+  contador = contador + 1
+}
+incrementar()
+incrementar()
+incrementar()
+mostre "contador global apos 3 reatribuicoes: " + contador
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/modulos.propria
+######################################################################
+# v1.8: importar carrega outro arquivo .propria
+# O caminho e relativo ao arquivo que importa.
+importar "../modulos/util.propria"
+importar "../modulos/util.propria"
+mostre saudacao("Tadao")
+mostre "PI: " + PI
+mostre "Fino com 10% off: " + preco_com_desconto(2500, 10)
+mostre "Modulo carregado: " + vezes_carregado + " vez"
+
+tentar {
+  importar "nao_existe.propria"
+} erro {
+  mostre "Importar arquivo que nao existe: " + mensagem_erro
+}
+mostre "Fim"
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/ola.propria
+######################################################################
+# Meu primeiro programa na minha linguagem
+seja nome = "Tadao"
+mostre "Ola, " + nome + "!"
+
+seja preco = 2500
+seja quantidade = 3
+mostre preco * quantidade
+
+funcao dobro(n) {
+  retorne n * 2
+}
+mostre dobro(21)
+
+funcao fatorial(n) {
+  se n <= 1 {
+    retorne 1
+  }
+  retorne n * fatorial(n - 1)
+}
+mostre fatorial(5)
+
+seja contador = 3
+enquanto contador > 0 {
+  mostre contador
+  seja contador = contador - 1
+}
+mostre "Fim!"
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/pergunta.propria
+######################################################################
+# Exemplo novo da v1.1: pergunta e responde
+seja nome = leia("Qual o seu nome? ")
+mostre "Ola, " + nome + "!"
+mostre "Seja bem-vindo a sua linguagem."
+
+######################################################################
+# ARQUIVO: opt/propria/exemplos/texto_listas.propria
+######################################################################
+# v1.9: biblioteca padrao de texto e listas
+seja frase = "  Fino Premium Touch em oferta  "
+mostre "Aparada: [" + aparar(frase) + "]"
+mostre "Maiusculas: " + maiusculas("fino premium")
+mostre "Minusculas: " + minusculas("FINO PREMIUM")
+mostre "Trocado: " + substituir("Shampoo 1000", "1000", "1200")
+mostre "Comeca com Fino? " + comeca_com("Fino Premium", "Fino")
+mostre "Termina com Touch? " + termina_com("Fino Touch", "Touch")
+
+# Linha de dados separada por ";" vira campos, e o preco vira numero
+seja campos = dividir("Condicionador;1100", ";")
+mostre "Nome: " + campos[0]
+mostre "Preco + 100: " + (numero(campos[1]) + 100)
+
+seja precos = [2500, 1000, 1100, 3500]
+mostre "Soma dos precos: " + soma(precos)
+mostre "Maior preco: " + maior(precos)
+mostre "Menor preco: " + menor(precos)
+mostre "Ordenados: " + juntar(ordenar(precos), ", ")
+mostre "Invertidos: " + juntar(inverter(precos), ", ")
+mostre "Como texto: " + texto(8100)
+
+######################################################################
+# ARQUIVO: opt/propria/iniciar.sh
+######################################################################
+#!/bin/sh
+cd /opt/propria || exit 1
+clear 2>/dev/null
+./propria-c sistema/propria_os.propria
+echo ""
+echo "Shell Propria encerrado - shell do Linux (root). Digite 'exit' para voltar ao Propria OS."
+exec /bin/sh -l
+
+######################################################################
+# ARQUIVO: opt/propria/modulos/sistema_os.propria
+######################################################################
+# ============================================================
+# sistema_os.propria - modulo de sistema do Propria OS
+# Funcoes para servicos (OpenRC), rede e disco usando
+# executar_cmd (lista de argumentos, sem shell) em vez de
+# sistema("...") - sem risco de injecao via texto externo.
+# Uso: importar "../modulos/sistema_os.propria"
+# ============================================================
+
+funcao servico_status(nome) {
+  retorne executar_cmd(["rc-service", nome, "status"])
+}
+
+funcao servico_iniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "start"])
+}
+
+funcao servico_parar(nome) {
+  retorne executar_cmd(["rc-service", nome, "stop"])
+}
+
+funcao servico_reiniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "restart"])
+}
+
+funcao servicos_lista() {
+  retorne executar_cmd(["rc-status"])
+}
+
+funcao rede_enderecos() {
+  retorne executar_cmd(["ip", "addr", "show"])
+}
+
+funcao disco_uso() {
+  retorne executar_cmd(["df", "-h"])
+}
+
+funcao memoria_info() {
+  retorne executar_cmd(["free"])
+}
+
+funcao tempo_ligado() {
+  retorne executar_cmd(["uptime"])
+}
+
+funcao apps_status() {
+  retorne executar_cmd(["netstat", "-tln"])
+}
+
+######################################################################
+# ARQUIVO: opt/propria/modulos/util.propria
+######################################################################
+# Modulo de utilidades (v1.8): funcoes e valores reusaveis
+seja PI = 3.14
+seja vezes_carregado = 1
+
+funcao saudacao(nome) {
+  retorne "Ola, " + nome + "!"
+}
+
+funcao preco_com_desconto(preco, porcentagem) {
+  retorne preco - preco * porcentagem / 100
+}
+
+######################################################################
+# ARQUIVO: opt/propria/motor.propria
+######################################################################
+# ============================================================
+# motor.propria - a Propria escrita em Propria (v8.0)
+# Um interpretador completo da linguagem, escrito na propria
+# linguagem: le um arquivo .propria e executa. Roda sobre
+# qualquer motor hospedeiro (Python ou C); o programa convidado
+# nao sabe a diferenca.
+# Uso: propria motor.propria programa.propria [argumentos...]
+# ============================================================
+
+seja CR = de_json("\"\\r\"")
+seja ESTADO = {"erro": "", "tem_retorno": falso, "retorno": 0, "importados": [], "dir_atual": "", "args": []}
+seja PARSE = {"toks": [], "pos": 0}
+seja PALAVRAS = ["seja", "mostre", "se", "senao", "enquanto", "funcao", "retorne", "verdadeiro", "falso", "e", "ou", "nao", "para", "em", "tentar", "erro", "importar"]
+
+funcao nada() {
+}
+
+funcao falhar(msg) {
+  ESTADO["erro"] = msg
+  seja vazio = []
+  retorne vazio[0]
+}
+
+funcao eh_digito(c) {
+  retorne contem("0123456789", c)
+}
+
+funcao eh_letra(c) {
+  retorne contem("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c)
+}
+
+funcao prefixo(txt, n) {
+  seja r = ""
+  seja i = 0
+  enquanto i < n {
+    r = r + txt[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao diretorio_de(caminho) {
+  seja ultimo = -1
+  seja i = 0
+  enquanto i < tamanho(caminho) {
+    se caminho[i] == "/" {
+      ultimo = i
+    }
+    i = i + 1
+  }
+  se ultimo < 0 {
+    retorne ""
+  }
+  retorne prefixo(caminho, ultimo)
+}
+
+# ---------------- Lexer ----------------
+
+funcao tokenizar(fonte) {
+  seja toks = []
+  seja i = 0
+  seja linha = 1
+  seja n = tamanho(fonte)
+  enquanto i < n {
+    seja c = fonte[i]
+    seja feito = falso
+    se c == "\n" {
+      linha = linha + 1
+      i = i + 1
+      feito = verdadeiro
+    }
+    se nao feito {
+      se c == " " ou c == "\t" ou c == CR {
+        i = i + 1
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "#" {
+        enquanto i < n e fonte[i] != "\n" {
+          i = i + 1
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "\"" {
+        i = i + 1
+        seja partes = []
+        seja fechou = falso
+        enquanto i < n e nao fechou {
+          seja ch = fonte[i]
+          se ch == "\"" {
+            fechou = verdadeiro
+            i = i + 1
+          }
+          senao {
+            se ch == "\\" e i + 1 < n {
+              seja esc = fonte[i + 1]
+              se esc == "n" {
+                adicionar(partes, "\n")
+              }
+              senao {
+                se esc == "t" {
+                  adicionar(partes, "\t")
+                }
+                senao {
+                  adicionar(partes, esc)
+                }
+              }
+              i = i + 2
+            }
+            senao {
+              se ch == "\n" {
+                linha = linha + 1
+              }
+              adicionar(partes, ch)
+              i = i + 1
+            }
+          }
+        }
+        se nao fechou {
+          falhar("linha " + linha + ": texto sem aspas de fechamento")
+        }
+        adicionar(toks, {"tipo": "TEXTO", "valor": juntar(partes, ""), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_digito(c) {
+        seja txt = ""
+        seja ponto = falso
+        seja andando = verdadeiro
+        enquanto i < n e andando {
+          seja d = fonte[i]
+          se eh_digito(d) {
+            txt = txt + d
+            i = i + 1
+          }
+          senao {
+            se d == "." e nao ponto {
+              ponto = verdadeiro
+              txt = txt + d
+              i = i + 1
+            }
+            senao {
+              andando = falso
+            }
+          }
+        }
+        adicionar(toks, {"tipo": "NUM", "valor": numero(txt), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_letra(c) {
+        seja palavra = ""
+        enquanto i < n e (eh_letra(fonte[i]) ou eh_digito(fonte[i])) {
+          palavra = palavra + fonte[i]
+          i = i + 1
+        }
+        se contem(PALAVRAS, palavra) {
+          adicionar(toks, {"tipo": "KW", "valor": palavra, "linha": linha})
+        }
+        senao {
+          adicionar(toks, {"tipo": "NOME", "valor": palavra, "linha": linha})
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      seja dois = ""
+      se i + 1 < n {
+        dois = c + fonte[i + 1]
+      }
+      se dois == "==" ou dois == "!=" ou dois == "<=" ou dois == ">=" {
+        adicionar(toks, {"tipo": "OP", "valor": dois, "linha": linha})
+        i = i + 2
+        feito = verdadeiro
+      }
+      senao {
+        se contem("+-*/%<>=(){}[],:", c) {
+          adicionar(toks, {"tipo": "OP", "valor": c, "linha": linha})
+          i = i + 1
+          feito = verdadeiro
+        }
+      }
+    }
+    se nao feito {
+      falhar("linha " + linha + ": caractere inesperado: " + c)
+    }
+  }
+  adicionar(toks, {"tipo": "FIM", "valor": "", "linha": linha})
+  retorne toks
+}
+
+# ---------------- Parser ----------------
+
+funcao espiar() {
+  retorne PARSE["toks"][PARSE["pos"]]
+}
+
+funcao consumir() {
+  seja t = espiar()
+  PARSE["pos"] = PARSE["pos"] + 1
+  retorne t
+}
+
+funcao eh_op(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "OP" e t["valor"] == v
+}
+
+funcao eh_kw(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "KW" e t["valor"] == v
+}
+
+funcao espera_op(v) {
+  se nao eh_op(v) {
+    falhar("linha " + espiar()["linha"] + ": esperado '" + v + "'")
+  }
+  consumir()
+  retorne 0
+}
+
+funcao parse_expr() {
+  retorne parse_ou()
+}
+
+funcao parse_ou() {
+  seja no = parse_e()
+  enquanto eh_kw("ou") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_e()
+    no = {"k": "ou", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_e() {
+  seja no = parse_cmp()
+  enquanto eh_kw("e") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_cmp()
+    no = {"k": "e", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_cmp() {
+  seja no = parse_soma()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e contem(["==", "!=", "<", "<=", ">", ">="], t["valor"]) {
+      consumir()
+      seja dir = parse_soma()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_soma() {
+  seja no = parse_termo()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "+" ou t["valor"] == "-") {
+      consumir()
+      seja dir = parse_termo()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_termo() {
+  seja no = parse_unario()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "*" ou t["valor"] == "/" ou t["valor"] == "%") {
+      consumir()
+      seja dir = parse_unario()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_unario() {
+  seja t = espiar()
+  se eh_kw("nao") {
+    consumir()
+    retorne {"k": "nao", "a": parse_unario(), "linha": t["linha"]}
+  }
+  se eh_op("-") {
+    consumir()
+    retorne {"k": "neg", "a": parse_unario(), "linha": t["linha"]}
+  }
+  retorne parse_atomo()
+}
+
+funcao parse_atomo() {
+  seja t = espiar()
+  seja no = nada()
+  seja ok = falso
+  se t["tipo"] == "NUM" {
+    consumir()
+    no = {"k": "num", "v": t["valor"], "linha": t["linha"]}
+    ok = verdadeiro
+  }
+  se nao ok {
+    se t["tipo"] == "TEXTO" {
+      consumir()
+      no = {"k": "txt", "v": t["valor"], "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_kw("verdadeiro") ou eh_kw("falso") {
+      consumir()
+      no = {"k": "bool", "v": t["valor"] == "verdadeiro", "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("[") {
+      consumir()
+      seja itens = []
+      se nao eh_op("]") {
+        adicionar(itens, parse_expr())
+        enquanto eh_op(",") {
+          consumir()
+          adicionar(itens, parse_expr())
+        }
+      }
+      espera_op("]")
+      no = {"k": "lista", "itens": itens, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("{") {
+      consumir()
+      seja chaves_l = []
+      seja valores = []
+      se nao eh_op("}") {
+        seja andando = verdadeiro
+        enquanto andando {
+          seja kt = espiar()
+          se kt["tipo"] != "TEXTO" e kt["tipo"] != "NOME" {
+            falhar("linha " + kt["linha"] + ": chave de dicionario inesperada")
+          }
+          consumir()
+          adicionar(chaves_l, kt["valor"])
+          espera_op(":")
+          adicionar(valores, parse_expr())
+          se eh_op(",") {
+            consumir()
+          }
+          senao {
+            andando = falso
+          }
+        }
+      }
+      espera_op("}")
+      no = {"k": "dicio", "chaves": chaves_l, "valores": valores, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se t["tipo"] == "NOME" {
+      consumir()
+      se eh_op("(") {
+        consumir()
+        seja args = []
+        se nao eh_op(")") {
+          adicionar(args, parse_expr())
+          enquanto eh_op(",") {
+            consumir()
+            adicionar(args, parse_expr())
+          }
+        }
+        espera_op(")")
+        no = {"k": "chama", "nome": t["valor"], "args": args, "linha": t["linha"]}
+      }
+      senao {
+        no = {"k": "var", "nome": t["valor"], "linha": t["linha"]}
+      }
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("(") {
+      consumir()
+      no = parse_expr()
+      espera_op(")")
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    falhar("linha " + t["linha"] + ": expressao inesperada")
+  }
+  seja seguindo = verdadeiro
+  enquanto seguindo {
+    se eh_op("[") {
+      consumir()
+      seja idx = parse_expr()
+      espera_op("]")
+      no = {"k": "indice", "base": no, "idx": idx, "linha": t["linha"]}
+    }
+    senao {
+      seguindo = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_bloco() {
+  espera_op("{")
+  seja lista = []
+  enquanto nao eh_op("}") {
+    adicionar(lista, parse_stmt())
+  }
+  espera_op("}")
+  retorne lista
+}
+
+funcao parece_atribuir_indice() {
+  seja i = PARSE["pos"] + 1
+  seja prof = 0
+  seja limite = tamanho(PARSE["toks"])
+  enquanto i < limite {
+    seja tk = PARSE["toks"][i]
+    se tk["tipo"] == "OP" e tk["valor"] == "[" {
+      prof = prof + 1
+    }
+    se tk["tipo"] == "OP" e tk["valor"] == "]" {
+      prof = prof - 1
+      se prof == 0 {
+        seja prox = PARSE["toks"][i + 1]
+        se prox["tipo"] == "OP" e prox["valor"] == "=" {
+          retorne verdadeiro
+        }
+        se nao (prox["tipo"] == "OP" e prox["valor"] == "[") {
+          retorne falso
+        }
+      }
+    }
+    i = i + 1
+  }
+  retorne falso
+}
+
+funcao parse_stmt() {
+  seja t = espiar()
+  se eh_kw("seja") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos seja")
+    }
+    espera_op("=")
+    retorne {"k": "seja", "nome": nome["valor"], "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("mostre") {
+    consumir()
+    retorne {"k": "mostre", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("se") {
+    consumir()
+    seja cond = parse_expr()
+    seja entao = parse_bloco()
+    seja senao_bloco = []
+    se eh_kw("senao") {
+      consumir()
+      senao_bloco = parse_bloco()
+    }
+    retorne {"k": "se", "cond": cond, "entao": entao, "senao": senao_bloco, "linha": t["linha"]}
+  }
+  se eh_kw("enquanto") {
+    consumir()
+    seja cond = parse_expr()
+    retorne {"k": "enquanto", "cond": cond, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("para") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos para")
+    }
+    se nao eh_kw("em") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'em'")
+    }
+    consumir()
+    seja iter = parse_expr()
+    retorne {"k": "para", "nome": nome["valor"], "iter": iter, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("funcao") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome da funcao")
+    }
+    espera_op("(")
+    seja params = []
+    se nao eh_op(")") {
+      seja andando = verdadeiro
+      enquanto andando {
+        seja p = consumir()
+        se p["tipo"] != "NOME" {
+          falhar("linha " + p["linha"] + ": esperado parametro")
+        }
+        adicionar(params, p["valor"])
+        se eh_op(",") {
+          consumir()
+        }
+        senao {
+          andando = falso
+        }
+      }
+    }
+    espera_op(")")
+    retorne {"k": "funcao", "nome": nome["valor"], "params": params, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("retorne") {
+    consumir()
+    retorne {"k": "retorne", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("tentar") {
+    consumir()
+    seja tentativa = parse_bloco()
+    se nao eh_kw("erro") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'erro' apos bloco tentar")
+    }
+    consumir()
+    retorne {"k": "tentar", "tentativa": tentativa, "erro": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("importar") {
+    consumir()
+    retorne {"k": "importar", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se t["tipo"] == "NOME" {
+    seja prox = PARSE["toks"][PARSE["pos"] + 1]
+    se prox["tipo"] == "OP" e prox["valor"] == "=" {
+      consumir()
+      consumir()
+      retorne {"k": "atribuir", "nome": t["valor"], "expr": parse_expr(), "linha": t["linha"]}
+    }
+    se prox["tipo"] == "OP" e prox["valor"] == "[" {
+      se parece_atribuir_indice() {
+        seja alvo = parse_atomo()
+        espera_op("=")
+        retorne {"k": "atribuir_indice", "alvo": alvo, "expr": parse_expr(), "linha": t["linha"]}
+      }
+    }
+  }
+  retorne {"k": "expr", "expr": parse_expr(), "linha": t["linha"]}
+}
+
+funcao parse_programa() {
+  seja lista = []
+  enquanto espiar()["tipo"] != "FIM" {
+    adicionar(lista, parse_stmt())
+  }
+  retorne lista
+}
+
+# ---------------- Ambientes (escopo) ----------------
+
+funcao novo_env(pai) {
+  retorne {"vars": {}, "pai": pai}
+}
+
+funcao env_tem(env, nome) {
+  se tem_chave(env["vars"], nome) {
+    retorne verdadeiro
+  }
+  se env["pai"] == falso {
+    retorne falso
+  }
+  retorne env_tem(env["pai"], nome)
+}
+
+funcao env_obter(env, nome, linha) {
+  se tem_chave(env["vars"], nome) {
+    retorne env["vars"][nome]
+  }
+  se env["pai"] == falso {
+    falhar("linha " + linha + ": variavel nao definida: " + nome)
+  }
+  retorne env_obter(env["pai"], nome, linha)
+}
+
+funcao env_definir(env, nome, valor) {
+  env["vars"][nome] = valor
+  retorne 0
+}
+
+funcao env_atribuir(env, nome, valor) {
+  se tem_chave(env["vars"], nome) {
+    env["vars"][nome] = valor
+  }
+  senao {
+    se env["pai"] == falso {
+      env["vars"][nome] = valor
+    }
+    senao {
+      env_atribuir(env["pai"], nome, valor)
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Avaliacao ----------------
+
+funcao verdade(v) {
+  se v {
+    retorne verdadeiro
+  }
+  retorne falso
+}
+
+funcao eh_funcao(v) {
+  tentar {
+    retorne v["__funcao__"] == verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao eh_dicio(v) {
+  tentar {
+    seja ks = chaves(v)
+    retorne verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao traduzir_erro_host(msg, linha) {
+  seja texto_erro = msg
+  se comeca_com(texto_erro, "linha ") {
+    seja partes = dividir(texto_erro, ": ")
+    se tamanho(partes) > 1 {
+      seja resto = []
+      seja i = 1
+      enquanto i < tamanho(partes) {
+        adicionar(resto, partes[i])
+        i = i + 1
+      }
+      texto_erro = juntar(resto, ": ")
+    }
+  }
+  falhar("linha " + linha + ": " + texto_erro)
+}
+
+funcao aplicar_bin_guest(op, x, y, linha) {
+  se op == "+" {
+    retorne x + y
+  }
+  se op == "-" {
+    retorne x - y
+  }
+  se op == "*" {
+    retorne x * y
+  }
+  se op == "/" {
+    se y == 0 {
+      falhar("linha " + linha + ": divisao por zero")
+    }
+    retorne x / y
+  }
+  se op == "%" {
+    se y == 0 {
+      falhar("linha " + linha + ": resto de divisao por zero")
+    }
+    retorne x % y
+  }
+  se op == "==" {
+    retorne x == y
+  }
+  se op == "!=" {
+    retorne x != y
+  }
+  se op == "<" {
+    retorne x < y
+  }
+  se op == "<=" {
+    retorne x <= y
+  }
+  se op == ">" {
+    retorne x > y
+  }
+  se op == ">=" {
+    retorne x >= y
+  }
+  falhar("linha " + linha + ": operacao desconhecida: " + op)
+}
+
+funcao aplicar_indice_guest(base, idx, linha) {
+  tentar {
+    retorne base[idx]
+  }
+  erro {
+    traduzir_erro_host(mensagem_erro, linha)
+  }
+}
+
+funcao avaliar(no, env) {
+  seja k = no["k"]
+  se k == "num" {
+    retorne no["v"]
+  }
+  se k == "txt" {
+    retorne no["v"]
+  }
+  se k == "bool" {
+    retorne no["v"]
+  }
+  se k == "var" {
+    retorne env_obter(env, no["nome"], no["linha"])
+  }
+  se k == "neg" {
+    retorne -avaliar(no["a"], env)
+  }
+  se k == "nao" {
+    retorne nao verdade(avaliar(no["a"], env))
+  }
+  se k == "bin" {
+    seja x = avaliar(no["a"], env)
+    seja y = avaliar(no["b"], env)
+    retorne aplicar_bin_guest(no["op"], x, y, no["linha"])
+  }
+  se k == "e" {
+    se nao verdade(avaliar(no["a"], env)) {
+      retorne falso
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "ou" {
+    se verdade(avaliar(no["a"], env)) {
+      retorne verdadeiro
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "lista" {
+    seja l = []
+    seja i = 0
+    enquanto i < tamanho(no["itens"]) {
+      adicionar(l, avaliar(no["itens"][i], env))
+      i = i + 1
+    }
+    retorne l
+  }
+  se k == "dicio" {
+    seja d = {}
+    seja i = 0
+    enquanto i < tamanho(no["chaves"]) {
+      d[no["chaves"][i]] = avaliar(no["valores"][i], env)
+      i = i + 1
+    }
+    retorne d
+  }
+  se k == "indice" {
+    seja base = avaliar(no["base"], env)
+    seja idx = avaliar(no["idx"], env)
+    retorne aplicar_indice_guest(base, idx, no["linha"])
+  }
+  se k == "chama" {
+    seja args = []
+    seja i = 0
+    enquanto i < tamanho(no["args"]) {
+      adicionar(args, avaliar(no["args"][i], env))
+      i = i + 1
+    }
+    retorne chamar(no["nome"], args, env, no["linha"])
+  }
+  falhar("linha " + no["linha"] + ": expressao desconhecida")
+}
+
+funcao chamar(nome, args, env, linha) {
+  se env_tem(env, nome) {
+    seja v = env_obter(env, nome, linha)
+    se eh_funcao(v) {
+      retorne chamar_guest(v, args, linha)
+    }
+    falhar("linha " + linha + ": '" + nome + "' nao e uma funcao")
+  }
+  retorne chamar_nativa(nome, args, linha)
+}
+
+funcao chamar_guest(f, args, linha) {
+  se tamanho(args) != tamanho(f["params"]) {
+    falhar("linha " + linha + ": numero de argumentos incorreto")
+  }
+  seja local = novo_env(f["ambiente"])
+  seja i = 0
+  enquanto i < tamanho(args) {
+    env_definir(local, f["params"][i], args[i])
+    i = i + 1
+  }
+  seja salvo_tem = ESTADO["tem_retorno"]
+  seja salvo_val = ESTADO["retorno"]
+  ESTADO["tem_retorno"] = falso
+  executar_bloco(f["corpo"], local)
+  seja resultado = nada()
+  se ESTADO["tem_retorno"] {
+    resultado = ESTADO["retorno"]
+  }
+  ESTADO["tem_retorno"] = salvo_tem
+  ESTADO["retorno"] = salvo_val
+  retorne resultado
+}
+
+funcao chamar_nativa(nome, args, linha) {
+  se nome == "leia" {
+    se tamanho(args) > 0 {
+      retorne leia(args[0])
+    }
+    retorne leia()
+  }
+  se nome == "tamanho" {
+    retorne tamanho(args[0])
+  }
+  se nome == "adicionar" {
+    retorne adicionar(args[0], args[1])
+  }
+  se nome == "contem" {
+    retorne contem(args[0], args[1])
+  }
+  se nome == "juntar" {
+    retorne juntar(args[0], args[1])
+  }
+  se nome == "linhas" {
+    retorne linhas(args[0])
+  }
+  se nome == "salvar" {
+    retorne salvar(args[0], args[1])
+  }
+  se nome == "carregar" {
+    retorne carregar(args[0])
+  }
+  se nome == "dividir" {
+    retorne dividir(args[0], args[1])
+  }
+  se nome == "substituir" {
+    retorne substituir(args[0], args[1], args[2])
+  }
+  se nome == "maiusculas" {
+    retorne maiusculas(args[0])
+  }
+  se nome == "minusculas" {
+    retorne minusculas(args[0])
+  }
+  se nome == "aparar" {
+    retorne aparar(args[0])
+  }
+  se nome == "comeca_com" {
+    retorne comeca_com(args[0], args[1])
+  }
+  se nome == "termina_com" {
+    retorne termina_com(args[0], args[1])
+  }
+  se nome == "ordenar" {
+    retorne ordenar(args[0])
+  }
+  se nome == "inverter" {
+    retorne inverter(args[0])
+  }
+  se nome == "soma" {
+    retorne soma(args[0])
+  }
+  se nome == "maior" {
+    retorne maior(args[0])
+  }
+  se nome == "menor" {
+    retorne menor(args[0])
+  }
+  se nome == "texto" {
+    retorne texto(args[0])
+  }
+  se nome == "numero" {
+    retorne numero(args[0])
+  }
+  se nome == "para_json" {
+    retorne para_json(args[0])
+  }
+  se nome == "de_json" {
+    retorne de_json(args[0])
+  }
+  se nome == "chaves" {
+    retorne chaves(args[0])
+  }
+  se nome == "valores" {
+    retorne valores(args[0])
+  }
+  se nome == "tem_chave" {
+    retorne tem_chave(args[0], args[1])
+  }
+  se nome == "apagar" {
+    retorne apagar(args[0], args[1])
+  }
+  se nome == "remover" {
+    retorne remover(args[0], args[1])
+  }
+  se nome == "sistema" {
+    retorne sistema(args[0])
+  }
+  se nome == "executar_cmd" {
+    retorne executar_cmd(args[0])
+  }
+  se nome == "agora" {
+    retorne agora()
+  }
+  se nome == "argumentos" {
+    retorne ESTADO["args"]
+  }
+  se nome == "ambiente" {
+    retorne ambiente(args[0])
+  }
+  se nome == "buscar" {
+    retorne buscar(args[0])
+  }
+  se nome == "requisicao" {
+    se tamanho(args) > 2 {
+      retorne requisicao(args[0], args[1], args[2])
+    }
+    retorne requisicao(args[0], args[1], {})
+  }
+  falhar("linha " + linha + ": funcao nao definida: " + nome)
+}
+
+# ---------------- Execucao ----------------
+
+funcao executar_bloco(lista, env) {
+  seja i = 0
+  seja parar = falso
+  enquanto i < tamanho(lista) e nao parar {
+    executar_stmt(lista[i], env)
+    se ESTADO["tem_retorno"] {
+      parar = verdadeiro
+    }
+    i = i + 1
+  }
+  retorne 0
+}
+
+funcao executar_stmt(no, env) {
+  seja k = no["k"]
+  se k == "seja" {
+    env_definir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir" {
+    env_atribuir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir_indice" {
+    seja alvo = no["alvo"]
+    seja base = avaliar(alvo["base"], env)
+    seja idx = avaliar(alvo["idx"], env)
+    seja valor = avaliar(no["expr"], env)
+    tentar {
+      base[idx] = valor
+    }
+    erro {
+      traduzir_erro_host(mensagem_erro, no["linha"])
+    }
+  }
+  se k == "mostre" {
+    mostre avaliar(no["expr"], env)
+  }
+  se k == "expr" {
+    seja descarte = avaliar(no["expr"], env)
+  }
+  se k == "se" {
+    se verdade(avaliar(no["cond"], env)) {
+      executar_bloco(no["entao"], env)
+    }
+    senao {
+      executar_bloco(no["senao"], env)
+    }
+  }
+  se k == "enquanto" {
+    seja sair = falso
+    enquanto nao sair {
+      se nao verdade(avaliar(no["cond"], env)) {
+        sair = verdadeiro
+      }
+      senao {
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair = verdadeiro
+        }
+      }
+    }
+  }
+  se k == "para" {
+    seja valor = avaliar(no["iter"], env)
+    se eh_dicio(valor) {
+      para chave em chaves(valor) {
+        env_definir(env, no["nome"], chave)
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          retorne 0
+        }
+      }
+    }
+    senao {
+      seja n_it = -1
+      tentar {
+        n_it = tamanho(valor)
+      }
+      erro {
+        falhar("linha " + no["linha"] + ": para precisa de lista, dicionario ou texto")
+      }
+      seja i = 0
+      seja sair_l = falso
+      enquanto i < n_it e nao sair_l {
+        env_definir(env, no["nome"], valor[i])
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair_l = verdadeiro
+        }
+        i = i + 1
+      }
+    }
+  }
+  se k == "funcao" {
+    env_definir(env, no["nome"], {"__funcao__": verdadeiro, "params": no["params"], "corpo": no["corpo"], "ambiente": env})
+  }
+  se k == "retorne" {
+    ESTADO["retorno"] = avaliar(no["expr"], env)
+    ESTADO["tem_retorno"] = verdadeiro
+  }
+  se k == "tentar" {
+    tentar {
+      executar_bloco(no["tentativa"], env)
+    }
+    erro {
+      seja msg = mensagem_erro
+      se ESTADO["erro"] != "" {
+        msg = ESTADO["erro"]
+        ESTADO["erro"] = ""
+      }
+      env_definir(env, "mensagem_erro", msg)
+      executar_bloco(no["erro"], env)
+    }
+  }
+  se k == "importar" {
+    executar_import(avaliar(no["expr"], env), env, no["linha"])
+  }
+  retorne 0
+}
+
+funcao executar_import(caminho_txt, env, linha) {
+  seja completo = caminho_txt
+  se nao comeca_com(caminho_txt, "/") {
+    completo = ESTADO["dir_atual"] + "/" + caminho_txt
+  }
+  se contem(ESTADO["importados"], completo) {
+    retorne 0
+  }
+  adicionar(ESTADO["importados"], completo)
+  seja fonte = carregar(completo)
+  se fonte == "" {
+    falhar("linha " + linha + ": modulo nao encontrado: " + completo)
+  }
+  seja toks_salvos = PARSE["toks"]
+  seja pos_salva = PARSE["pos"]
+  PARSE["toks"] = tokenizar(fonte)
+  PARSE["pos"] = 0
+  seja prog = parse_programa()
+  PARSE["toks"] = toks_salvos
+  PARSE["pos"] = pos_salva
+  seja sub = novo_env(env)
+  env_definir(sub, "__dir__", diretorio_de(completo))
+  seja dir_salvo = ESTADO["dir_atual"]
+  ESTADO["dir_atual"] = diretorio_de(completo)
+  executar_bloco(prog, sub)
+  ESTADO["dir_atual"] = dir_salvo
+  para chave em chaves(sub["vars"]) {
+    se chave != "__dir__" {
+      env_definir(env, chave, sub["vars"][chave])
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Programa principal ----------------
+
+funcao principal() {
+  seja args_todos = argumentos()
+  se tamanho(args_todos) == 0 {
+    mostre "Uso: propria motor.propria programa.propria [argumentos...]"
+    retorne 0
+  }
+  seja caminho = args_todos[0]
+  seja resto = []
+  seja i = 1
+  enquanto i < tamanho(args_todos) {
+    adicionar(resto, args_todos[i])
+    i = i + 1
+  }
+  ESTADO["args"] = resto
+  seja dir_rel = diretorio_de(caminho)
+  se comeca_com(caminho, "/") {
+    ESTADO["dir_atual"] = dir_rel
+  }
+  senao {
+    seja pwd = sistema("pwd")
+    se dir_rel == "" {
+      ESTADO["dir_atual"] = pwd
+    }
+    senao {
+      ESTADO["dir_atual"] = pwd + "/" + dir_rel
+    }
+  }
+  seja fonte = carregar(caminho)
+  se fonte == "" {
+    mostre "Erro: arquivo nao encontrado: " + caminho
+    retorne 0
+  }
+  seja global = novo_env(falso)
+  env_definir(global, "__dir__", ESTADO["dir_atual"])
+  tentar {
+    PARSE["toks"] = tokenizar(fonte)
+    PARSE["pos"] = 0
+    seja prog = parse_programa()
+    executar_bloco(prog, global)
+    se ESTADO["tem_retorno"] {
+      mostre "Erro: 'retorne' fora de funcao"
+    }
+  }
+  erro {
+    seja msg = mensagem_erro
+    se ESTADO["erro"] != "" {
+      msg = ESTADO["erro"]
+    }
+    mostre "Erro: " + msg
+  }
+  retorne 0
+}
+
+principal()
+
+######################################################################
+# ARQUIVO: opt/propria/propria
+######################################################################
+#!/bin/sh
+# Atalho: ./propria exemplos/ola.propria  (na pasta linguagem-propria)
+# Motor padrao: Python (VM de bytecode). Motor nativo em C (v6.0):
+#   PROPRIA_MOTOR=c ./propria exemplos/ola.propria
+DIR=$(dirname "$0")
+if [ "$PROPRIA_MOTOR" = "c" ]; then
+  if [ ! -x "$DIR/motor-c/propria-c" ]; then
+    (cd "$DIR/motor-c" && gcc -O2 -std=gnu11 -o propria-c propria.c -lm -lssl -lcrypto) || exit 1
+  fi
+  exec "$DIR/motor-c/propria-c" "$@"
+fi
+exec python3 "$DIR/propria.py" "$@"
+
+######################################################################
+# ARQUIVO: opt/propria/propria.py
+######################################################################
+#!/usr/bin/env python3
+"""Interpretador v1.4 da sua linguagem propria (nome provisorio).
+Sintaxe em portugues:
+  seja x = 10
+  mostre x + 5
+  se x > 10 { mostre "grande" } senao { mostre "pequeno" }
+  enquanto x > 0 { seja x = x - 1 }
+  funcao dobro(n) { retorne n * 2 }
+Uso: python3 propria.py exemplos/ola.propria
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+VERSAO = "8.0"
+
+KEYWORDS = {"seja","mostre","se","senao","enquanto","funcao","retorne","verdadeiro","falso","e","ou","nao","para","em","tentar","erro","importar"}
+
+
+class ContextoExecucao:
+    """Estado de UMA execucao: modulos importados, linhas dos comandos,
+    argumentos e contador de passos. Cada programa roda com o seu
+    contexto, sem vazar estado para o proximo."""
+    def __init__(self):
+        self.importados = set()
+        self.linha_de = {}
+        self.argumentos = []
+        self.passos = 0
+        try: self.limite_passos = int(os.environ.get("PROPRIA_LIMITE_PASSOS", "50000000"))
+        except ValueError: self.limite_passos = 50000000
+    def contar_passo(self):
+        self.passos += 1
+        if self.passos > self.limite_passos:
+            raise ErroPropria(f"limite de passos excedido ({self.limite_passos}) - possivel loop infinito")
+
+CTX = ContextoExecucao()
+
+def novo_contexto():
+    global CTX
+    CTX = ContextoExecucao()
+    return CTX
+
+class Token:
+    def __init__(self, kind, value, linha=1): self.kind, self.value, self.linha = kind, value, linha
+    def __repr__(self): return f"Token({self.kind},{self.value!r})"
+
+
+class ErroPropria(Exception):
+    def __init__(self, mensagem):
+        super().__init__(mensagem)
+        self.trilha = []
+
+def traduzir_erro(e):
+    msg = str(e)
+    trocas = [
+        ("division by zero", "divisao por zero"),
+        ("float division by zero", "divisao por zero"),
+        ("modulo by zero", "resto de divisao por zero"),
+        ("maximum recursion depth exceeded", "limite de recursao excedido (funcao chamando a si mesma sem fim)"),
+        ("unsupported operand type(s)", "operacao nao suportada entre esses tipos"),
+        ("list index out of range", "posicao fora da lista"),
+        ("'NoneType' object is not subscriptable", "valor vazio nao tem posicoes"),
+        ("'NoneType' object has no attribute", "valor vazio nao tem esse campo"),
+    ]
+    for de, para in trocas:
+        if de in msg: return msg.replace(de, para)
+    return msg
+
+def lexer(src):
+    toks, i, n, linha = [], 0, len(src), 1
+    while i < n:
+        c = src[i]
+        if c.isspace():
+            if c == "\n": linha += 1
+            i += 1; continue
+        if c == "#":
+            while i < n and src[i] != "\n": i += 1
+            continue
+        if c == '"':
+            j = i + 1; s = ""
+            while j < n and src[j] != '"':
+                if src[j] == "\\" and j + 1 < n:
+                    s += {"n":"\n","t":"\t",'"':'"', "\\":"\\"}.get(src[j+1], src[j+1]); j += 2
+                else:
+                    if src[j] == "\n": linha += 1
+                    s += src[j]; j += 1
+            if j >= n: raise SyntaxError(f"linha {linha}: texto sem aspas de fechamento")
+            toks.append(Token("TEXTO", s, linha)); i = j + 1; continue
+        if c.isdigit():
+            j = i; dot = False
+            while j < n and (src[j].isdigit() or (src[j] == "." and not dot)):
+                if src[j] == ".": dot = True
+                j += 1
+            txt = src[i:j]; toks.append(Token("NUMERO", float(txt) if dot else int(txt), linha)); i = j; continue
+        if c.isalpha() or c == "_":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] == "_"): j += 1
+            word = src[i:j]; toks.append(Token(word.upper() if word in KEYWORDS else "NOME", word, linha)); i = j; continue
+        two = src[i:i+2]
+        if two in ("==","!=","<=",">="): toks.append(Token("OP", two, linha)); i += 2; continue
+        if c in "+-*/%<>=(){}[],:": toks.append(Token("OP", c, linha)); i += 1; continue
+        raise SyntaxError(f"linha {linha}: caractere inesperado: {c!r}")
+    toks.append(Token("FIM", None, linha))
+    return toks
+
+# AST nodes are tuples. Parser with precedence:
+# ou > e > comparacao > soma > termo > unario > chamada/atomo
+class Parser:
+    def __init__(self, toks): self.toks, self.pos = toks, 0
+    def peek(self): return self.toks[self.pos]
+    def eat(self, kind=None, value=None):
+        t = self.peek()
+        if kind and t.kind != kind: raise SyntaxError(f"linha {t.linha}: esperado {kind}, veio {t}")
+        if value and t.value != value: raise SyntaxError(f"linha {t.linha}: esperado {value}, veio {t.value}")
+        self.pos += 1; return t
+    def at_op(self, v): t = self.peek(); return t.kind == "OP" and t.value == v
+    def parse(self):
+        stmts = []
+        while self.peek().kind != "FIM": stmts.append(self.stmt())
+        return stmts
+    def block(self):
+        self.eat("OP","{"); stmts = []
+        while not self.at_op("}"): stmts.append(self.stmt())
+        self.eat("OP","}"); return stmts
+    def stmt(self):
+        linha = self.peek().linha
+        node = self.stmt_bruto()
+        CTX.linha_de[id(node)] = linha
+        return node
+    def stmt_bruto(self):
+        t = self.peek()
+        if t.kind == "SEJA":
+            self.eat(); name = self.eat("NOME").value; self.eat("OP","="); return ("seja", name, self.expr())
+        if t.kind == "MOSTRE":
+            self.eat(); return ("mostre", self.expr())
+        if t.kind == "SE":
+            self.eat(); cond = self.expr(); then = self.block()
+            other = None
+            if self.peek().kind == "SENAO": self.eat(); other = self.block()
+            return ("se", cond, then, other)
+        if t.kind == "ENQUANTO":
+            self.eat(); cond = self.expr(); return ("enquanto", cond, self.block())
+        if t.kind == "PARA":
+            self.eat(); name = self.eat("NOME").value; self.eat("EM")
+            return ("para", name, self.expr(), self.block())
+        if t.kind == "FUNCAO":
+            self.eat(); name = self.eat("NOME").value; self.eat("OP","(")
+            params = []
+            if not self.at_op(")"):
+                params.append(self.eat("NOME").value)
+                while self.at_op(","): self.eat(); params.append(self.eat("NOME").value)
+            self.eat("OP",")"); return ("funcao", name, params, self.block())
+        if t.kind == "RETORNE":
+            self.eat(); return ("retorne", self.expr())
+        if t.kind == "TENTAR":
+            self.eat(); tentativa = self.block()
+            self.eat("ERRO"); tratamento = self.block()
+            return ("tentar", tentativa, tratamento)
+        if t.kind == "IMPORTAR":
+            self.eat(); return ("importar", self.expr())
+        if t.kind == "NOME" and self.pos + 1 < len(self.toks) and self.toks[self.pos+1].kind == "OP" and self.toks[self.pos+1].value == "[":
+            # Atribuicao a um campo de dicionario/lista: produto["preco"] = 3000
+            i = self.pos + 1
+            while i < len(self.toks) and self.toks[i].kind == "OP" and self.toks[i].value == "[":
+                depth = 1; i += 1
+                while i < len(self.toks) and depth > 0:
+                    if self.toks[i].kind == "OP" and self.toks[i].value == "[": depth += 1
+                    if self.toks[i].kind == "OP" and self.toks[i].value == "]": depth -= 1
+                    i += 1
+            if i < len(self.toks) and self.toks[i].kind == "OP" and self.toks[i].value == "=":
+                alvo = self.parse_atomo(); self.eat("OP", "=")
+                return ("atribuir_indice", alvo, self.expr())
+        if t.kind == "NOME" and self.toks[self.pos+1].kind == "OP" and self.toks[self.pos+1].value == "=":
+            name = self.eat().value; self.eat("OP","="); return ("atribuir", name, self.expr())
+        return ("expr", self.expr())
+    def expr(self): return self.parse_ou()
+    def parse_ou(self):
+        node = self.parse_e()
+        while self.peek().kind == "OU": self.eat(); node = ("ou", node, self.parse_e())
+        return node
+    def parse_e(self):
+        node = self.parse_cmp()
+        while self.peek().kind == "E": self.eat(); node = ("e", node, self.parse_cmp())
+        return node
+    def parse_cmp(self):
+        node = self.parse_soma()
+        while self.peek().kind == "OP" and self.peek().value in ("==","!=","<","<=",">",">="):
+            op = self.eat().value; node = ("bin", op, node, self.parse_soma())
+        return node
+    def parse_soma(self):
+        node = self.parse_termo()
+        while self.peek().kind == "OP" and self.peek().value in ("+","-"):
+            op = self.eat().value; node = ("bin", op, node, self.parse_termo())
+        return node
+    def parse_termo(self):
+        node = self.parse_unario()
+        while self.peek().kind == "OP" and self.peek().value in ("*","/","%"):
+            op = self.eat().value; node = ("bin", op, node, self.parse_unario())
+        return node
+    def parse_unario(self):
+        if self.peek().kind == "NAO": self.eat(); return ("nao", self.parse_unario())
+        if self.at_op("-"): self.eat(); return ("neg", self.parse_unario())
+        return self.parse_atomo()
+    def parse_atomo(self):
+        t = self.peek()
+        if t.kind == "NUMERO": node = ("num", self.eat().value)
+        elif t.kind == "TEXTO": node = ("txt", self.eat().value)
+        elif t.kind == "VERDADEIRO": self.eat(); node = ("bool", True)
+        elif t.kind == "FALSO": self.eat(); node = ("bool", False)
+        elif self.at_op("["):
+            self.eat(); items = []
+            if not self.at_op("]"):
+                items.append(self.expr())
+                while self.at_op(","): self.eat(); items.append(self.expr())
+            self.eat("OP","]"); node = ("lista", items)
+        elif self.at_op("{"):
+            self.eat(); pares = []
+            if not self.at_op("}"):
+                while True:
+                    kt = self.peek()
+                    if kt.kind == "TEXTO": chave = self.eat().value
+                    elif kt.kind == "NOME": chave = self.eat().value
+                    else: raise SyntaxError(f"chave de dicionario inesperada: {kt}")
+                    self.eat("OP", ":"); pares.append((chave, self.expr()))
+                    if self.at_op(","): self.eat(); continue
+                    break
+            self.eat("OP","}"); node = ("dicio", pares)
+        elif t.kind == "NOME":
+            name = self.eat().value
+            if self.at_op("("):
+                self.eat(); args = []
+                if not self.at_op(")"):
+                    args.append(self.expr())
+                    while self.at_op(","): self.eat(); args.append(self.expr())
+                self.eat("OP",")"); node = ("chama", name, args)
+            else: node = ("var", name)
+        elif self.at_op("("):
+            self.eat(); node = self.expr(); self.eat("OP",")")
+        else:
+            raise SyntaxError(f"linha {t.linha}: expressao inesperada: {t}")
+        while self.at_op("["):
+            self.eat(); idx = self.expr(); self.eat("OP","]")
+            node = ("indice", node, idx)
+        return node
+
+class Retorno(Exception):
+    def __init__(self, value): self.value = value
+
+class Env:
+    def __init__(self, parent=None): self.vars, self.parent = {}, parent
+    def get(self, name):
+        if name in self.vars: return self.vars[name]
+        if self.parent: return self.parent.get(name)
+        raise NameError(f"variavel nao definida: {name}")
+    def set(self, name, value): self.vars[name] = value
+    def set_reassign(self, name, value):
+        """Reatribuicao (sem 'seja'): sobe a cadeia ate o escopo dono do nome."""
+        if name in self.vars: self.vars[name] = value
+        elif self.parent: self.parent.set_reassign(name, value)
+        else: self.vars[name] = value
+
+def fmt(v):
+    if v is True: return "verdadeiro"
+    if v is False: return "falso"
+    if isinstance(v, list): return "[" + ", ".join(fmt(x) for x in v) + "]"
+    if isinstance(v, dict): return "{" + ", ".join(f'"{k}": {fmt(x)}' for k, x in v.items()) + "}"
+    if isinstance(v, float) and v.is_integer(): return str(int(v))
+    return str(v)
+
+def aplicar_bin(op, x, y):
+    if op == "+" and (isinstance(x, str) or isinstance(y, str)): return fmt(x) + fmt(y)
+    return {"+": lambda: x+y, "-": lambda: x-y, "*": lambda: x*y, "/": lambda: x/y,
+            "%": lambda: x%y, "==": lambda: x==y, "!=": lambda: x!=y,
+            "<": lambda: x<y, "<=": lambda: x<=y, ">": lambda: x>y, ">=": lambda: x>=y}[op]()
+
+def avaliar(node, env, funcs):
+    k = node[0]
+    if k in ("num","txt","bool"): return node[1]
+    if k == "var": return env.get(node[1])
+    if k == "neg": return -avaliar(node[1], env, funcs)
+    if k == "nao": return not avaliar(node[1], env, funcs)
+    if k == "e": return bool(avaliar(node[1], env, funcs)) and bool(avaliar(node[2], env, funcs))
+    if k == "ou": return bool(avaliar(node[1], env, funcs)) or bool(avaliar(node[2], env, funcs))
+    if k == "bin":
+        _, op, a, b = node
+        return aplicar_bin(op, avaliar(a, env, funcs), avaliar(b, env, funcs))
+    if k == "lista": return [avaliar(x, env, funcs) for x in node[1]]
+    if k == "dicio": return {chave: avaliar(v, env, funcs) for chave, v in node[1]}
+    if k == "indice":
+        base, idx = avaliar(node[1], env, funcs), avaliar(node[2], env, funcs)
+        if isinstance(base, dict):
+            if idx not in base: raise KeyError(f"chave nao encontrada: {idx}")
+            return base[idx]
+        if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+            raise IndexError(f"posicao invalida: {idx}")
+        return base[idx]
+    if k == "chama":
+        _, name, args = node
+        vals = [avaliar(a, env, funcs) for a in args]
+        return chamar_valores(name, vals, env, funcs)
+    raise ValueError(k)
+
+def caminho_permitido(caminho):
+    """Resolve o caminho e so aceita dentro da base permitida
+    (PROPRIA_BASE_DIR ou a pasta de trabalho atual). Devolve o caminho
+    absoluto ou None se tentar escapar da base (path traversal)."""
+    base = os.environ.get("PROPRIA_BASE_DIR") or os.getcwd()
+    base = os.path.abspath(base)
+    alvo = os.path.abspath(os.path.join(base, caminho)) if not os.path.isabs(caminho) else os.path.abspath(caminho)
+    if os.path.commonpath([base, alvo]) != base: return None
+    return alvo
+
+def sistema_permitido():
+    return os.environ.get("PROPRIA_PERMITIR_SISTEMA", "1") != "0"
+
+def chamar_valores(name, vals, env, funcs):
+    """Chama uma funcao (nativa ou do usuario) com os valores ja avaliados."""
+    if name == "leia":
+        return input(fmt(vals[0]) if vals else "")
+    if name == "tamanho": return len(vals[0])
+    if name == "adicionar":
+        vals[0].append(vals[1]); return vals[0]
+    if name == "contem": return vals[1] in vals[0]
+    if name == "juntar": return fmt(vals[1]).join(fmt(x) for x in vals[0])
+    if name == "linhas": return [l for l in fmt(vals[0]).split("\n") if l != ""]
+    if name == "salvar":
+        caminho = caminho_permitido(fmt(vals[0]))
+        if caminho is None: return False
+        conteudo = fmt(vals[1])
+        try:
+            pasta = os.path.dirname(caminho)
+            if pasta: os.makedirs(pasta, exist_ok=True)
+            with open(caminho, "w", encoding="utf-8") as f: f.write(conteudo)
+            return True
+        except OSError: return False
+    if name == "carregar":
+        caminho = caminho_permitido(fmt(vals[0]))
+        if caminho is None:
+            raise PermissionError(f"caminho fora da pasta permitida: {fmt(vals[0])}")
+        try:
+            with open(caminho, encoding="utf-8") as f: return f.read()
+        except FileNotFoundError: return ""
+    if name == "dividir": return fmt(vals[0]).split(fmt(vals[1]))
+    if name == "substituir": return fmt(vals[0]).replace(fmt(vals[1]), fmt(vals[2]))
+    if name == "maiusculas": return fmt(vals[0]).upper()
+    if name == "minusculas": return fmt(vals[0]).lower()
+    if name == "aparar": return fmt(vals[0]).strip()
+    if name == "comeca_com": return fmt(vals[0]).startswith(fmt(vals[1]))
+    if name == "termina_com": return fmt(vals[0]).endswith(fmt(vals[1]))
+    if name == "ordenar": return sorted(vals[0])
+    if name == "inverter": return list(reversed(vals[0]))
+    if name == "soma": return sum(vals[0])
+    if name == "maior":
+        if not vals[0]: raise ValueError("maior() de lista vazia")
+        return max(vals[0])
+    if name == "menor":
+        if not vals[0]: raise ValueError("menor() de lista vazia")
+        return min(vals[0])
+    if name == "texto": return fmt(vals[0])
+    if name == "numero":
+        bruto = fmt(vals[0]).strip()
+        try: return float(bruto) if "." in bruto else int(bruto)
+        except ValueError: raise ValueError(f"nao e numero: {bruto}")
+    if name == "para_json": return json.dumps(vals[0], ensure_ascii=False)
+    if name == "de_json":
+        texto = fmt(vals[0])
+        if texto.strip() == "": return []
+        try: return json.loads(texto)
+        except ValueError: return []
+    # --- v4.0: sistema, tempo, argumentos, rede ---
+    if name == "sistema":
+        if not sistema_permitido():
+            raise PermissionError("sistema() desativado nesta execucao (PROPRIA_PERMITIR_SISTEMA=0)")
+        r = subprocess.run(fmt(vals[0]), shell=True, capture_output=True, text=True, timeout=120)
+        return r.stdout.rstrip("\n")
+    if name == "executar_cmd":
+        if not sistema_permitido():
+            raise PermissionError("executar_cmd() desativado nesta execucao (PROPRIA_PERMITIR_SISTEMA=0)")
+        partes = [fmt(x) for x in vals[0]]
+        if not partes: raise ValueError("executar_cmd() recebeu lista vazia")
+        r = subprocess.run(partes, shell=False, capture_output=True, text=True, timeout=120)
+        return r.stdout.rstrip("\n")
+    if name == "agora": return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if name == "argumentos": return list(CTX.argumentos)
+    if name == "ambiente": return os.environ.get(fmt(vals[0]), "")
+    if name == "buscar":
+        req = urllib.request.Request(fmt(vals[0]), headers={"User-Agent": "Propria/" + VERSAO})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.read().decode("utf-8", errors="replace")
+    if name == "requisicao":
+        metodo, url = fmt(vals[0]).upper(), fmt(vals[1])
+        opcoes = vals[2] if len(vals) > 2 and isinstance(vals[2], dict) else {}
+        cabecalhos = {"User-Agent": "Propria/" + VERSAO}
+        if isinstance(opcoes.get("cabecalhos"), dict):
+            for k2, v2 in opcoes["cabecalhos"].items(): cabecalhos[fmt(k2)] = fmt(v2)
+        corpo = opcoes.get("corpo")
+        dados = fmt(corpo).encode("utf-8") if corpo is not None else None
+        req = urllib.request.Request(url, data=dados, headers=cabecalhos, method=metodo)
+        def cabecalhos_de(resp):
+            saida = {}
+            for chave, valor in resp.headers.items():
+                chave = chave.lower()
+                if chave in saida: saida[chave] += "\n" + valor
+                else: saida[chave] = valor
+            return saida
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return {"status": resp.status, "corpo": resp.read().decode("utf-8", errors="replace"), "cabecalhos": cabecalhos_de(resp)}
+        except urllib.error.HTTPError as e:
+            return {"status": e.code, "corpo": e.read().decode("utf-8", errors="replace"), "cabecalhos": cabecalhos_de(e)}
+    if name == "chaves": return list(vals[0].keys())
+    if name == "valores": return list(vals[0].values())
+    if name == "tem_chave": return vals[1] in vals[0]
+    if name == "apagar":
+        if isinstance(vals[0], dict):
+            vals[0].pop(vals[1], None); return vals[0]
+        if vals[1] in vals[0]: vals[0].remove(vals[1])
+        return vals[0]
+    if name == "remover":
+        if vals[1] in vals[0]: vals[0].remove(vals[1])
+        return vals[0]
+    if name not in funcs: raise NameError(f"funcao nao definida: {name}")
+    entrada = funcs[name]
+    if entrada[0] == "__vm__":
+        _, params, codigo, def_env = entrada
+        if len(vals) != len(params): raise TypeError(f"{name} espera {len(params)} argumentos, recebeu {len(vals)}")
+        local = Env(def_env)
+        for p, v in zip(params, vals): local.set(p, v)
+        return executar_codigo(codigo, local, funcs, eh_funcao=True, nome_funcao=name)
+    params, body, def_env = entrada
+    if len(vals) != len(params): raise TypeError(f"{name} espera {len(params)} argumentos, recebeu {len(vals)}")
+    local = Env(def_env)
+    for p, v in zip(params, vals): local.set(p, v)
+    try: executar(body, local, funcs)
+    except Retorno as r: return r.value
+    return None
+
+def executar(stmts, env, funcs):
+    for s in stmts:
+        CTX.contar_passo()
+        try: executar_um(s, env, funcs)
+        except (Retorno, ErroPropria): raise
+        except Exception as e:
+            ln = CTX.linha_de.get(id(s))
+            raise ErroPropria(f"linha {ln}: {traduzir_erro(e)}") if ln else ErroPropria(traduzir_erro(e))
+
+def executar_um(s, env, funcs):
+        k = s[0]
+        if k == "seja": env.set(s[1], avaliar(s[2], env, funcs))
+        elif k == "atribuir": env.set_reassign(s[1], avaliar(s[2], env, funcs))
+        elif k == "atribuir_indice":
+            _, alvo, valor = s
+            base, idx = avaliar(alvo[1], env, funcs), avaliar(alvo[2], env, funcs)
+            novo = avaliar(valor, env, funcs)
+            if isinstance(base, dict): base[idx] = novo
+            elif isinstance(base, list) and isinstance(idx, int) and 0 <= idx < len(base): base[idx] = novo
+            else: raise IndexError(f"posicao invalida: {idx}")
+        elif k == "mostre": print(fmt(avaliar(s[1], env, funcs)))
+        elif k == "expr": avaliar(s[1], env, funcs)
+        elif k == "se":
+            if avaliar(s[1], env, funcs): executar(s[2], env, funcs)
+            elif s[3]: executar(s[3], env, funcs)
+        elif k == "enquanto":
+            while avaliar(s[1], env, funcs): executar(s[2], env, funcs)
+        elif k == "para":
+            for item in avaliar(s[2], env, funcs):
+                env.set(s[1], item); executar(s[3], env, funcs)
+        elif k == "funcao": funcs[s[1]] = (s[2], s[3], env)
+        elif k == "retorne": raise Retorno(avaliar(s[1], env, funcs))
+        elif k == "tentar":
+            try: executar(s[1], env, funcs)
+            except Retorno: raise
+            except Exception as e:
+                env.set("mensagem_erro", str(e)); executar(s[2], env, funcs)
+        elif k == "importar":
+            executar_import(fmt(avaliar(s[1], env, funcs)), env, funcs, "arvore")
+
+def executar_import(caminho, env, funcs, motor):
+    if not os.path.isabs(caminho):
+        try: base = env.get("__dir__")
+        except NameError: base = os.getcwd()
+        caminho = os.path.join(base, caminho)
+    caminho = os.path.abspath(caminho)
+    if caminho in CTX.importados: return
+    if not os.path.exists(caminho):
+        raise FileNotFoundError(f"modulo nao encontrado: {caminho}")
+    CTX.importados.add(caminho)
+    with open(caminho, encoding="utf-8") as f: src = f.read()
+    sub = Env(env)
+    sub.set("__dir__", os.path.dirname(caminho))
+    if motor == "vm":
+        executar_codigo(compilar(Parser(lexer(src)).parse()), sub, funcs, eh_funcao=False)
+    else:
+        executar(Parser(lexer(src)).parse(), sub, funcs)
+    for nome, valor in sub.vars.items():
+        if nome != "__dir__": env.set(nome, valor)
+
+# ================= v3.0: compilador para bytecode + VM =================
+
+class Codigo:
+    def __init__(self): self.instrs, self.linhas = [], []
+    def emit(self, op, arg=None, linha=1):
+        self.instrs.append((op, arg)); self.linhas.append(linha)
+        return len(self.instrs) - 1
+    def patch(self, pos, arg):
+        op, _ = self.instrs[pos]; self.instrs[pos] = (op, arg)
+
+def compilar(stmts):
+    cod = Codigo()
+    for s in stmts: compilar_stmt(s, cod)
+    return cod
+
+def compilar_expr(node, cod, linha):
+    k = node[0]
+    if k in ("num", "txt", "bool"): cod.emit("CONST", node[1], linha)
+    elif k == "var": cod.emit("LOAD", node[1], linha)
+    elif k == "neg":
+        compilar_expr(node[1], cod, linha); cod.emit("NEG", None, linha)
+    elif k == "nao":
+        compilar_expr(node[1], cod, linha); cod.emit("NAO", None, linha)
+    elif k == "bin":
+        compilar_expr(node[2], cod, linha); compilar_expr(node[3], cod, linha)
+        cod.emit("BINOP", node[1], linha)
+    elif k == "e":
+        compilar_expr(node[1], cod, linha)
+        jf1 = cod.emit("JUMP_IF_FALSE", None, linha)
+        compilar_expr(node[2], cod, linha)
+        jf2 = cod.emit("JUMP_IF_FALSE", None, linha)
+        cod.emit("CONST", True, linha)
+        j = cod.emit("JUMP", None, linha)
+        alvo = len(cod.instrs); cod.emit("CONST", False, linha)
+        cod.patch(jf1, alvo); cod.patch(jf2, alvo); cod.patch(j, len(cod.instrs))
+    elif k == "ou":
+        compilar_expr(node[1], cod, linha)
+        jt1 = cod.emit("JUMP_IF_TRUE", None, linha)
+        compilar_expr(node[2], cod, linha)
+        jt2 = cod.emit("JUMP_IF_TRUE", None, linha)
+        cod.emit("CONST", False, linha)
+        j = cod.emit("JUMP", None, linha)
+        alvo = len(cod.instrs); cod.emit("CONST", True, linha)
+        cod.patch(jt1, alvo); cod.patch(jt2, alvo); cod.patch(j, len(cod.instrs))
+    elif k == "lista":
+        for item in node[1]: compilar_expr(item, cod, linha)
+        cod.emit("BUILD_LIST", len(node[1]), linha)
+    elif k == "dicio":
+        for _, v in node[1]: compilar_expr(v, cod, linha)
+        cod.emit("BUILD_DICT", tuple(chave for chave, _ in node[1]), linha)
+    elif k == "indice":
+        compilar_expr(node[1], cod, linha); compilar_expr(node[2], cod, linha)
+        cod.emit("INDEX", None, linha)
+    elif k == "chama":
+        for a in node[2]: compilar_expr(a, cod, linha)
+        cod.emit("CALL", (node[1], len(node[2])), linha)
+    else: raise ValueError(f"no nao compilavel: {k}")
+
+def compilar_stmt(s, cod):
+    linha = CTX.linha_de.get(id(s), 1)
+    k = s[0]
+    if k == "seja":
+        compilar_expr(s[2], cod, linha); cod.emit("STORE", s[1], linha)
+    elif k == "atribuir":
+        compilar_expr(s[2], cod, linha); cod.emit("STORE_ATRIBUIR", s[1], linha)
+    elif k == "atribuir_indice":
+        alvo = s[1]
+        compilar_expr(alvo[1], cod, linha); compilar_expr(alvo[2], cod, linha)
+        compilar_expr(s[2], cod, linha); cod.emit("STORE_INDEX", None, linha)
+    elif k == "mostre":
+        compilar_expr(s[1], cod, linha); cod.emit("PRINT", None, linha)
+    elif k == "expr":
+        compilar_expr(s[1], cod, linha); cod.emit("POP", None, linha)
+    elif k == "se":
+        compilar_expr(s[1], cod, linha)
+        jf = cod.emit("JUMP_IF_FALSE", None, linha)
+        for x in s[2]: compilar_stmt(x, cod)
+        if s[3]:
+            j = cod.emit("JUMP", None, linha)
+            cod.patch(jf, len(cod.instrs))
+            for x in s[3]: compilar_stmt(x, cod)
+            cod.patch(j, len(cod.instrs))
+        else:
+            cod.patch(jf, len(cod.instrs))
+    elif k == "enquanto":
+        inicio = len(cod.instrs)
+        compilar_expr(s[1], cod, linha)
+        jf = cod.emit("JUMP_IF_FALSE", None, linha)
+        for x in s[2]: compilar_stmt(x, cod)
+        cod.emit("JUMP", inicio, linha)
+        cod.patch(jf, len(cod.instrs))
+    elif k == "para":
+        compilar_expr(s[2], cod, linha)
+        cod.emit("ITER_NEW", None, linha)
+        inicio = len(cod.instrs)
+        nx = cod.emit("ITER_NEXT", [s[1], None], linha)
+        for x in s[3]: compilar_stmt(x, cod)
+        cod.emit("JUMP", inicio, linha)
+        cod.instrs[nx][1][1] = len(cod.instrs)
+    elif k == "funcao":
+        sub = Codigo()
+        for x in s[3]: compilar_stmt(x, sub)
+        cod.emit("DEF_FUNC", (s[1], s[2], sub), linha)
+    elif k == "retorne":
+        compilar_expr(s[1], cod, linha); cod.emit("RET", None, linha)
+    elif k == "tentar":
+        st = cod.emit("SETUP_TRY", None, linha)
+        for x in s[1]: compilar_stmt(x, cod)
+        cod.emit("POP_TRY", None, linha)
+        j = cod.emit("JUMP", None, linha)
+        cod.patch(st, len(cod.instrs))
+        for x in s[2]: compilar_stmt(x, cod)
+        cod.patch(j, len(cod.instrs))
+    elif k == "importar":
+        compilar_expr(s[1], cod, linha); cod.emit("IMPORT", None, linha)
+    else: raise ValueError(f"comando nao compilavel: {k}")
+
+def aplicar_indice(base, idx):
+    if isinstance(base, dict):
+        if idx not in base: raise KeyError(f"chave nao encontrada: {idx}")
+        return base[idx]
+    if isinstance(base, str):
+        if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+            raise IndexError(f"posicao invalida: {idx}")
+        return base[idx]
+    if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+        raise IndexError(f"posicao invalida: {idx}")
+    return base[idx]
+
+def executar_codigo(cod, env, funcs, eh_funcao, nome_funcao="<programa>"):
+    stack, iters, trys = [], [], []
+    pc = 0
+    while pc < len(cod.instrs):
+        CTX.contar_passo()
+        op, arg = cod.instrs[pc]
+        linha = cod.linhas[pc]
+        pc += 1
+        try:
+            if op == "CONST": stack.append(arg)
+            elif op == "LOAD": stack.append(env.get(arg))
+            elif op == "STORE": env.set(arg, stack.pop())
+            elif op == "STORE_ATRIBUIR": env.set_reassign(arg, stack.pop())
+            elif op == "POP": stack.pop()
+            elif op == "PRINT": print(fmt(stack.pop()))
+            elif op == "BINOP":
+                y = stack.pop(); x = stack.pop(); stack.append(aplicar_bin(arg, x, y))
+            elif op == "NEG": stack.append(-stack.pop())
+            elif op == "NAO": stack.append(not stack.pop())
+            elif op == "JUMP": pc = arg
+            elif op == "JUMP_IF_FALSE":
+                if not stack.pop(): pc = arg
+            elif op == "JUMP_IF_TRUE":
+                if stack.pop(): pc = arg
+            elif op == "BUILD_LIST":
+                itens = stack[len(stack) - arg:] if arg else []
+                if arg: del stack[len(stack) - arg:]
+                stack.append(list(itens))
+            elif op == "BUILD_DICT":
+                n = len(arg)
+                vals = stack[len(stack) - n:] if n else []
+                if n: del stack[len(stack) - n:]
+                stack.append(dict(zip(arg, vals)))
+            elif op == "INDEX":
+                idx = stack.pop(); base = stack.pop(); stack.append(aplicar_indice(base, idx))
+            elif op == "STORE_INDEX":
+                valor = stack.pop(); idx = stack.pop(); base = stack.pop()
+                if isinstance(base, dict): base[idx] = valor
+                elif isinstance(base, list) and isinstance(idx, int) and 0 <= idx < len(base): base[idx] = valor
+                else: raise IndexError(f"posicao invalida: {idx}")
+            elif op == "CALL":
+                nome, argc = arg
+                vals = stack[len(stack) - argc:] if argc else []
+                if argc: del stack[len(stack) - argc:]
+                stack.append(chamar_valores(nome, list(vals), env, funcs))
+            elif op == "DEF_FUNC":
+                nome, params, sub = arg
+                funcs[nome] = ("__vm__", params, sub, env)
+            elif op == "RET":
+                valor = stack.pop()
+                if eh_funcao: return valor
+                raise Retorno(valor)
+            elif op == "SETUP_TRY": trys.append((arg, len(stack)))
+            elif op == "POP_TRY": trys.pop()
+            elif op == "ITER_NEW": iters.append(iter(stack.pop()))
+            elif op == "ITER_NEXT":
+                nome_var, destino = arg
+                try: valor = next(iters[-1])
+                except StopIteration:
+                    iters.pop(); pc = destino; continue
+                env.set(nome_var, valor)
+            elif op == "IMPORT":
+                executar_import(fmt(stack.pop()), env, funcs, "vm")
+            else: raise ValueError(f"instrucao desconhecida: {op}")
+        except Retorno: raise
+        except Exception as e:
+            if trys:
+                destino, tam = trys.pop()
+                del stack[tam:]
+                env.set("mensagem_erro", str(e) if isinstance(e, ErroPropria) else f"linha {linha}: {traduzir_erro(e)}")
+                pc = destino
+                continue
+            if isinstance(e, ErroPropria):
+                e.trilha.append((nome_funcao, linha))
+                raise
+            novo = ErroPropria(f"linha {linha}: {traduzir_erro(e)}")
+            novo.trilha.append((nome_funcao, linha))
+            raise novo
+    return None
+
+def rodar(src, env, funcs):
+    executar(Parser(lexer(src)).parse(), env, funcs)
+
+def rodar_vm(src, env, funcs):
+    executar_codigo(compilar(Parser(lexer(src)).parse()), env, funcs, eh_funcao=False)
+
+def repl():
+    print(f"Propria v{VERSAO} - modo interativo. Digite 'sair' para encerrar.")
+    env, funcs = Env(), {}
+    while True:
+        try: linha = input("propria> ")
+        except (EOFError, KeyboardInterrupt): print(); break
+        if linha.strip() in ("sair", ""): 
+            if linha.strip() == "sair": break
+            continue
+        try: rodar(linha, env, funcs)
+        except Retorno: print("Erro: 'retorne' fora de funcao")
+        except Exception as e: print(f"Erro: {e}")
+
+def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--versao":
+        print(f"Propria {VERSAO}"); return
+    novo_contexto()
+    if len(sys.argv) < 2: repl(); return
+    CTX.argumentos = sys.argv[2:]
+    with open(sys.argv[1], encoding="utf-8") as f: src = f.read()
+    env = Env(); env.set("__dir__", os.path.dirname(os.path.abspath(sys.argv[1])))
+    try:
+        if os.environ.get("PROPRIA_MOTOR") == "arvore": rodar(src, env, {})
+        else: rodar_vm(src, env, {})
+    except Retorno: print("Erro: 'retorne' fora de funcao"); sys.exit(1)
+    except ErroPropria as e:
+        print(f"Erro: {e}")
+        for nome_f, ln in e.trilha[1:]:
+            print(f"  chamado de {nome_f} (linha {ln})")
+        sys.exit(1)
+    except Exception as e: print(f"Erro: {traduzir_erro(e)}"); sys.exit(1)
+
+if __name__ == "__main__": main()
+
+######################################################################
+# ARQUIVO: opt/propria/sistema/propria_os.propria
+######################################################################
+# ============================================================
+# Propria OS - o shell do sistema, escrito em Propria.
+# Roda sobre o kernel Linux (Alpine) na maquina virtual / NAS.
+# O iniciar.sh abre este programa direto no console (tty1 e
+# serial). Comandos: ajuda, versao, ola, loja, torrents,
+# sistema, agora, eco, limpar, sair, desligar.
+# ============================================================
+
+importar "../modulos/sistema_os.propria"
+
+funcao resto_depois(linha, n) {
+  seja r = ""
+  seja i = n
+  enquanto i < tamanho(linha) {
+    r = r + linha[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao mostrar_ajuda() {
+  mostre "Comandos do Propria OS:"
+  mostre "  ajuda     - mostra esta lista"
+  mostre "  versao    - versao do sistema"
+  mostre "  ola       - roda o programa de demonstracao"
+  mostre "  loja      - abre a loja (catalogo em JSON)"
+  mostre "  torrents  - mostra a politica de seeding 24/7"
+  mostre "  sistema   - relatorio do sistema (CPU, memoria, disco)"
+  mostre "  servicos  - lista os servicos do sistema (OpenRC)"
+  mostre "  apps      - portas dos apps do NAS (torrent, FTP, midia)"
+  mostre "  rede      - enderecos de rede"
+  mostre "  agora     - data e hora"
+  mostre "  eco texto - repete o texto"
+  mostre "  limpar    - limpa a tela"
+  mostre "  sair      - sai para o shell do Linux"
+  mostre "  desligar  - desliga a maquina"
+  retorne 0
+}
+
+mostre "=============================================="
+mostre "   Propria OS 8.0"
+mostre "   Kernel Linux + linguagem Propria"
+mostre "   Digite 'ajuda' para ver os comandos."
+mostre "=============================================="
+
+seja rodando = verdadeiro
+enquanto rodando {
+  seja linha = aparar(leia("propria> "))
+  seja tratado = falso
+  se linha == "" {
+    tratado = verdadeiro
+  }
+  se nao tratado {
+    se linha == "ajuda" {
+      mostrar_ajuda()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "versao" {
+      mostre "Propria OS 8.0 - motor Propria 8.0 (nativo em C) sobre kernel Linux"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "agora" {
+      mostre agora()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ola" {
+      mostre sistema("./propria-c exemplos/ola.propria")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "loja" {
+      mostre sistema("./propria-c apps/loja_v16.propria")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "torrents" {
+      mostre sistema("./propria-c apps/torrent.propria")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sistema" {
+      mostre sistema("./propria-c apps/gerenciador.propria")
+      mostre carregar("dados/relatorio.txt")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "servicos" {
+      mostre servicos_lista()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "apps" {
+      mostre "Apps do NAS ouvindo nas portas:"
+      mostre apps_status()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "rede" {
+      mostre rede_enderecos()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "limpar" {
+      mostre sistema("clear")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "eco ") {
+      mostre resto_depois(linha, 4)
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sair" {
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "desligar" {
+      mostre "Desligando o Propria OS..."
+      sistema("poweroff")
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    mostre "Comando desconhecido: " + linha + " (digite 'ajuda')"
+  }
+}
+mostre "Ate logo!"
+
+######################################################################
+# ARQUIVO: codigo-fonte-motor-c/propria.c (fonte do binario propria-c)
+######################################################################
+// Propria v6.0 - motor nativo em C (interpretador de arvore).
+// Implementa a mesma linguagem do motor Python (ESPECIFICACAO.md),
+// sem depender do Python. Memoria: alocacao simples sem GC (os
+// programas sao processos curtos); limites conhecidos no ROADMAP.
+#define _POSIX_C_SOURCE 200809L
+#define _DEFAULT_SOURCE 1
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <math.h>
+#include <setjmp.h>
+#include <time.h>
+#include <errno.h>
+#include <unistd.h>
+#include <limits.h>
+#include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <netdb.h>
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+
+static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fprintf(stderr, "sem memoria\n"); exit(1); } return p; }
+static void *xrealloc(void *p, size_t n) { void *q = realloc(p, n ? n : 1); if (!q) { fprintf(stderr, "sem memoria\n"); exit(1); } return q; }
+// Textos tem um int de contagem de referencias logo antes dos dados.
+static char *str_base(char *s) { return s - sizeof(int); }
+static int *str_rc(char *s) { return (int *)(s - sizeof(int)); }
+static char *str_alloc(size_t len) { char *base = xmalloc(sizeof(int) + len + 1); *(int *)base = 1; char *s = base + sizeof(int); s[len] = 0; return s; }
+static char *xstrndup(const char *s, size_t n) { char *p = str_alloc(n); memcpy(p, s, n); return p; }
+static char *xstrdup(const char *s) { return xstrndup(s, strlen(s)); }
+
+// ---------- string builder ----------
+typedef struct { char *buf; size_t n, cap; } SB;
+static void sb_init(SB *sb) { sb->cap = 64; sb->n = 0; sb->buf = str_alloc(sb->cap - 1); sb->buf[0] = 0; }
+static void sb_addn(SB *sb, const char *s, size_t len) {
+    if (sb->n + len + 1 > sb->cap) { while (sb->n + len + 1 > sb->cap) sb->cap *= 2; char *nb = xrealloc(str_base(sb->buf), sizeof(int) + sb->cap); sb->buf = nb + sizeof(int); }
+    memcpy(sb->buf + sb->n, s, len); sb->n += len; sb->buf[sb->n] = 0;
+}
+static void sb_add(SB *sb, const char *s) { sb_addn(sb, s, strlen(s)); }
+static void sb_addc(SB *sb, char c) { sb_addn(sb, &c, 1); }
+
+// ---------- valores ----------
+typedef enum { V_NULO, V_INT, V_FLOAT, V_BOOL, V_STR, V_LIST, V_DICT, V_BIG } Tipo;
+typedef struct Valor Valor;
+typedef struct { Valor *itens; int n, cap; int rc; } Lista;
+typedef struct { char **chaves; Valor *vals; int n, cap; int rc; } Dicio;
+typedef struct { int sinal; unsigned int *d; int n, cap; int rc; } Big;
+struct Valor { Tipo t; long long i; double f; int b; char *s; Lista *lista; Dicio *dicio; Big *big; };
+
+static Valor v_nulo(void) { Valor v; memset(&v, 0, sizeof v); v.t = V_NULO; return v; }
+static Valor v_int(long long i) { Valor v = v_nulo(); v.t = V_INT; v.i = i; return v; }
+static Valor v_float(double f) { Valor v = v_nulo(); v.t = V_FLOAT; v.f = f; return v; }
+static Valor v_bool(int b) { Valor v = v_nulo(); v.t = V_BOOL; v.b = !!b; return v; }
+static Valor v_str(char *s) { Valor v = v_nulo(); v.t = V_STR; v.s = s; return v; }
+static Valor v_lista(void) { Valor v = v_nulo(); v.t = V_LIST; v.lista = xmalloc(sizeof(Lista)); v.lista->itens = NULL; v.lista->n = v.lista->cap = 0; v.lista->rc = 1; return v; }
+static Valor v_big(Big *b) { Valor v = v_nulo(); v.t = V_BIG; v.big = b; return v; }
+static Valor v_dicio(void) { Valor v = v_nulo(); v.t = V_DICT; v.dicio = xmalloc(sizeof(Dicio)); v.dicio->chaves = NULL; v.dicio->vals = NULL; v.dicio->n = v.dicio->cap = 0; v.dicio->rc = 1; return v; }
+
+static void valor_incref(Valor v) {
+    if (v.t == V_STR && v.s) (*str_rc(v.s))++;
+    else if (v.t == V_LIST) v.lista->rc++;
+    else if (v.t == V_DICT) v.dicio->rc++;
+    else if (v.t == V_BIG) v.big->rc++;
+}
+static void valor_decref(Valor v) {
+    if (v.t == V_STR && v.s) { if (--(*str_rc(v.s)) <= 0) free(str_base(v.s)); }
+    else if (v.t == V_LIST) {
+        if (--v.lista->rc <= 0) {
+            for (int i = 0; i < v.lista->n; i++) valor_decref(v.lista->itens[i]);
+            free(v.lista->itens); free(v.lista);
+        }
+    } else if (v.t == V_BIG) {
+        if (--v.big->rc <= 0) { free(v.big->d); free(v.big); }
+    } else if (v.t == V_DICT) {
+        if (--v.dicio->rc <= 0) {
+            for (int i = 0; i < v.dicio->n; i++) {
+                if (--(*str_rc(v.dicio->chaves[i])) <= 0) free(str_base(v.dicio->chaves[i]));
+                valor_decref(v.dicio->vals[i]);
+            }
+            free(v.dicio->chaves); free(v.dicio->vals); free(v.dicio);
+        }
+    }
+}
+static void lista_add(Valor lv, Valor item) {
+    Lista *l = lv.lista;
+    if (l->n == l->cap) { l->cap = l->cap ? l->cap * 2 : 8; l->itens = xrealloc(l->itens, sizeof(Valor) * l->cap); }
+    l->itens[l->n++] = item;
+    valor_incref(item);
+}
+static void lista_add_owned(Valor lv, Valor item) { lista_add(lv, item); valor_decref(item); }
+static int dicio_find(Valor dv, const char *chave) {
+    for (int i = 0; i < dv.dicio->n; i++) if (strcmp(dv.dicio->chaves[i], chave) == 0) return i;
+    return -1;
+}
+static void dicio_set(Valor dv, const char *chave, Valor val) {
+    int i = dicio_find(dv, chave);
+    if (i >= 0) { valor_decref(dv.dicio->vals[i]); dv.dicio->vals[i] = val; valor_incref(val); return; }
+    Dicio *d = dv.dicio;
+    if (d->n == d->cap) { d->cap = d->cap ? d->cap * 2 : 8; d->chaves = xrealloc(d->chaves, sizeof(char*) * d->cap); d->vals = xrealloc(d->vals, sizeof(Valor) * d->cap); }
+    d->chaves[d->n] = xstrdup(chave); d->vals[d->n] = val; d->n++;
+    valor_incref(val);
+}
+static int eh_num(Valor v) { return v.t == V_INT || v.t == V_FLOAT; }
+static double big_para_double(const Big *b);
+static double como_float(Valor v) { if (v.t == V_BIG) return big_para_double(v.big); return v.t == V_INT ? (double)v.i : v.f; }
+static int verdade(Valor v) {
+    switch (v.t) {
+        case V_NULO: return 0;
+        case V_BOOL: return v.b;
+        case V_INT: return v.i != 0;
+        case V_FLOAT: return v.f != 0.0;
+        case V_STR: return v.s[0] != 0;
+        case V_BIG: return v.big->n > 0;
+        case V_LIST: return v.lista->n > 0;
+        case V_DICT: return v.dicio->n > 0;
+    }
+    return 0;
+}
+
+// ---------- fmt (igual ao motor Python) ----------
+static char *big_para_texto(const Big *b);
+static double big_para_double(const Big *b);
+static Big *para_big(Valor v);
+static void big_soltar(Big *b);
+static int big_cmp(const Big *a, const Big *b);
+static void fmt_sb(SB *sb, Valor v);
+static void fmt_num_sb(SB *sb, Valor v) {
+    char tmp[64];
+    if (v.t == V_INT) { snprintf(tmp, sizeof tmp, "%lld", v.i); sb_add(sb, tmp); return; }
+    if (v.f == floor(v.f) && fabs(v.f) < 9e15) { snprintf(tmp, sizeof tmp, "%lld", (long long)v.f); sb_add(sb, tmp); return; }
+    snprintf(tmp, sizeof tmp, "%.10g", v.f);
+    sb_add(sb, tmp);
+}
+static void fmt_sb(SB *sb, Valor v) {
+    switch (v.t) {
+        case V_NULO: sb_add(sb, "None"); break;
+        case V_BOOL: sb_add(sb, v.b ? "verdadeiro" : "falso"); break;
+        case V_INT: case V_FLOAT: fmt_num_sb(sb, v); break;
+        case V_BIG: { char *t = big_para_texto(v.big); sb_add(sb, t); valor_decref(v_str(t)); } break;
+        case V_STR: sb_add(sb, v.s); break;
+        case V_LIST:
+            sb_addc(sb, '[');
+            for (int i = 0; i < v.lista->n; i++) { if (i) sb_add(sb, ", "); fmt_sb(sb, v.lista->itens[i]); }
+            sb_addc(sb, ']'); break;
+        case V_DICT:
+            sb_addc(sb, '{');
+            for (int i = 0; i < v.dicio->n; i++) {
+                if (i) sb_add(sb, ", ");
+                sb_addc(sb, '"'); sb_add(sb, v.dicio->chaves[i]); sb_add(sb, "\": ");
+                fmt_sb(sb, v.dicio->vals[i]);
+            }
+            sb_addc(sb, '}'); break;
+    }
+}
+static char *fmt(Valor v) { SB sb; sb_init(&sb); fmt_sb(&sb, v); return sb.buf; }
+
+static int valor_igual(Valor a, Valor b) {
+    if ((a.t == V_BIG || b.t == V_BIG) && (eh_num(a) || a.t == V_BIG) && (eh_num(b) || b.t == V_BIG)) {
+        if (a.t == V_FLOAT || b.t == V_FLOAT) return como_float(a) == como_float(b);
+        Big *ba = para_big(a), *bb = para_big(b);
+        int ig = big_cmp(ba, bb) == 0;
+        big_soltar(ba); big_soltar(bb);
+        return ig;
+    }
+    if (eh_num(a) && eh_num(b)) return como_float(a) == como_float(b);
+    if (a.t != b.t) return 0;
+    switch (a.t) {
+        case V_NULO: return 1;
+        case V_BOOL: return a.b == b.b;
+        case V_STR: return strcmp(a.s, b.s) == 0;
+        case V_LIST:
+            if (a.lista->n != b.lista->n) return 0;
+            for (int i = 0; i < a.lista->n; i++) if (!valor_igual(a.lista->itens[i], b.lista->itens[i])) return 0;
+            return 1;
+        case V_DICT:
+            if (a.dicio->n != b.dicio->n) return 0;
+            for (int i = 0; i < a.dicio->n; i++) {
+                int j = dicio_find(b, a.dicio->chaves[i]);
+                if (j < 0 || !valor_igual(a.dicio->vals[i], b.dicio->vals[j])) return 0;
+            }
+            return 1;
+        default: return 0;
+    }
+}
+
+
+// ---------- inteiros grandes (bigint, base 2^32) ----------
+static Big *big_novo(int cap) { Big *b = xmalloc(sizeof(Big)); b->sinal = 1; b->cap = cap > 0 ? cap : 4; b->d = xmalloc(sizeof(unsigned int) * b->cap); b->n = 0; b->rc = 1; return b; }
+static void big_soltar(Big *b) { if (--b->rc <= 0) { free(b->d); free(b); } }
+static void big_norm(Big *b) { while (b->n > 0 && b->d[b->n - 1] == 0) b->n--; if (b->n == 0) b->sinal = 1; }
+static Big *big_copia(const Big *b) { Big *r = big_novo(b->n); memcpy(r->d, b->d, sizeof(unsigned int) * b->n); r->n = b->n; r->sinal = b->sinal; return r; }
+static Big *big_de_i64(long long v) { Big *b = big_novo(2); unsigned long long u = v < 0 ? (unsigned long long)(-(v + 1)) + 1 : (unsigned long long)v; b->sinal = v < 0 ? -1 : 1; while (u) { b->d[b->n++] = (unsigned int)u; u >>= 32; } big_norm(b); return b; }
+static Big *big_de_texto(const char *s) {
+    int sinal = 1;
+    if (*s == '-') { sinal = -1; s++; } else if (*s == '+') s++;
+    Big *b = big_novo(2);
+    while (*s && isdigit((unsigned char)*s)) {
+        unsigned long long carry = (unsigned)(*s - '0');
+        for (int i = 0; i < b->n; i++) { unsigned long long cur = (unsigned long long)b->d[i] * 10 + carry; b->d[i] = (unsigned int)cur; carry = cur >> 32; }
+        while (carry) { if (b->n == b->cap) { b->cap *= 2; b->d = xrealloc(b->d, sizeof(unsigned int) * b->cap); } b->d[b->n++] = (unsigned int)carry; carry >>= 32; }
+        s++;
+    }
+    b->sinal = sinal; big_norm(b); return b;
+}
+static int big_cmp_mag(const Big *a, const Big *b) {
+    if (a->n != b->n) return a->n < b->n ? -1 : 1;
+    for (int i = a->n - 1; i >= 0; i--) if (a->d[i] != b->d[i]) return a->d[i] < b->d[i] ? -1 : 1;
+    return 0;
+}
+static int big_cmp(const Big *a, const Big *b) {
+    if (a->sinal != b->sinal) return a->sinal < b->sinal ? -1 : 1;
+    int m = big_cmp_mag(a, b);
+    return a->sinal > 0 ? m : -m;
+}
+static Big *big_add_mag(const Big *a, const Big *b) {
+    int n = a->n > b->n ? a->n : b->n;
+    Big *r = big_novo(n + 1);
+    unsigned long long carry = 0;
+    for (int i = 0; i < n; i++) { unsigned long long s = carry + (i < a->n ? a->d[i] : 0) + (i < b->n ? b->d[i] : 0); r->d[i] = (unsigned int)s; carry = s >> 32; }
+    r->n = n; if (carry) r->d[r->n++] = (unsigned int)carry;
+    big_norm(r); return r;
+}
+static Big *big_sub_mag(const Big *a, const Big *b) {
+    Big *r = big_novo(a->n);
+    long long borrow = 0;
+    for (int i = 0; i < a->n; i++) { long long cur = (long long)a->d[i] - (i < b->n ? (long long)b->d[i] : 0) - borrow; if (cur < 0) { cur += 1LL << 32; borrow = 1; } else borrow = 0; r->d[i] = (unsigned int)cur; }
+    r->n = a->n; big_norm(r); return r;
+}
+static Big *big_add(const Big *a, const Big *b) {
+    if (a->sinal == b->sinal) { Big *r = big_add_mag(a, b); r->sinal = a->sinal; big_norm(r); return r; }
+    int c = big_cmp_mag(a, b);
+    if (c == 0) return big_novo(1);
+    if (c > 0) { Big *r = big_sub_mag(a, b); r->sinal = a->sinal; big_norm(r); return r; }
+    Big *r = big_sub_mag(b, a); r->sinal = b->sinal; big_norm(r); return r;
+}
+static Big *big_sub(const Big *a, const Big *b) { Big *nb = big_copia(b); nb->sinal = -nb->sinal; if (nb->n == 0) nb->sinal = 1; Big *r = big_add(a, nb); big_soltar(nb); return r; }
+static Big *big_mul(const Big *a, const Big *b) {
+    if (a->n == 0 || b->n == 0) return big_novo(1);
+    Big *r = big_novo(a->n + b->n);
+    memset(r->d, 0, sizeof(unsigned int) * (a->n + b->n));
+    for (int i = 0; i < a->n; i++) {
+        unsigned long long carry = 0;
+        for (int j = 0; j < b->n; j++) { unsigned long long cur = r->d[i + j] + (unsigned long long)a->d[i] * b->d[j] + carry; r->d[i + j] = (unsigned int)cur; carry = cur >> 32; }
+        int k = i + b->n;
+        while (carry) { unsigned long long cur = (unsigned long long)r->d[k] + carry; r->d[k] = (unsigned int)cur; carry = cur >> 32; k++; }
+    }
+    r->n = a->n + b->n; r->sinal = a->sinal * b->sinal; big_norm(r); return r;
+}
+static void big_shl1(Big *b) {
+    unsigned int carry = 0;
+    for (int i = 0; i < b->n; i++) { unsigned int nc = b->d[i] >> 31; b->d[i] = (b->d[i] << 1) | carry; carry = nc; }
+    if (carry) { if (b->n == b->cap) { b->cap *= 2; b->d = xrealloc(b->d, sizeof(unsigned int) * b->cap); } b->d[b->n++] = carry; }
+}
+static int big_bits(const Big *b) { if (b->n == 0) return 0; int bits = (b->n - 1) * 32; unsigned int v = b->d[b->n - 1]; while (v) { bits++; v >>= 1; } return bits; }
+static void big_divmod_mag(const Big *a, const Big *b, Big **q_out, Big **r_out) {
+    Big *q = big_novo(2); Big *r = big_novo(2);
+    for (int i = big_bits(a) - 1; i >= 0; i--) {
+        big_shl1(r);
+        int bit = (i / 32 < a->n) ? (int)((a->d[i / 32] >> (i % 32)) & 1u) : 0;
+        if (bit) { if (r->n == 0) { r->d[0] = 1; r->n = 1; } else r->d[0] |= 1; }
+        if (big_cmp_mag(r, b) >= 0) {
+            Big *nr = big_sub_mag(r, b); big_soltar(r); r = nr;
+            int limb = i / 32, off = i % 32;
+            if (limb >= q->cap) { int ncap = limb + 2; q->d = xrealloc(q->d, sizeof(unsigned int) * ncap); for (int k = q->cap; k < ncap; k++) q->d[k] = 0; q->cap = ncap; }
+            if (limb >= q->n) { for (int k = q->n; k <= limb; k++) q->d[k] = 0; q->n = limb + 1; }
+            q->d[limb] |= (1u << off);
+        }
+    }
+    big_norm(q); big_norm(r);
+    *q_out = q; *r_out = r;
+}
+static unsigned int big_divmod_small(Big *a, unsigned int div) {
+    unsigned long long rem = 0;
+    for (int i = a->n - 1; i >= 0; i--) { unsigned long long cur = (rem << 32) | a->d[i]; a->d[i] = (unsigned int)(cur / div); rem = cur % div; }
+    big_norm(a); return (unsigned int)rem;
+}
+static char *big_para_texto(const Big *b) {
+    if (b->n == 0) return xstrdup("0");
+    Big *c = big_copia(b);
+    char grupos[600][16]; int ng = 0;
+    while (c->n > 0 && ng < 600) { unsigned int r = big_divmod_small(c, 1000000000); snprintf(grupos[ng], 16, "%u", r); ng++; }
+    big_soltar(c);
+    SB sb; sb_init(&sb);
+    if (b->sinal < 0) sb_addc(&sb, '-');
+    sb_add(&sb, grupos[ng - 1]);
+    for (int i = ng - 2; i >= 0; i--) { int falta = 9 - (int)strlen(grupos[i]); while (falta-- > 0) sb_addc(&sb, '0'); sb_add(&sb, grupos[i]); }
+    return sb.buf;
+}
+static double big_para_double(const Big *b) {
+    double d = 0;
+    for (int i = b->n - 1; i >= 0; i--) d = d * 4294967296.0 + b->d[i];
+    return b->sinal * d;
+}
+static Big *para_big(Valor v) { return v.t == V_BIG ? big_copia(v.big) : big_de_i64(v.i); }
+static int cmp_num(Valor a, Valor b) {
+    if ((a.t == V_BIG || b.t == V_BIG) && a.t != V_FLOAT && b.t != V_FLOAT) {
+        Big *ba = para_big(a), *bb = para_big(b);
+        int c = big_cmp(ba, bb);
+        big_soltar(ba); big_soltar(bb);
+        return c;
+    }
+    double da = como_float(a), db = como_float(b);
+    return da < db ? -1 : da > db ? 1 : 0;
+}
+
+// ---------- erros (tentar/erro via setjmp) ----------
+static char erro_msg[2048];
+static jmp_buf tratadores[128];
+static int n_tratadores = 0;
+static void die(int linha, const char *msg) {
+    snprintf(erro_msg, sizeof erro_msg, "linha %d: %s", linha, msg);
+    if (n_tratadores > 0) longjmp(tratadores[n_tratadores - 1], 1);
+    fprintf(stderr, "Erro: %s\n", erro_msg);
+    exit(1);
+}
+static void die_fmt(int linha, const char *formato, const char *detalhe) {
+    char buf[1024]; snprintf(buf, sizeof buf, formato, detalhe); die(linha, buf);
+}
+
+// ---------- ambientes (escopo) ----------
+typedef struct Env {
+    struct Env *pai;
+    char **nomes; Valor *vals; int n, cap;
+} Env;
+static Env *env_novo(Env *pai) { Env *e = xmalloc(sizeof(Env)); e->pai = pai; e->nomes = NULL; e->vals = NULL; e->n = e->cap = 0; return e; }
+static int env_find_local(Env *e, const char *nome) {
+    for (int i = 0; i < e->n; i++) if (strcmp(e->nomes[i], nome) == 0) return i;
+    return -1;
+}
+static void env_set(Env *e, const char *nome, Valor v) {
+    int i = env_find_local(e, nome);
+    if (i >= 0) { valor_decref(e->vals[i]); e->vals[i] = v; valor_incref(v); return; }
+    if (e->n == e->cap) { e->cap = e->cap ? e->cap * 2 : 16; e->nomes = xrealloc(e->nomes, sizeof(char*) * e->cap); e->vals = xrealloc(e->vals, sizeof(Valor) * e->cap); }
+    e->nomes[e->n] = xstrdup(nome); e->vals[e->n] = v; e->n++;
+    valor_incref(v);
+}
+static void env_set_reassign(Env *e, const char *nome, Valor v) {
+    Env *alvo = e;
+    while (alvo && env_find_local(alvo, nome) < 0) alvo = alvo->pai;
+    env_set(alvo ? alvo : e, nome, v);
+}
+static Valor env_get(Env *e, const char *nome, int linha) {
+    int i = env_find_local(e, nome);
+    if (i >= 0) return e->vals[i];
+    if (e->pai) return env_get(e->pai, nome, linha);
+    die_fmt(linha, "variavel nao definida: %s", nome);
+    return v_nulo();
+}
+static int env_tem(Env *e, const char *nome) {
+    if (env_find_local(e, nome) >= 0) return 1;
+    return e->pai ? env_tem(e->pai, nome) : 0;
+}
+
+// ---------- globais da execucao ----------
+static long long passos = 0, limite_passos = 50000000;
+static void contar_passo(int linha) {
+    if (++passos > limite_passos) die(linha, "limite de passos excedido - possivel loop infinito");
+}
+static char **prog_args; static int n_prog_args = 0;
+static char importados[256][PATH_MAX]; static int n_importados = 0;
+static int ja_importado(const char *p) { for (int i = 0; i < n_importados; i++) if (strcmp(importados[i], p) == 0) return 1; return 0; }
+static void marcar_importado(const char *p) { if (n_importados < 256) { strncpy(importados[n_importados], p, PATH_MAX - 1); n_importados++; } }
+
+// ---------- lexer ----------
+typedef enum { T_NUM_I, T_NUM_F, T_NUM_BIG, T_TEXTO, T_NOME, T_KW, T_OP, T_FIM } TokTipo;
+typedef struct { TokTipo t; char *s; long long i; double f; int linha; } Tok;
+static Tok *toks = NULL; static int n_toks = 0, cap_toks = 0;
+static void tok_add(TokTipo t, char *s, long long i, double f, int linha) {
+    if (n_toks == cap_toks) { cap_toks = cap_toks ? cap_toks * 2 : 256; toks = xrealloc(toks, sizeof(Tok) * cap_toks); }
+    toks[n_toks].t = t; toks[n_toks].s = s; toks[n_toks].i = i; toks[n_toks].f = f; toks[n_toks].linha = linha; n_toks++;
+}
+static const char *PALAVRAS[] = {"seja","mostre","se","senao","enquanto","funcao","retorne","verdadeiro","falso","e","ou","nao","para","em","tentar","erro","importar", NULL};
+static int eh_palavra(const char *s) { for (int i = 0; PALAVRAS[i]; i++) if (strcmp(PALAVRAS[i], s) == 0) return 1; return 0; }
+
+static void lexer(const char *src) {
+    int linha = 1; size_t n = strlen(src), i = 0;
+    while (i < n) {
+        char c = src[i];
+        if (isspace((unsigned char)c)) { if (c == '\n') linha++; i++; continue; }
+        if (c == '#') { while (i < n && src[i] != '\n') i++; continue; }
+        if (c == '"') {
+            SB sb; sb_init(&sb); i++;
+            int fechou = 0;
+            while (i < n) {
+                if (src[i] == '"') { fechou = 1; i++; break; }
+                if (src[i] == '\\' && i + 1 < n) {
+                    char e = src[i + 1];
+                    sb_addc(&sb, e == 'n' ? '\n' : e == 't' ? '\t' : e);
+                    i += 2;
+                } else { if (src[i] == '\n') linha++; sb_addc(&sb, src[i]); i++; }
+            }
+            if (!fechou) die(linha, "texto sem aspas de fechamento");
+            tok_add(T_TEXTO, sb.buf, 0, 0, linha); continue;
+        }
+        if (isdigit((unsigned char)c)) {
+            size_t j = i; int dot = 0;
+            while (j < n && (isdigit((unsigned char)src[j]) || (src[j] == '.' && !dot))) { if (src[j] == '.') dot = 1; j++; }
+            char *txt = xstrndup(src + i, j - i);
+            if (dot) tok_add(T_NUM_F, NULL, 0, strtod(txt, NULL), linha);
+            else { errno = 0; long long vv = strtoll(txt, NULL, 10); if (errno == ERANGE) tok_add(T_NUM_BIG, txt, 0, 0, linha); else tok_add(T_NUM_I, NULL, vv, 0, linha); }
+            i = j; continue;
+        }
+        if (isalpha((unsigned char)c) || c == '_' || (unsigned char)c >= 128) {
+            size_t j = i;
+            while (j < n && (isalnum((unsigned char)src[j]) || src[j] == '_' || (unsigned char)src[j] >= 128)) j++;
+            char *w = xstrndup(src + i, j - i);
+            tok_add(eh_palavra(w) ? T_KW : T_NOME, w, 0, 0, linha);
+            i = j; continue;
+        }
+        if (i + 1 < n) {
+            char dois[3] = {src[i], src[i + 1], 0};
+            if (strcmp(dois, "==") == 0 || strcmp(dois, "!=") == 0 || strcmp(dois, "<=") == 0 || strcmp(dois, ">=") == 0) {
+                tok_add(T_OP, xstrdup(dois), 0, 0, linha); i += 2; continue;
+            }
+        }
+        if (strchr("+-*/%<>=(){}[],:", c)) { char um[2] = {c, 0}; tok_add(T_OP, xstrdup(um), 0, 0, linha); i++; continue; }
+        char buf[64]; snprintf(buf, sizeof buf, "caractere inesperado: %c", c); die(linha, buf);
+    }
+    tok_add(T_FIM, NULL, 0, 0, linha);
+}
+
+// ---------- AST e parser ----------
+enum {
+    N_NUM_I, N_NUM_F, N_NUM_BIG, N_TXT, N_BOOL, N_VAR, N_NEG, N_NAO, N_BIN, N_E, N_OU,
+    N_LISTA, N_DICIO, N_INDICE, N_CHAMA,
+    N_SEJA, N_ATRIBUIR, N_ATRIBUIR_INDICE, N_MOSTRE, N_EXPR, N_SE,
+    N_ENQUANTO, N_PARA, N_FUNCAO, N_RETORNE, N_TENTAR, N_IMPORTAR, N_BLOCO
+};
+typedef struct No {
+    int k, linha;
+    char *s;              // nome, operador ou chave
+    long long i; double f;
+    struct No **filhos; int n, cap;
+    char **chaves;        // N_DICIO: chaves na ordem dos filhos
+    char **params; int nparams; // N_FUNCAO
+} No;
+static No *no_novo(int k, int linha) { No *no = xmalloc(sizeof(No)); memset(no, 0, sizeof(No)); no->k = k; no->linha = linha; return no; }
+static void no_add(No *no, No *filho) {
+    if (no->n == no->cap) { no->cap = no->cap ? no->cap * 2 : 8; no->filhos = xrealloc(no->filhos, sizeof(No*) * no->cap); }
+    no->filhos[no->n++] = filho;
+}
+
+static int ppos = 0;
+static Tok *peek(void) { return &toks[ppos]; }
+static int at_op(const char *v) { Tok *t = peek(); return t->t == T_OP && t->s && strcmp(t->s, v) == 0; }
+static int at_kw(const char *v) { Tok *t = peek(); return t->t == T_KW && t->s && strcmp(t->s, v) == 0; }
+static Tok *eat(void) { return &toks[ppos++]; }
+static void espera_op(const char *v) {
+    if (!at_op(v)) { char b[128]; snprintf(b, sizeof b, "esperado %s", v); die(peek()->linha, b); }
+    ppos++;
+}
+static No *parse_expr(void);
+static No *parse_bloco(void);
+static No *parse_stmt(void);
+
+static No *parse_atomo(void) {
+    Tok *t = peek();
+    No *no = NULL;
+    if (t->t == T_NUM_I) { eat(); no = no_novo(N_NUM_I, t->linha); no->i = t->i; }
+    else if (t->t == T_NUM_BIG) { eat(); no = no_novo(N_NUM_BIG, t->linha); no->s = t->s; }
+    else if (t->t == T_NUM_F) { eat(); no = no_novo(N_NUM_F, t->linha); no->f = t->f; }
+    else if (t->t == T_TEXTO) { eat(); no = no_novo(N_TXT, t->linha); no->s = t->s; }
+    else if (at_kw("verdadeiro")) { eat(); no = no_novo(N_BOOL, t->linha); no->i = 1; }
+    else if (at_kw("falso")) { eat(); no = no_novo(N_BOOL, t->linha); no->i = 0; }
+    else if (at_op("[")) {
+        eat(); no = no_novo(N_LISTA, t->linha);
+        if (!at_op("]")) {
+            no_add(no, parse_expr());
+            while (at_op(",")) { eat(); no_add(no, parse_expr()); }
+        }
+        espera_op("]");
+    } else if (at_op("{")) {
+        eat(); no = no_novo(N_DICIO, t->linha);
+        if (!at_op("}")) {
+            while (1) {
+                Tok *kt = peek();
+                if (kt->t != T_TEXTO && kt->t != T_NOME) die(kt->linha, "chave de dicionario inesperada");
+                eat();
+                no->chaves = xrealloc(no->chaves, sizeof(char*) * (no->n + 1));
+                no->chaves[no->n] = kt->s;
+                espera_op(":");
+                no_add(no, parse_expr());
+                if (at_op(",")) { eat(); continue; }
+                break;
+            }
+        }
+        espera_op("}");
+    } else if (t->t == T_NOME) {
+        eat();
+        if (at_op("(")) {
+            eat(); no = no_novo(N_CHAMA, t->linha); no->s = t->s;
+            if (!at_op(")")) {
+                no_add(no, parse_expr());
+                while (at_op(",")) { eat(); no_add(no, parse_expr()); }
+            }
+            espera_op(")");
+        } else { no = no_novo(N_VAR, t->linha); no->s = t->s; }
+    } else if (at_op("(")) {
+        eat(); no = parse_expr(); espera_op(")");
+    } else {
+        die(t->linha, "expressao inesperada");
+    }
+    while (at_op("[")) {
+        eat(); No *idx = parse_expr(); espera_op("]");
+        No *in = no_novo(N_INDICE, t->linha); no_add(in, no); no_add(in, idx); no = in;
+    }
+    return no;
+}
+static No *parse_unario(void) {
+    Tok *t = peek();
+    if (at_kw("nao")) { eat(); No *no = no_novo(N_NAO, t->linha); no_add(no, parse_unario()); return no; }
+    if (at_op("-")) { eat(); No *no = no_novo(N_NEG, t->linha); no_add(no, parse_unario()); return no; }
+    return parse_atomo();
+}
+static No *parse_termo(void) {
+    No *no = parse_unario();
+    while (peek()->t == T_OP && peek()->s && (strcmp(peek()->s, "*") == 0 || strcmp(peek()->s, "/") == 0 || strcmp(peek()->s, "%") == 0)) {
+        Tok *op = eat(); No *b = no_novo(N_BIN, op->linha); b->s = op->s; no_add(b, no); no_add(b, parse_unario()); no = b;
+    }
+    return no;
+}
+static No *parse_soma(void) {
+    No *no = parse_termo();
+    while (peek()->t == T_OP && peek()->s && (strcmp(peek()->s, "+") == 0 || strcmp(peek()->s, "-") == 0)) {
+        Tok *op = eat(); No *b = no_novo(N_BIN, op->linha); b->s = op->s; no_add(b, no); no_add(b, parse_termo()); no = b;
+    }
+    return no;
+}
+static No *parse_cmp(void) {
+    No *no = parse_soma();
+    while (peek()->t == T_OP && peek()->s && (strcmp(peek()->s, "==") == 0 || strcmp(peek()->s, "!=") == 0 || strcmp(peek()->s, "<") == 0 || strcmp(peek()->s, "<=") == 0 || strcmp(peek()->s, ">") == 0 || strcmp(peek()->s, ">=") == 0)) {
+        Tok *op = eat(); No *b = no_novo(N_BIN, op->linha); b->s = op->s; no_add(b, no); no_add(b, parse_soma()); no = b;
+    }
+    return no;
+}
+static No *parse_e(void) {
+    No *no = parse_cmp();
+    while (at_kw("e")) { Tok *op = eat(); No *b = no_novo(N_E, op->linha); no_add(b, no); no_add(b, parse_cmp()); no = b; }
+    return no;
+}
+static No *parse_expr(void) {
+    No *no = parse_e();
+    while (at_kw("ou")) { Tok *op = eat(); No *b = no_novo(N_OU, op->linha); no_add(b, no); no_add(b, parse_e()); no = b; }
+    return no;
+}
+static No *parse_bloco(void) {
+    int linha = peek()->linha;
+    espera_op("{");
+    No *bl = no_novo(N_BLOCO, linha);
+    while (!at_op("}")) no_add(bl, parse_stmt());
+    espera_op("}");
+    return bl;
+}
+static No *parse_stmt(void) {
+    Tok *t = peek();
+    if (at_kw("seja")) {
+        eat(); Tok *nome = eat();
+        if (nome->t != T_NOME) die(nome->linha, "esperado nome apos seja");
+        espera_op("=");
+        No *no = no_novo(N_SEJA, t->linha); no->s = nome->s; no_add(no, parse_expr()); return no;
+    }
+    if (at_kw("mostre")) { eat(); No *no = no_novo(N_MOSTRE, t->linha); no_add(no, parse_expr()); return no; }
+    if (at_kw("se")) {
+        eat(); No *no = no_novo(N_SE, t->linha);
+        no_add(no, parse_expr()); no_add(no, parse_bloco());
+        if (at_kw("senao")) { eat(); no_add(no, parse_bloco()); }
+        return no;
+    }
+    if (at_kw("enquanto")) { eat(); No *no = no_novo(N_ENQUANTO, t->linha); no_add(no, parse_expr()); no_add(no, parse_bloco()); return no; }
+    if (at_kw("para")) {
+        eat(); Tok *nome = eat();
+        if (nome->t != T_NOME) die(nome->linha, "esperado nome apos para");
+        if (!at_kw("em")) die(peek()->linha, "esperado 'em'");
+        eat();
+        No *no = no_novo(N_PARA, t->linha); no->s = nome->s;
+        no_add(no, parse_expr()); no_add(no, parse_bloco()); return no;
+    }
+    if (at_kw("funcao")) {
+        eat(); Tok *nome = eat();
+        if (nome->t != T_NOME) die(nome->linha, "esperado nome da funcao");
+        No *no = no_novo(N_FUNCAO, t->linha); no->s = nome->s;
+        espera_op("(");
+        if (!at_op(")")) {
+            while (1) {
+                Tok *p = eat();
+                if (p->t != T_NOME) die(p->linha, "esperado parametro");
+                no->params = xrealloc(no->params, sizeof(char*) * (no->nparams + 1));
+                no->params[no->nparams++] = p->s;
+                if (at_op(",")) { eat(); continue; }
+                break;
+            }
+        }
+        espera_op(")");
+        no_add(no, parse_bloco());
+        return no;
+    }
+    if (at_kw("retorne")) { eat(); No *no = no_novo(N_RETORNE, t->linha); no_add(no, parse_expr()); return no; }
+    if (at_kw("tentar")) {
+        eat(); No *no = no_novo(N_TENTAR, t->linha);
+        no_add(no, parse_bloco());
+        if (!at_kw("erro")) die(peek()->linha, "esperado 'erro' apos bloco tentar");
+        eat(); no_add(no, parse_bloco());
+        return no;
+    }
+    if (at_kw("importar")) { eat(); No *no = no_novo(N_IMPORTAR, t->linha); no_add(no, parse_expr()); return no; }
+    if (t->t == T_NOME) {
+        // atribuicao simples: nome = expr
+        if (ppos + 1 < n_toks && toks[ppos + 1].t == T_OP && toks[ppos + 1].s && strcmp(toks[ppos + 1].s, "=") == 0) {
+            eat(); eat();
+            No *no = no_novo(N_ATRIBUIR, t->linha); no->s = t->s; no_add(no, parse_expr()); return no;
+        }
+        // atribuicao por indice: alvo[...] = expr  (varredura de colchetes)
+        if (ppos + 1 < n_toks && toks[ppos + 1].t == T_OP && toks[ppos + 1].s && strcmp(toks[ppos + 1].s, "[") == 0) {
+            int i = ppos + 1, prof = 0, ok = 0;
+            while (i < n_toks) {
+                if (toks[i].t == T_OP && toks[i].s && strcmp(toks[i].s, "[") == 0) prof++;
+                else if (toks[i].t == T_OP && toks[i].s && strcmp(toks[i].s, "]") == 0) {
+                    prof--;
+                    if (prof == 0) {
+                        i++;
+                        if (i < n_toks && toks[i].t == T_OP && toks[i].s && strcmp(toks[i].s, "[") == 0) continue;
+                        break;
+                    }
+                }
+                i++;
+            }
+            if (i < n_toks && toks[i].t == T_OP && toks[i].s && strcmp(toks[i].s, "=") == 0) ok = 1;
+            if (ok) {
+                No *alvo = parse_atomo();
+                espera_op("=");
+                No *no = no_novo(N_ATRIBUIR_INDICE, t->linha);
+                no_add(no, alvo); no_add(no, parse_expr()); return no;
+            }
+        }
+    }
+    No *no = no_novo(N_EXPR, t->linha); no_add(no, parse_expr()); return no;
+}
+static No *parse_programa(void) {
+    No *bl = no_novo(N_BLOCO, 1);
+    while (peek()->t != T_FIM) no_add(bl, parse_stmt());
+    return bl;
+}
+
+// ---------- funcoes registradas ----------
+typedef struct { char *nome; char **params; int nparams; No *corpo; Env *defenv; } FuncDef;
+static FuncDef funcs[512]; static int n_funcs = 0;
+static void registrar_funcao(const char *nome, char **params, int nparams, No *corpo, Env *defenv) {
+    for (int i = 0; i < n_funcs; i++) if (strcmp(funcs[i].nome, nome) == 0) {
+        funcs[i].params = params; funcs[i].nparams = nparams; funcs[i].corpo = corpo; funcs[i].defenv = defenv; return;
+    }
+    if (n_funcs >= 512) return;
+    funcs[n_funcs].nome = xstrdup(nome); funcs[n_funcs].params = params; funcs[n_funcs].nparams = nparams;
+    funcs[n_funcs].corpo = corpo; funcs[n_funcs].defenv = defenv; n_funcs++;
+}
+static FuncDef *achar_funcao(const char *nome) {
+    for (int i = n_funcs - 1; i >= 0; i--) if (strcmp(funcs[i].nome, nome) == 0) return &funcs[i];
+    return NULL;
+}
+
+// ---------- utilidades de texto ----------
+static int utf8_len(const char *s) { int n = 0; while (*s) { if ((*s & 0xC0) != 0x80) n++; s++; } return n; }
+static char *utf8_char_at(const char *s, long long idx) {
+    long long n = 0;
+    while (*s) {
+        int len = (*s & 0x80) == 0 ? 1 : (*s & 0xE0) == 0xC0 ? 2 : (*s & 0xF0) == 0xE0 ? 3 : 4;
+        if (n == idx) return xstrndup(s, len);
+        s += len; n++;
+    }
+    return NULL;
+}
+static char *aparar_str(const char *s) {
+    while (*s && isspace((unsigned char)*s)) s++;
+    size_t n = strlen(s);
+    while (n > 0 && isspace((unsigned char)s[n - 1])) n--;
+    return xstrndup(s, n);
+}
+static Valor aplicar_indice(Valor base, Valor idx, int linha) {
+    if (base.t == V_DICT) {
+        if (idx.t != V_STR) die(linha, "chave de dicionario precisa ser texto");
+        int i = dicio_find(base, idx.s);
+        if (i < 0) die_fmt(linha, "chave nao encontrada: %s", idx.s);
+        Valor r = base.dicio->vals[i]; valor_incref(r); return r;
+    }
+    if (base.t == V_STR) {
+        if (idx.t != V_INT) die(linha, "posicao precisa ser numero inteiro");
+        char *c = utf8_char_at(base.s, idx.i);
+        if (!c) { char b[64]; snprintf(b, sizeof b, "posicao invalida: %lld", idx.i); die(linha, b); }
+        return v_str(c);
+    }
+    if (base.t == V_LIST) {
+        if (idx.t != V_INT || idx.i < 0 || idx.i >= base.lista->n) {
+            char b[64]; snprintf(b, sizeof b, "posicao invalida: %lld", idx.t == V_INT ? idx.i : -1); die(linha, b);
+        }
+        Valor r = base.lista->itens[idx.i]; valor_incref(r); return r;
+    }
+    die(linha, "valor nao tem posicoes");
+    return v_nulo();
+}
+static Valor aplicar_bin(const char *op, Valor x, Valor y, int linha) {
+    if (strcmp(op, "+") == 0 && (x.t == V_STR || y.t == V_STR)) {
+        char *a = fmt(x), *b = fmt(y);
+        SB sb; sb_init(&sb); sb_add(&sb, a); sb_add(&sb, b);
+        valor_decref(v_str(a)); valor_decref(v_str(b));
+        return v_str(sb.buf);
+    }
+    if (strcmp(op, "==") == 0) return v_bool(valor_igual(x, y));
+    if (strcmp(op, "!=") == 0) return v_bool(!valor_igual(x, y));
+    if ((x.t == V_BIG || y.t == V_BIG) && (eh_num(x) || x.t == V_BIG) && (eh_num(y) || y.t == V_BIG) && x.t != V_FLOAT && y.t != V_FLOAT) {
+        Big *bx = para_big(x), *by = para_big(y);
+        Valor r;
+        if (strcmp(op, "+") == 0) r = v_big(big_add(bx, by));
+        else if (strcmp(op, "-") == 0) r = v_big(big_sub(bx, by));
+        else if (strcmp(op, "*") == 0) r = v_big(big_mul(bx, by));
+        else if (strcmp(op, "/") == 0 || strcmp(op, "%") == 0) {
+            if (by->n == 0) { big_soltar(bx); big_soltar(by); die(linha, strcmp(op, "/") == 0 ? "divisao por zero" : "resto de divisao por zero"); }
+            Big *am = big_copia(bx); am->sinal = 1;
+            Big *bm = big_copia(by); bm->sinal = 1;
+            Big *q, *resto;
+            big_divmod_mag(am, bm, &q, &resto);
+            if (strcmp(op, "/") == 0) {
+                if (resto->n == 0) { q->sinal = bx->sinal * by->sinal; big_norm(q); r = v_big(q); big_soltar(resto); }
+                else { r = v_float(big_para_double(bx) / big_para_double(by)); big_soltar(q); big_soltar(resto); }
+            } else {
+                resto->sinal = bx->sinal; big_norm(resto);
+                r = v_big(resto); big_soltar(q);
+            }
+            big_soltar(am); big_soltar(bm);
+        }
+        else if (strcmp(op, "<") == 0) r = v_bool(big_cmp(bx, by) < 0);
+        else if (strcmp(op, "<=") == 0) r = v_bool(big_cmp(bx, by) <= 0);
+        else if (strcmp(op, ">") == 0) r = v_bool(big_cmp(bx, by) > 0);
+        else if (strcmp(op, ">=") == 0) r = v_bool(big_cmp(bx, by) >= 0);
+        else { big_soltar(bx); big_soltar(by); die(linha, "operacao nao suportada entre esses tipos"); }
+        big_soltar(bx); big_soltar(by);
+        return r;
+    }
+    if (eh_num(x) && eh_num(y)) {
+        if (strcmp(op, "+") == 0) { if (x.t == V_INT && y.t == V_INT) { long long rr; if (__builtin_add_overflow(x.i, y.i, &rr)) return v_big(big_add(big_de_i64(x.i), big_de_i64(y.i))); return v_int(rr); } return v_float(como_float(x) + como_float(y)); }
+        if (strcmp(op, "-") == 0) { if (x.t == V_INT && y.t == V_INT) { long long rr; if (__builtin_sub_overflow(x.i, y.i, &rr)) return v_big(big_sub(big_de_i64(x.i), big_de_i64(y.i))); return v_int(rr); } return v_float(como_float(x) - como_float(y)); }
+        if (strcmp(op, "*") == 0) { if (x.t == V_INT && y.t == V_INT) { long long rr; if (__builtin_mul_overflow(x.i, y.i, &rr)) return v_big(big_mul(big_de_i64(x.i), big_de_i64(y.i))); return v_int(rr); } return v_float(como_float(x) * como_float(y)); }
+        if (strcmp(op, "/") == 0) {
+            if (como_float(y) == 0.0) die(linha, "divisao por zero");
+            if (x.t == V_INT && y.t == V_INT && y.i != 0 && x.i % y.i == 0) return v_int(x.i / y.i);
+            return v_float(como_float(x) / como_float(y));
+        }
+        if (strcmp(op, "%") == 0) {
+            if (x.t == V_INT && y.t == V_INT) { if (y.i == 0) die(linha, "resto de divisao por zero"); return v_int(x.i % y.i); }
+            if (como_float(y) == 0.0) die(linha, "resto de divisao por zero");
+            return v_float(fmod(como_float(x), como_float(y)));
+        }
+        if (strcmp(op, "<") == 0) return v_bool(como_float(x) < como_float(y));
+        if (strcmp(op, "<=") == 0) return v_bool(como_float(x) <= como_float(y));
+        if (strcmp(op, ">") == 0) return v_bool(como_float(x) > como_float(y));
+        if (strcmp(op, ">=") == 0) return v_bool(como_float(x) >= como_float(y));
+    }
+    if (x.t == V_STR && y.t == V_STR) {
+        int c = strcmp(x.s, y.s);
+        if (strcmp(op, "<") == 0) return v_bool(c < 0);
+        if (strcmp(op, "<=") == 0) return v_bool(c <= 0);
+        if (strcmp(op, ">") == 0) return v_bool(c > 0);
+        if (strcmp(op, ">=") == 0) return v_bool(c >= 0);
+    }
+    die(linha, "operacao nao suportada entre esses tipos");
+    return v_nulo();
+}
+
+// ---------- caminhos confinados (igual ao motor Python) ----------
+static char *abspath_lex(const char *caminho) {
+    char cwd[PATH_MAX];
+    SB completo; sb_init(&completo);
+    if (caminho[0] != '/') { if (!getcwd(cwd, sizeof cwd)) strcpy(cwd, "."); sb_add(&completo, cwd); sb_addc(&completo, '/'); }
+    sb_add(&completo, caminho);
+    // normaliza . e .. lexicalmente
+    char *s = completo.buf;
+    char *partes[1024]; int np = 0;
+    char *tok = strtok(s, "/");
+    while (tok) {
+        if (strcmp(tok, "..") == 0) { if (np > 0) np--; }
+        else if (strcmp(tok, ".") != 0 && tok[0]) partes[np++] = tok;
+        tok = strtok(NULL, "/");
+    }
+    SB out; sb_init(&out);
+    for (int i = 0; i < np; i++) { sb_addc(&out, '/'); sb_add(&out, partes[i]); }
+    if (np == 0) sb_addc(&out, '/');
+    return out.buf;
+}
+static char *caminho_permitido(const char *caminho) {
+    const char *base_env = getenv("PROPRIA_BASE_DIR");
+    char cwd[PATH_MAX];
+    const char *base = base_env ? base_env : (getcwd(cwd, sizeof cwd) ? cwd : ".");
+    char *base_abs = abspath_lex(base);
+    char *alvo;
+    if (caminho[0] == '/') alvo = abspath_lex(caminho);
+    else { SB sb; sb_init(&sb); sb_add(&sb, base_abs); sb_addc(&sb, '/'); sb_add(&sb, caminho); alvo = abspath_lex(sb.buf); }
+    size_t bl = strlen(base_abs);
+    if (strncmp(alvo, base_abs, bl) != 0 || (alvo[bl] != '/' && alvo[bl] != 0)) return NULL;
+    return alvo;
+}
+static char *ler_arquivo(const char *caminho, long *tam_out) {
+    FILE *f = fopen(caminho, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long tam = ftell(f); fseek(f, 0, SEEK_SET);
+    char *buf = xmalloc(tam + 1);
+    if (tam > 0 && fread(buf, 1, tam, f) != (size_t)tam) { fclose(f); return NULL; }
+    buf[tam] = 0; fclose(f);
+    if (tam_out) *tam_out = tam;
+    return buf;
+}
+static void criar_pastas(const char *caminho) {
+    char tmp[PATH_MAX]; strncpy(tmp, caminho, sizeof tmp - 1); tmp[sizeof tmp - 1] = 0;
+    for (char *p = tmp + 1; *p; p++) if (*p == '/') { *p = 0; mkdir(tmp, 0777); *p = '/'; }
+}
+
+// ---------- JSON ----------
+static void json_sb(SB *sb, Valor v) {
+    switch (v.t) {
+        case V_NULO: sb_add(sb, "null"); break;
+        case V_BOOL: sb_add(sb, v.b ? "true" : "false"); break;
+        case V_INT: case V_FLOAT: case V_BIG: { char *n = fmt(v); sb_add(sb, n); valor_decref(v_str(n)); } break;
+        case V_STR:
+            sb_addc(sb, '"');
+            for (const char *p = v.s; *p; p++) {
+                if (*p == '"') sb_add(sb, "\\\"");
+                else if (*p == '\\') sb_add(sb, "\\\\");
+                else if (*p == '\n') sb_add(sb, "\\n");
+                else if (*p == '\t') sb_add(sb, "\\t");
+                else if (*p == '\r') sb_add(sb, "\\r");
+                else sb_addc(sb, *p);
+            }
+            sb_addc(sb, '"'); break;
+        case V_LIST:
+            sb_addc(sb, '[');
+            for (int i = 0; i < v.lista->n; i++) { if (i) sb_add(sb, ", "); json_sb(sb, v.lista->itens[i]); }
+            sb_addc(sb, ']'); break;
+        case V_DICT:
+            sb_addc(sb, '{');
+            for (int i = 0; i < v.dicio->n; i++) {
+                if (i) sb_add(sb, ", ");
+                Valor chave = v_str(v.dicio->chaves[i]); json_sb(sb, chave);
+                sb_add(sb, ": "); json_sb(sb, v.dicio->vals[i]);
+            }
+            sb_addc(sb, '}'); break;
+    }
+}
+typedef struct { const char *p; int ok; } JsonP;
+static void json_skip(JsonP *j) { while (*j->p && isspace((unsigned char)*j->p)) j->p++; }
+static Valor json_valor(JsonP *j);
+static Valor json_texto(JsonP *j) {
+    if (*j->p != '"') { j->ok = 0; return v_nulo(); }
+    j->p++;
+    SB sb; sb_init(&sb);
+    while (*j->p && *j->p != '"') {
+        if (*j->p == '\\' && j->p[1]) {
+            j->p++;
+            char e = *j->p;
+            if (e == 'n') sb_addc(&sb, '\n');
+            else if (e == 't') sb_addc(&sb, '\t');
+            else if (e == 'r') sb_addc(&sb, '\r');
+            else if (e == 'u') {
+                // \uXXXX: converte BMP basico para UTF-8
+                unsigned code = 0;
+                for (int k = 0; k < 4 && isxdigit((unsigned char)j->p[1]); k++) {
+                    j->p++;
+                    char h = *j->p;
+                    code = code * 16 + (isdigit((unsigned char)h) ? h - '0' : (h >= 'a' && h <= 'f') ? h - 'a' + 10 : h - 'A' + 10);
+                }
+                if (code < 0x80) sb_addc(&sb, (char)code);
+                else if (code < 0x800) { sb_addc(&sb, 0xC0 | (code >> 6)); sb_addc(&sb, 0x80 | (code & 0x3F)); }
+                else { sb_addc(&sb, 0xE0 | (code >> 12)); sb_addc(&sb, 0x80 | ((code >> 6) & 0x3F)); sb_addc(&sb, 0x80 | (code & 0x3F)); }
+            }
+            else sb_addc(&sb, e);
+            j->p++;
+        } else { sb_addc(&sb, *j->p); j->p++; }
+    }
+    if (*j->p != '"') { j->ok = 0; return v_nulo(); }
+    j->p++;
+    return v_str(sb.buf);
+}
+static Valor json_valor(JsonP *j) {
+    json_skip(j);
+    char c = *j->p;
+    if (c == '{') {
+        j->p++; Valor d = v_dicio(); json_skip(j);
+        if (*j->p == '}') { j->p++; return d; }
+        while (1) {
+            json_skip(j); Valor k = json_texto(j);
+            if (!j->ok) return v_nulo();
+            json_skip(j);
+            if (*j->p != ':') { j->ok = 0; return v_nulo(); }
+            j->p++;
+            Valor val = json_valor(j);
+            if (!j->ok) return v_nulo();
+            dicio_set(d, k.s, val); valor_decref(val); valor_decref(k);
+            json_skip(j);
+            if (*j->p == ',') { j->p++; continue; }
+            if (*j->p == '}') { j->p++; return d; }
+            j->ok = 0; return v_nulo();
+        }
+    }
+    if (c == '[') {
+        j->p++; Valor l = v_lista(); json_skip(j);
+        if (*j->p == ']') { j->p++; return l; }
+        while (1) {
+            Valor val = json_valor(j);
+            if (!j->ok) return v_nulo();
+            lista_add_owned(l, val);
+            json_skip(j);
+            if (*j->p == ',') { j->p++; continue; }
+            if (*j->p == ']') { j->p++; return l; }
+            j->ok = 0; return v_nulo();
+        }
+    }
+    if (c == '"') return json_texto(j);
+    if (strncmp(j->p, "true", 4) == 0) { j->p += 4; return v_bool(1); }
+    if (strncmp(j->p, "false", 5) == 0) { j->p += 5; return v_bool(0); }
+    if (strncmp(j->p, "null", 4) == 0) { j->p += 4; return v_nulo(); }
+    char *fim;
+    double d = strtod(j->p, &fim);
+    if (fim == j->p) { j->ok = 0; return v_nulo(); }
+    int eh_int = 1;
+    for (const char *p = j->p; p < fim; p++) if (*p == '.' || *p == 'e' || *p == 'E') eh_int = 0;
+    if (eh_int && fim - j->p > 18) { char *copia = xstrndup(j->p, fim - j->p); Big *b = big_de_texto(copia); valor_decref(v_str(copia)); j->p = fim; return v_big(b); }
+    j->p = fim;
+    return eh_int ? v_int((long long)d) : v_float(d);
+}
+
+// ---------- HTTP (v7.0: rede no motor C, soquetes + OpenSSL) ----------
+typedef struct { long status; char *corpo; char *cabecalhos; } HttpResp;
+
+static int http_ler_tudo(int fd, SSL *ssl, SB *out) {
+    char buf[8192];
+    while (1) {
+        int r = ssl ? SSL_read(ssl, buf, sizeof buf) : (int)recv(fd, buf, sizeof buf, 0);
+        if (r <= 0) break;
+        sb_addn(out, buf, r);
+    }
+    return 0;
+}
+
+// extrai o valor de um cabecalho (sem diferenciar maiusculas/minusculas)
+static char *http_cabecalho(const char *cab, const char *nome) {
+    size_t nl = strlen(nome);
+    const char *p = cab;
+    while (*p) {
+        const char *fim = strstr(p, "\r\n");
+        if (!fim) fim = p + strlen(p);
+        if ((size_t)(fim - p) > nl + 1 && strncasecmp(p, nome, nl) == 0 && p[nl] == ':') {
+            const char *v = p + nl + 1;
+            while (*v == ' ' || *v == '\t') v++;
+            return xstrndup(v, fim - v);
+        }
+        if (!*fim) break;
+        p = fim + 2;
+    }
+    return NULL;
+}
+
+static HttpResp http_pedir(const char *metodo, const char *url, const char *cab_extra, const char *corpo, int linha, int redir) {
+    int tls = 0;
+    const char *resto = url;
+    if (strncmp(url, "https://", 8) == 0) { tls = 1; resto = url + 8; }
+    else if (strncmp(url, "http://", 7) == 0) { resto = url + 7; }
+    else die(linha, "url invalida (precisa comecar com http:// ou https://)");
+    const char *barra = strchr(resto, '/');
+    char *host_port = barra ? xstrndup(resto, barra - resto) : xstrdup(resto);
+    const char *caminho = barra ? barra : "/";
+    char *host = host_port; char *porta = tls ? "443" : "80";
+    char *dois = strrchr(host_port, ':');
+    if (dois) { *dois = 0; porta = dois + 1; }
+
+    struct addrinfo hints, *res = NULL;
+    memset(&hints, 0, sizeof hints);
+    hints.ai_family = AF_UNSPEC; hints.ai_socktype = SOCK_STREAM;
+    if (getaddrinfo(host, porta, &hints, &res) != 0 || !res) die(linha, "nao consegui resolver o endereco do site");
+    int fd = -1;
+    for (struct addrinfo *ai = res; ai; ai = ai->ai_next) {
+        fd = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
+        if (fd < 0) continue;
+        struct timeval tv = { 20, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+        if (connect(fd, ai->ai_addr, ai->ai_addrlen) == 0) break;
+        close(fd); fd = -1;
+    }
+    freeaddrinfo(res);
+    if (fd < 0) die(linha, "nao consegui conectar ao site");
+
+    SSL_CTX *ctx = NULL; SSL *ssl = NULL;
+    if (tls) {
+        ctx = SSL_CTX_new(TLS_client_method());
+        SSL_CTX_set_default_verify_paths(ctx);
+        ssl = SSL_new(ctx);
+        SSL_set_fd(ssl, fd);
+        SSL_set_tlsext_host_name(ssl, host);
+        if (SSL_connect(ssl) != 1) { close(fd); die(linha, "falha na conexao segura (TLS)"); }
+        if (SSL_get_verify_result(ssl) != X509_V_OK) { SSL_free(ssl); SSL_CTX_free(ctx); close(fd); die(linha, "certificado do site nao confiavel"); }
+    }
+
+    SB req; sb_init(&req);
+    sb_add(&req, metodo); sb_addc(&req, ' '); sb_add(&req, caminho);
+    sb_add(&req, " HTTP/1.1\r\nHost: "); sb_add(&req, host);
+    sb_add(&req, "\r\nUser-Agent: Propria/7.0\r\nConnection: close\r\n");
+    if (cab_extra) sb_add(&req, cab_extra);
+    if (corpo) { char cl[64]; snprintf(cl, sizeof cl, "Content-Length: %zu\r\n", strlen(corpo)); sb_add(&req, cl); }
+    sb_add(&req, "\r\n");
+    if (corpo) sb_add(&req, corpo);
+    const char *dados = req.buf; size_t falta = req.n;
+    while (falta > 0) {
+        int w = ssl ? SSL_write(ssl, dados, (int)falta) : (int)send(fd, dados, falta, 0);
+        if (w <= 0) break;
+        dados += w; falta -= w;
+    }
+    SB resp; sb_init(&resp);
+    http_ler_tudo(fd, ssl, &resp);
+    if (ssl) { SSL_shutdown(ssl); SSL_free(ssl); SSL_CTX_free(ctx); }
+    close(fd);
+
+    // separa cabecalhos do corpo
+    char *sep = strstr(resp.buf, "\r\n\r\n");
+    size_t off = sep ? (size_t)(sep - resp.buf) + 4 : 0;
+    if (!sep) { sep = strstr(resp.buf, "\n\n"); off = sep ? (size_t)(sep - resp.buf) + 2 : 0; }
+    char *cab = xstrndup(resp.buf, off ? off - 4 : 0);
+    long status = 0;
+    sscanf(resp.buf, "HTTP/%*s %ld", &status);
+    char *corpo_txt = xstrndup(resp.buf + off, resp.n > off ? resp.n - off : 0);
+
+    // corpo em pedacos (chunked)
+    char *enc = http_cabecalho(cab, "Transfer-Encoding");
+    if (enc && strstr(enc, "chunked")) {
+        SB dec; sb_init(&dec);
+        const char *p = corpo_txt;
+        while (1) {
+            char *fim;
+            long tam = strtol(p, &fim, 16);
+            if (fim == p || tam <= 0) break;
+            const char *ini = strstr(fim, "\r\n");
+            if (!ini) break;
+            ini += 2;
+            sb_addn(&dec, ini, tam);
+            p = ini + tam;
+            if (p[0] == '\r') p += 2; else if (p[0] == '\n') p += 1;
+        }
+        corpo_txt = dec.buf;
+    } else {
+        char *cl = http_cabecalho(cab, "Content-Length");
+        if (cl) { long tam = strtol(cl, NULL, 10); if (tam >= 0 && (size_t)tam < strlen(corpo_txt)) corpo_txt[tam] = 0; }
+    }
+
+    // segue redirecionamentos (ate 5)
+    if (status >= 300 && status < 400 && redir > 0) {
+        char *loc = http_cabecalho(cab, "Location");
+        if (loc) {
+            char *nova;
+            if (strncmp(loc, "http", 4) == 0) nova = loc;
+            else if (loc[0] == '/') {
+                SB u; sb_init(&u);
+                sb_add(&u, tls ? "https://" : "http://"); sb_add(&u, host);
+                if ((tls && strcmp(porta, "443") != 0) || (!tls && strcmp(porta, "80") != 0)) { sb_addc(&u, ':'); sb_add(&u, porta); }
+                sb_add(&u, loc);
+                nova = u.buf;
+            } else nova = loc;
+            return http_pedir(metodo, nova, cab_extra, corpo, linha, redir - 1);
+        }
+    }
+    HttpResp r; r.status = status; r.corpo = corpo_txt; r.cabecalhos = cab;
+    return r;
+}
+
+// transforma o bloco de cabecalhos cru num dicionario (chaves em minusculas;
+// cabecalhos repetidos, como Set-Cookie, sao juntados com quebra de linha)
+static Valor http_cabecalhos_dict(const char *cab) {
+    Valor d = v_dicio();
+    const char *p = cab;
+    while (*p) {
+        const char *fim = strstr(p, "\r\n");
+        if (!fim) fim = p + strlen(p);
+        if (fim == p) break;
+        const char *dois = memchr(p, ':', fim - p);
+        if (dois) {
+            char *nome = xstrndup(p, dois - p);
+            for (char *q = nome; *q; q++) if (*q >= 'A' && *q <= 'Z') *q += 32;
+            const char *v = dois + 1;
+            while (*v == ' ' || *v == '\t') v++;
+            char *val = xstrndup(v, fim - v);
+            int i = dicio_find(d, nome);
+            if (i >= 0) {
+                SB sb; sb_init(&sb); sb_add(&sb, d.dicio->vals[i].s); sb_addc(&sb, '\n'); sb_add(&sb, val);
+                Valor nv = v_str(sb.buf); dicio_set(d, nome, nv); valor_decref(nv);
+                valor_decref(v_str(val));
+            } else {
+                Valor nv = v_str(val); dicio_set(d, nome, nv); valor_decref(nv);
+                // nv e val sao o mesmo texto: a referencia agora e do dicionario
+            }
+            valor_decref(v_str(nome));
+        }
+        if (!*fim) break;
+        p = fim + 2;
+    }
+    return d;
+}
+
+// ---------- avaliacao ----------
+static Valor avaliar(No *no, Env *env);
+static int executar(No *bloco, Env *env);
+static Valor retorno_valor;
+static int prof_chamadas = 0;
+
+static char *rodar_comando(const char *cmd, int linha) {
+    if (getenv("PROPRIA_PERMITIR_SISTEMA") && strcmp(getenv("PROPRIA_PERMITIR_SISTEMA"), "0") == 0)
+        die(linha, "sistema() desativado nesta execucao (PROPRIA_PERMITIR_SISTEMA=0)");
+    FILE *p = popen(cmd, "r");
+    if (!p) die(linha, "falha ao rodar comando");
+    SB sb; sb_init(&sb);
+    char buf[4096]; size_t r;
+    while ((r = fread(buf, 1, sizeof buf, p)) > 0) sb_addn(&sb, buf, r);
+    pclose(p);
+    while (sb.n > 0 && sb.buf[sb.n - 1] == '\n') sb.buf[--sb.n] = 0;
+    return sb.buf;
+}
+
+static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linha) {
+    // --- nativas ---
+    if (strcmp(nome, "leia") == 0) {
+        if (nargs > 0) { fputs(fmt(args[0]), stdout); fflush(stdout); }
+        char *linha_in = NULL; size_t cap = 0; ssize_t tam = getline(&linha_in, &cap, stdin);
+        if (tam < 0) return v_str(xstrdup(""));
+        while (tam > 0 && (linha_in[tam - 1] == '\n' || linha_in[tam - 1] == '\r')) linha_in[--tam] = 0;
+        Valor r = v_str(xstrndup(linha_in, tam)); free(linha_in); return r;
+    }
+    if (strcmp(nome, "tamanho") == 0) {
+        Valor a = args[0];
+        if (a.t == V_LIST) return v_int(a.lista->n);
+        if (a.t == V_DICT) return v_int(a.dicio->n);
+        if (a.t == V_STR) return v_int(utf8_len(a.s));
+        die(linha, "tamanho() de valor sem tamanho");
+    }
+    if (strcmp(nome, "adicionar") == 0) { lista_add(args[0], args[1]); valor_incref(args[0]); return args[0]; }
+    if (strcmp(nome, "contem") == 0) {
+        Valor cont = args[0], val = args[1];
+        if (cont.t == V_LIST) { for (int i = 0; i < cont.lista->n; i++) if (valor_igual(cont.lista->itens[i], val)) return v_bool(1); return v_bool(0); }
+        if (cont.t == V_STR && val.t == V_STR) return v_bool(strstr(cont.s, val.s) != NULL);
+        if (cont.t == V_DICT && val.t == V_STR) return v_bool(dicio_find(cont, val.s) >= 0);
+        die(linha, "contem() com tipos incompativeis");
+    }
+    if (strcmp(nome, "juntar") == 0) {
+        Valor l = args[0]; char *sep = fmt(args[1]);
+        SB sb; sb_init(&sb);
+        for (int i = 0; i < l.lista->n; i++) { if (i) sb_add(&sb, sep); char *item = fmt(l.lista->itens[i]); sb_add(&sb, item); valor_decref(v_str(item)); }
+        valor_decref(v_str(sep));
+        return v_str(sb.buf);
+    }
+    if (strcmp(nome, "linhas") == 0) {
+        Valor out = v_lista();
+        const char *s = fmt(args[0]);
+        const char *p = s;
+        while (1) {
+            const char *nl = strchr(p, '\n');
+            size_t len = nl ? (size_t)(nl - p) : strlen(p);
+            if (len > 0) lista_add_owned(out, v_str(xstrndup(p, len)));
+            if (!nl) break;
+            p = nl + 1;
+        }
+        return out;
+    }
+    if (strcmp(nome, "salvar") == 0) {
+        char *caminho = caminho_permitido(fmt(args[0]));
+        if (!caminho) return v_bool(0);
+        criar_pastas(caminho);
+        FILE *f = fopen(caminho, "wb");
+        if (!f) return v_bool(0);
+        const char *conteudo = fmt(args[1]);
+        fwrite(conteudo, 1, strlen(conteudo), f);
+        fclose(f);
+        return v_bool(1);
+    }
+    if (strcmp(nome, "carregar") == 0) {
+        const char *pedido = fmt(args[0]);
+        char *caminho = caminho_permitido(pedido);
+        if (!caminho) die_fmt(linha, "caminho fora da pasta permitida: %s", pedido);
+        char *conteudo = ler_arquivo(caminho, NULL);
+        if (!conteudo) return v_str(xstrdup(""));
+        Valor r = v_str(xstrdup(conteudo)); free(conteudo); return r;
+    }
+    if (strcmp(nome, "dividir") == 0) {
+        const char *s = fmt(args[0]); const char *sep = fmt(args[1]);
+        Valor out = v_lista();
+        size_t sl = strlen(sep);
+        if (sl == 0) die(linha, "dividir() com separador vazio");
+        const char *p = s;
+        while (1) {
+            const char *achou = strstr(p, sep);
+            if (!achou) { lista_add_owned(out, v_str(xstrdup(p))); break; }
+            lista_add_owned(out, v_str(xstrndup(p, achou - p)));
+            p = achou + sl;
+        }
+        return out;
+    }
+    if (strcmp(nome, "substituir") == 0) {
+        const char *s = fmt(args[0]); const char *de = fmt(args[1]); const char *para = fmt(args[2]);
+        if (!de[0]) return v_str(xstrdup(s));
+        SB sb; sb_init(&sb);
+        const char *p = s; size_t dl = strlen(de);
+        while (1) {
+            const char *achou = strstr(p, de);
+            if (!achou) { sb_add(&sb, p); break; }
+            sb_addn(&sb, p, achou - p); sb_add(&sb, para); p = achou + dl;
+        }
+        return v_str(sb.buf);
+    }
+    if (strcmp(nome, "maiusculas") == 0 || strcmp(nome, "minusculas") == 0) {
+        char *s = xstrdup(fmt(args[0])); int up = nome[0] == 'm' && nome[1] == 'a';
+        for (char *p = s; *p; p++) if (*p >= 'a' && *p <= 'z' && up) *p -= 32; else if (*p >= 'A' && *p <= 'Z' && !up) *p += 32;
+        return v_str(s);
+    }
+    if (strcmp(nome, "aparar") == 0) return v_str(aparar_str(fmt(args[0])));
+    if (strcmp(nome, "comeca_com") == 0) { const char *s = fmt(args[0]); const char *p = fmt(args[1]); return v_bool(strncmp(s, p, strlen(p)) == 0); }
+    if (strcmp(nome, "termina_com") == 0) {
+        const char *s = fmt(args[0]); const char *p = fmt(args[1]);
+        size_t ls = strlen(s), lp = strlen(p);
+        return v_bool(lp <= ls && strcmp(s + ls - lp, p) == 0);
+    }
+    if (strcmp(nome, "ordenar") == 0) {
+        Valor l = args[0]; Valor out = v_lista();
+        for (int i = 0; i < l.lista->n; i++) lista_add(out, l.lista->itens[i]);
+        for (int i = 0; i + 1 < out.lista->n; i++) for (int j = i + 1; j < out.lista->n; j++) {
+            Valor a = out.lista->itens[i], b = out.lista->itens[j]; int troca = 0;
+            if ((eh_num(a) || a.t == V_BIG) && (eh_num(b) || b.t == V_BIG)) troca = cmp_num(a, b) > 0;
+            else if (a.t == V_STR && b.t == V_STR) troca = strcmp(a.s, b.s) > 0;
+            else die(linha, "ordenar() com tipos misturados");
+            if (troca) { Valor tmp = out.lista->itens[i]; out.lista->itens[i] = out.lista->itens[j]; out.lista->itens[j] = tmp; }
+        }
+        return out;
+    }
+    if (strcmp(nome, "inverter") == 0) {
+        Valor l = args[0]; Valor out = v_lista();
+        for (int i = l.lista->n - 1; i >= 0; i--) lista_add(out, l.lista->itens[i]);
+        return out;
+    }
+    if (strcmp(nome, "soma") == 0) {
+        Valor l = args[0];
+        int tem_big = 0, tem_float = 0;
+        for (int i = 0; i < l.lista->n; i++) { if (l.lista->itens[i].t == V_BIG) tem_big = 1; if (l.lista->itens[i].t == V_FLOAT) tem_float = 1; }
+        if (tem_big && !tem_float) {
+            Big *acc = big_de_i64(0);
+            for (int i = 0; i < l.lista->n; i++) { Big *parcela = para_big(l.lista->itens[i]); Big *novo = big_add(acc, parcela); big_soltar(acc); big_soltar(parcela); acc = novo; }
+            return v_big(acc);
+        }
+        long long si = 0; double sf = 0; int so_int = 1;
+        for (int i = 0; i < l.lista->n; i++) { if (l.lista->itens[i].t != V_INT) so_int = 0; sf += como_float(l.lista->itens[i]); if (l.lista->itens[i].t == V_INT) si += l.lista->itens[i].i; }
+        return so_int ? v_int(si) : v_float(sf);
+    }
+    if (strcmp(nome, "maior") == 0 || strcmp(nome, "menor") == 0) {
+        Valor l = args[0];
+        if (l.t != V_LIST || l.lista->n == 0) die_fmt(linha, "%s() de lista vazia", nome);
+        Valor melhor = l.lista->itens[0];
+        for (int i = 1; i < l.lista->n; i++) {
+            Valor a = l.lista->itens[i];
+            int melhorou = (eh_num(a) || a.t == V_BIG) && (eh_num(melhor) || melhor.t == V_BIG) ? (nome[1] == 'a' ? cmp_num(a, melhor) > 0 : cmp_num(a, melhor) < 0)
+                         : (a.t == V_STR && melhor.t == V_STR) ? (nome[1] == 'a' ? strcmp(a.s, melhor.s) > 0 : strcmp(a.s, melhor.s) < 0) : 0;
+            if (melhorou) melhor = a;
+        }
+        valor_incref(melhor); return melhor;
+    }
+    if (strcmp(nome, "texto") == 0) return v_str(fmt(args[0]));
+    if (strcmp(nome, "numero") == 0) {
+        char *bruto = aparar_str(fmt(args[0]));
+        char *fim;
+        if (strchr(bruto, '.')) { double d = strtod(bruto, &fim); if (*fim) die_fmt(linha, "nao e numero: %s", bruto); return v_float(d); }
+        errno = 0;
+        long long v = strtoll(bruto, &fim, 10);
+        if (*fim || fim == bruto) die_fmt(linha, "nao e numero: %s", bruto);
+        if (errno == ERANGE) return v_big(big_de_texto(bruto));
+        return v_int(v);
+    }
+    if (strcmp(nome, "para_json") == 0) { SB sb; sb_init(&sb); json_sb(&sb, args[0]); return v_str(sb.buf); }
+    if (strcmp(nome, "de_json") == 0) {
+        const char *s = fmt(args[0]);
+        const char *p = s; while (*p && isspace((unsigned char)*p)) p++;
+        if (!*p) return v_lista();
+        JsonP j = { s, 1 };
+        Valor v = json_valor(&j);
+        if (!j.ok) return v_lista();
+        return v;
+    }
+    if (strcmp(nome, "chaves") == 0) { if (args[0].t != V_DICT) die(linha, "chaves() espera um dicionario"); Valor out = v_lista(); for (int i = 0; i < args[0].dicio->n; i++) lista_add_owned(out, v_str(xstrdup(args[0].dicio->chaves[i]))); return out; }
+    if (strcmp(nome, "valores") == 0) { if (args[0].t != V_DICT) die(linha, "valores() espera um dicionario"); Valor out = v_lista(); for (int i = 0; i < args[0].dicio->n; i++) lista_add(out, args[0].dicio->vals[i]); return out; }
+    if (strcmp(nome, "tem_chave") == 0) return v_bool(args[0].t == V_DICT && args[1].t == V_STR && dicio_find(args[0], args[1].s) >= 0);
+    if (strcmp(nome, "apagar") == 0) {
+        Valor alvo = args[0];
+        if (alvo.t == V_DICT && args[1].t == V_STR) {
+            int i = dicio_find(alvo, args[1].s);
+            if (i >= 0) {
+                char *chave_removida = alvo.dicio->chaves[i]; Valor valor_removido = alvo.dicio->vals[i];
+                memmove(&alvo.dicio->chaves[i], &alvo.dicio->chaves[i + 1], sizeof(char*) * (alvo.dicio->n - i - 1)); memmove(&alvo.dicio->vals[i], &alvo.dicio->vals[i + 1], sizeof(Valor) * (alvo.dicio->n - i - 1)); alvo.dicio->n--;
+                if (--(*str_rc(chave_removida)) <= 0) free(str_base(chave_removida));
+                valor_decref(valor_removido);
+            }
+            valor_incref(alvo); return alvo;
+        }
+        if (alvo.t == V_LIST) { for (int i = 0; i < alvo.lista->n; i++) if (valor_igual(alvo.lista->itens[i], args[1])) { Valor rem = alvo.lista->itens[i]; memmove(&alvo.lista->itens[i], &alvo.lista->itens[i + 1], sizeof(Valor) * (alvo.lista->n - i - 1)); alvo.lista->n--; valor_decref(rem); break; } }
+        valor_incref(alvo); return alvo;
+    }
+    if (strcmp(nome, "remover") == 0) {
+        Valor alvo = args[0];
+        if (alvo.t == V_LIST) { for (int i = 0; i < alvo.lista->n; i++) if (valor_igual(alvo.lista->itens[i], args[1])) { Valor rem = alvo.lista->itens[i]; memmove(&alvo.lista->itens[i], &alvo.lista->itens[i + 1], sizeof(Valor) * (alvo.lista->n - i - 1)); alvo.lista->n--; valor_decref(rem); break; } }
+        valor_incref(alvo); return alvo;
+    }
+    if (strcmp(nome, "sistema") == 0) return v_str(rodar_comando(fmt(args[0]), linha));
+    if (strcmp(nome, "executar_cmd") == 0) {
+        Valor l = args[0];
+        if (l.t != V_LIST || l.lista->n == 0) die(linha, "executar_cmd() recebeu lista vazia");
+        SB sb; sb_init(&sb);
+        for (int i = 0; i < l.lista->n; i++) {
+            if (i) sb_addc(&sb, ' ');
+            sb_addc(&sb, '\'');
+            const char *a = fmt(l.lista->itens[i]);
+            for (const char *p = a; *p; p++) { if (*p == '\'') sb_add(&sb, "'\\''"); else sb_addc(&sb, *p); }
+            sb_addc(&sb, '\'');
+        }
+        return v_str(rodar_comando(sb.buf, linha));
+    }
+    if (strcmp(nome, "agora") == 0) {
+        time_t t = time(NULL); struct tm tmv; localtime_r(&t, &tmv);
+        char buf[32]; strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", &tmv);
+        return v_str(xstrdup(buf));
+    }
+    if (strcmp(nome, "argumentos") == 0) {
+        Valor out = v_lista();
+        for (int i = 0; i < n_prog_args; i++) lista_add_owned(out, v_str(xstrdup(prog_args[i])));
+        return out;
+    }
+    if (strcmp(nome, "ambiente") == 0) { const char *v = getenv(fmt(args[0])); return v_str(xstrdup(v ? v : "")); }
+    if (strcmp(nome, "buscar") == 0) {
+        HttpResp r = http_pedir("GET", fmt(args[0]), NULL, NULL, linha, 5);
+        if (r.status >= 400) { char b[64]; snprintf(b, sizeof b, "HTTP %ld", r.status); die(linha, b); }
+        return v_str(r.corpo);
+    }
+    if (strcmp(nome, "requisicao") == 0) {
+        const char *metodo = fmt(args[0]);
+        const char *url = fmt(args[1]);
+        Valor opcoes = nargs > 2 ? args[2] : v_dicio();
+        SB extra; sb_init(&extra);
+        const char *corpo = NULL;
+        if (opcoes.t == V_DICT) {
+            int ic = dicio_find(opcoes, "cabecalhos");
+            if (ic >= 0 && opcoes.dicio->vals[ic].t == V_DICT) {
+                Valor cabs = opcoes.dicio->vals[ic];
+                for (int i = 0; i < cabs.dicio->n; i++) {
+                    sb_add(&extra, cabs.dicio->chaves[i]); sb_add(&extra, ": "); sb_add(&extra, fmt(cabs.dicio->vals[i])); sb_add(&extra, "\r\n");
+                }
+            }
+            int ib = dicio_find(opcoes, "corpo");
+            if (ib >= 0) corpo = fmt(opcoes.dicio->vals[ib]);
+        }
+        HttpResp r = http_pedir(metodo, url, extra.buf, corpo, linha, 5);
+        Valor d = v_dicio();
+        dicio_set(d, "status", v_int(r.status));
+        { Valor corpo_v = v_str(r.corpo); dicio_set(d, "corpo", corpo_v); valor_decref(corpo_v); }
+        { Valor cabs = http_cabecalhos_dict(r.cabecalhos); dicio_set(d, "cabecalhos", cabs); valor_decref(cabs); }
+        return d;
+    }
+    // --- funcao do usuario ---
+    FuncDef *f = achar_funcao(nome);
+    if (!f) die_fmt(linha, "funcao nao definida: %s", nome);
+    if (nargs != f->nparams) { char b[256]; snprintf(b, sizeof b, "%s espera %d argumentos, recebeu %d", nome, f->nparams, nargs); die(linha, b); }
+    if (++prof_chamadas > 900) die(linha, "limite de recursao excedido (funcao chamando a si mesma sem fim)");
+    Env *local = env_novo(f->defenv);
+    for (int i = 0; i < nargs; i++) env_set(local, f->params[i], args[i]);
+    int st = executar(f->corpo, local);
+    prof_chamadas--;
+    Valor resultado = st == 1 ? retorno_valor : v_nulo();
+    for (int i = 0; i < local->n; i++) valor_decref(local->vals[i]);
+    return resultado;
+}
+
+static Valor avaliar(No *no, Env *env) {
+    switch (no->k) {
+        case N_NUM_I: return v_int(no->i);
+        case N_NUM_BIG: return v_big(big_de_texto(no->s));
+        case N_NUM_F: return v_float(no->f);
+        case N_TXT: { Valor v = v_str(no->s); valor_incref(v); return v; }
+        case N_BOOL: return v_bool((int)no->i);
+        case N_VAR: { Valor v = env_get(env, no->s, no->linha); valor_incref(v); return v; }
+        case N_NEG: { Valor v = avaliar(no->filhos[0], env); Valor r; if (v.t == V_BIG) { Big *nb = big_copia(v.big); nb->sinal = -nb->sinal; if (nb->n == 0) nb->sinal = 1; r = v_big(nb); } else if (v.t == V_INT) r = v_int(-v.i); else r = v_float(-como_float(v)); valor_decref(v); return r; }
+        case N_NAO: { Valor v = avaliar(no->filhos[0], env); int t = verdade(v); valor_decref(v); return v_bool(!t); }
+        case N_BIN: { Valor a = avaliar(no->filhos[0], env); Valor b = avaliar(no->filhos[1], env); Valor r = aplicar_bin(no->s, a, b, no->linha); valor_decref(a); valor_decref(b); return r; }
+        case N_E: { Valor a = avaliar(no->filhos[0], env); if (!verdade(a)) { valor_decref(a); return v_bool(0); } Valor b = avaliar(no->filhos[1], env); int t = verdade(b); valor_decref(a); valor_decref(b); return v_bool(t); }
+        case N_OU: { Valor a = avaliar(no->filhos[0], env); if (verdade(a)) { valor_decref(a); return v_bool(1); } Valor b = avaliar(no->filhos[1], env); int t = verdade(b); valor_decref(a); valor_decref(b); return v_bool(t); }
+        case N_LISTA: { Valor l = v_lista(); for (int i = 0; i < no->n; i++) lista_add_owned(l, avaliar(no->filhos[i], env)); return l; }
+        case N_DICIO: { Valor d = v_dicio(); for (int i = 0; i < no->n; i++) { Valor t = avaliar(no->filhos[i], env); dicio_set(d, no->chaves[i], t); valor_decref(t); } return d; }
+        case N_INDICE: { Valor base = avaliar(no->filhos[0], env); Valor idx = avaliar(no->filhos[1], env); Valor r = aplicar_indice(base, idx, no->linha); valor_decref(base); valor_decref(idx); return r; }
+        case N_CHAMA: {
+            Valor args[64]; int nargs = no->n;
+            if (nargs > 64) die(no->linha, "argumentos demais");
+            for (int i = 0; i < nargs; i++) args[i] = avaliar(no->filhos[i], env);
+            Valor r = chamar(no->s, args, nargs, env, no->linha);
+            for (int i = 0; i < nargs; i++) valor_decref(args[i]);
+            return r;
+        }
+    }
+    die(no->linha, "expressao desconhecida");
+    return v_nulo();
+}
+
+// ---------- execucao de comandos ----------
+static void executar_import(const char *pedido, Env *env, int linha) {
+    char base_dir[PATH_MAX];
+    if (env_tem(env, "__dir__")) {
+        Valor d = env_get(env, "__dir__", linha);
+        strncpy(base_dir, d.s, sizeof base_dir - 1); base_dir[sizeof base_dir - 1] = 0;
+    } else if (!getcwd(base_dir, sizeof base_dir)) strcpy(base_dir, ".");
+    char completo[PATH_MAX];
+    if (pedido[0] == '/') snprintf(completo, sizeof completo, "%s", pedido);
+    else snprintf(completo, sizeof completo, "%s/%s", base_dir, pedido);
+    char *abs = abspath_lex(completo);
+    if (ja_importado(abs)) return;
+    char *src = ler_arquivo(abs, NULL);
+    if (!src) die_fmt(linha, "modulo nao encontrado: %s", abs);
+    marcar_importado(abs);
+    // salva o estado do lexer/parser e troca para o modulo
+    Tok *toks_salvos = toks; int n_salvos = n_toks, cap_salvos = cap_toks, ppos_salvo = ppos;
+    toks = NULL; n_toks = cap_toks = 0; ppos = 0;
+    lexer(src);
+    No *prog = parse_programa();
+    toks = toks_salvos; n_toks = n_salvos; cap_toks = cap_salvos; ppos = ppos_salvo;
+    Env *sub = env_novo(env);
+    char dir[PATH_MAX]; strncpy(dir, abs, sizeof dir - 1); dir[sizeof dir - 1] = 0;
+    char *barra = strrchr(dir, '/'); if (barra) *barra = 0;
+    env_set(sub, "__dir__", v_str(xstrdup(dir[0] ? dir : "/")));
+    executar(prog, sub);
+    for (int i = 0; i < sub->n; i++)
+        if (strcmp(sub->nomes[i], "__dir__") != 0) env_set(env, sub->nomes[i], sub->vals[i]);
+}
+
+static int executar(No *bloco, Env *env) {
+    for (int i = 0; i < bloco->n; i++) {
+        No *s = bloco->filhos[i];
+        contar_passo(s->linha);
+        switch (s->k) {
+            case N_SEJA: { Valor v = avaliar(s->filhos[0], env); env_set(env, s->s, v); valor_decref(v); break; }
+            case N_ATRIBUIR: { Valor v = avaliar(s->filhos[0], env); env_set_reassign(env, s->s, v); valor_decref(v); break; }
+            case N_ATRIBUIR_INDICE: {
+                No *alvo = s->filhos[0];
+                Valor base = avaliar(alvo->filhos[0], env);
+                Valor idx = avaliar(alvo->filhos[1], env);
+                Valor novo = avaliar(s->filhos[1], env);
+                if (base.t == V_DICT) {
+                    if (idx.t != V_STR) die(s->linha, "chave de dicionario precisa ser texto");
+                    dicio_set(base, idx.s, novo);
+                } else if (base.t == V_LIST && idx.t == V_INT && idx.i >= 0 && idx.i < base.lista->n) {
+                    valor_decref(base.lista->itens[idx.i]);
+                    base.lista->itens[idx.i] = novo; valor_incref(novo);
+                } else { char b[64]; snprintf(b, sizeof b, "posicao invalida: %lld", idx.t == V_INT ? idx.i : -1); die(s->linha, b); }
+                valor_decref(base); valor_decref(idx); valor_decref(novo);
+                break;
+            }
+            case N_MOSTRE: { Valor v = avaliar(s->filhos[0], env); char *t = fmt(v); printf("%s\n", t); valor_decref(v_str(t)); valor_decref(v); break; }
+            case N_EXPR: { Valor v = avaliar(s->filhos[0], env); valor_decref(v); break; }
+            case N_SE: {
+                int st = 0;
+                Valor cond = avaliar(s->filhos[0], env); int teste = verdade(cond); valor_decref(cond);
+                if (teste) st = executar(s->filhos[1], env);
+                else if (s->n > 2) st = executar(s->filhos[2], env);
+                if (st) return st;
+                break;
+            }
+            case N_ENQUANTO:
+                while (1) {
+                    Valor cond = avaliar(s->filhos[0], env); int teste = verdade(cond); valor_decref(cond);
+                    if (!teste) break;
+                    contar_passo(s->linha);
+                    int st = executar(s->filhos[1], env);
+                    if (st) return st;
+                }
+                break;
+            case N_PARA: {
+                Valor it = avaliar(s->filhos[0], env);
+                int st = 0;
+                if (it.t == V_LIST) {
+                    // copia os itens: o corpo pode alterar a lista original
+                    int total = it.lista->n;
+                    Valor *copia = xmalloc(sizeof(Valor) * (total ? total : 1));
+                    memcpy(copia, it.lista->itens, sizeof(Valor) * total);
+                    for (int j = 0; j < total; j++) valor_incref(copia[j]);
+                    for (int j = 0; j < total && !st; j++) { env_set(env, s->s, copia[j]); st = executar(s->filhos[1], env); }
+                    for (int j = 0; j < total; j++) valor_decref(copia[j]);
+                    free(copia);
+                } else if (it.t == V_DICT) {
+                    for (int j = 0; j < it.dicio->n && !st; j++) { Valor chave = v_str(xstrdup(it.dicio->chaves[j])); env_set(env, s->s, chave); valor_decref(chave); st = executar(s->filhos[1], env); }
+                } else if (it.t == V_STR) {
+                    for (long long j = 0; j < utf8_len(it.s) && !st; j++) { Valor ch = v_str(utf8_char_at(it.s, j)); env_set(env, s->s, ch); valor_decref(ch); st = executar(s->filhos[1], env); }
+                } else die(s->linha, "para precisa de lista, dicionario ou texto");
+                valor_decref(it);
+                if (st) return st;
+                break;
+            }
+            case N_FUNCAO: registrar_funcao(s->s, s->params, s->nparams, s->filhos[0], env); break;
+            case N_RETORNE: retorno_valor = avaliar(s->filhos[0], env); return 1;
+            case N_TENTAR: {
+                int salvo = n_tratadores;
+                n_tratadores++;
+                if (setjmp(tratadores[salvo]) == 0) {
+                    int st = executar(s->filhos[0], env);
+                    n_tratadores = salvo;
+                    if (st) return st;
+                } else {
+                    n_tratadores = salvo;
+                    { Valor m = v_str(xstrdup(erro_msg)); env_set(env, "mensagem_erro", m); valor_decref(m); }
+                    int st = executar(s->filhos[1], env);
+                    if (st) return st;
+                }
+                break;
+            }
+            case N_IMPORTAR: {
+                Valor caminho = avaliar(s->filhos[0], env);
+                executar_import(fmt(caminho), env, s->linha);
+                valor_decref(caminho);
+                break;
+            }
+            case N_BLOCO: { int st = executar(s, env); if (st) return st; break; }
+            default: die(s->linha, "comando desconhecido");
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 8.0 (motor nativo em C)\n"); return 0; }
+    if (argc < 2) { fprintf(stderr, "Uso: propria-c arquivo.propria [argumentos...]\n"); return 1; }
+    const char *lim = getenv("PROPRIA_LIMITE_PASSOS");
+    if (lim) limite_passos = strtoll(lim, NULL, 10);
+    prog_args = argv + 2; n_prog_args = argc - 2;
+    char *src = ler_arquivo(argv[1], NULL);
+    if (!src) { fprintf(stderr, "Erro: arquivo nao encontrado: %s\n", argv[1]); return 1; }
+    lexer(src);
+    No *prog = parse_programa();
+    Env *global = env_novo(NULL);
+    char *abs = abspath_lex(argv[1]);
+    char dir[PATH_MAX]; strncpy(dir, abs, sizeof dir - 1); dir[sizeof dir - 1] = 0;
+    char *barra = strrchr(dir, '/'); if (barra) *barra = 0;
+    env_set(global, "__dir__", v_str(xstrdup(dir[0] ? dir : "/")));
+    int st = executar(prog, global);
+    if (st == 1) { fprintf(stderr, "Erro: 'retorne' fora de funcao\n"); return 1; }
+    return 0;
+}
+
+######################################################################
+# ARQUIVO: codigo-fonte-motor-c/compilar.sh (fonte do binario propria-c)
+######################################################################
+#!/bin/sh
+# Compila o motor nativo em C da Propria (v6.0).
+# Uso: ./compilar.sh   -> gera ./propria-c
+set -e
+cd "$(dirname "$0")"
+gcc -O2 -std=gnu11 -Wall -o propria-c propria.c -lm -lssl -lcrypto
+echo "Motor C compilado: motor-c/propria-c"
+./propria-c --versao

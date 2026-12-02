@@ -1,0 +1,43 @@
+# Formulario com interface grafica 100% em Propria (motor v9.1).
+# Demonstra o passo 2 da GUI: campo de texto, lista, mudar_texto,
+# valor() e temporizador - ver GUI.md.
+# Rode com o motor C numa sessao grafica (ou Xvfb):
+#   ./motor-c/propria-c apps/formulario_gui.propria
+
+funcao ao_adicionar() {
+    seja t = valor(campo_nome)
+    se tamanho(t) > 0 {
+        adicionar_item(lista_itens, t)
+        mudar_texto(campo_nome, "")
+        mostre "adicionado: " + t
+    }
+}
+
+funcao ao_escolher(item) {
+    mostre "escolhido: " + item
+    salvar("marcador-gui2.txt", item)
+}
+
+funcao tique() {
+    contador = contador + 1
+    mudar_texto(rotulo_cont, "Segundos: " + texto(contador))
+    salvar("marcador-tempo.txt", texto(contador))
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja contador = 0
+seja tela = janela("Formulario", 460, 400)
+rotulo(tela, "Nome:", 24, 20)
+seja campo_nome = campo(tela, 24, 42, 300)
+ao_enviar(campo_nome, ao_adicionar)
+botao(tela, "Adicionar", 336, 41, ao_adicionar)
+rotulo(tela, "Itens adicionados:", 24, 88)
+seja lista_itens = lista(tela, [], 24, 108, 412, 118, ao_escolher)
+seja rotulo_cont = rotulo(tela, "Segundos: 0", 24, 244)
+botao(tela, "Fechar", 24, 280, ao_fechar)
+temporizador(1000, tique)
+mostrar(tela)
+mostre "formulario encerrado"

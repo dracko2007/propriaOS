@@ -1,0 +1,3 @@
+adicionado: manga
+escolhido: manga
+formulario encerrado

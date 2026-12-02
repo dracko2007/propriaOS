@@ -1,0 +1,34 @@
+# Teste da primitiva imagem() (motor v9.3): desenha um PNG e um
+# JPEG conhecidos, escalados, e confere que arquivo inexistente e
+# erro capturavel por tentar/erro (nao derruba o motor).
+# As imagens de teste sao geradas pelo testar-gui4.sh (PIL):
+#   teste.png - 4 quadrantes: vermelho, verde, azul, amarelo
+#   teste.jpg - metade esquerda magenta, metade direita ciano
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja tela = janela("Teste Imagem", 640, 300)
+rotulo(tela, "PNG (4 cores)", 20, 8)
+rotulo(tela, "JPEG (2 cores)", 330, 8)
+imagem(tela, "teste.png", 20, 30, 280, 180)
+imagem(tela, "teste.jpg", 330, 30, 280, 180)
+
+tentar {
+    imagem(tela, "nao-existe.png", 20, 230, 50, 30)
+    salvar("marcador-erro4.txt", "SEM ERRO - FALHA")
+} erro {
+    salvar("marcador-erro4.txt", "erro capturado")
+}
+tentar {
+    imagem(tela, "imagem_gui.propria", 20, 230, 50, 30)
+    salvar("marcador-erro4b.txt", "SEM ERRO - FALHA")
+} erro {
+    salvar("marcador-erro4b.txt", "erro capturado")
+}
+
+botao(tela, "Fechar", 20, 250, ao_fechar)
+mostre "imagens desenhadas"
+mostrar(tela)
+mostre "teste imagem encerrado"

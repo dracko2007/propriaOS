@@ -1,0 +1,14 @@
+Aparada: [Fino Premium Touch em oferta]
+Maiusculas: FINO PREMIUM
+Minusculas: fino premium
+Trocado: Shampoo 1200
+Comeca com Fino? verdadeiro
+Termina com Touch? verdadeiro
+Nome: Condicionador
+Preco + 100: 1200
+Soma dos precos: 8100
+Maior preco: 3500
+Menor preco: 1000
+Ordenados: 1000, 1100, 2500, 3500
+Invertidos: 3500, 1100, 1000, 2500
+Como texto: 8100

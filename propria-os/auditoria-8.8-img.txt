@@ -1,0 +1,2791 @@
+=== TABELA DE PARTICOES ===
+Disco: propria-os-8.8-completa.img (2147483648 bytes, 2 GiB, GPT)
+Particao    Inicio(LBA)    Fim(LBA)   Setores   Tamanho  Nome
+1                    0      546751    546752      267M  ISOHybrid (boot ISO9660)
+2                  308        3187      2880        1M  ISOHybrid1 (EFI)
+3              1306624     4194240   2887617     1410M  PROPRIA_DADOS (ext4)
+
+=== ESTRUTURA RAIZ ===
+--- Raiz da area de boot (ISO9660, nivel 1) ---
+dr-xr-xr-x    1 0        0               0 Oct 22 05:09 '/'
+-r--r--r--    1 0        0              30 Oct 22 05:09 '/.alpine-release'
+dr-xr-xr-x    1 0        0               0 Oct 22 05:09 '/apks'
+dr-xr-xr-x    1 0        0               0 Oct 22 05:09 '/boot'
+dr-xr-xr-x    1 0        0               0 Oct 22 05:09 '/efi'
+-rw-rw----    1 0        65534    386585583 Nov 28 22:27 '/propriaos.apkovl.tar.gz'
+--- Raiz da particao PROPRIA_DADOS (ext4) ---
+      2   40755 (2)      0      0    4096 28-Nov-2026 22:32 .
+      2   40755 (2)      0      0    4096 28-Nov-2026 22:32 ..
+     11   40700 (2)      0      0   16384 28-Nov-2026 22:32 lost+found
+     12   40755 (2)      0      0    4096 28-Nov-2026 18:16 .config
+     14   40755 (2)      0      0    4096 28-Nov-2026 16:44 downloads
+     15   40755 (2)      0      0    4096 28-Nov-2026 16:44 midia
+
+
+=== ARQUIVOS DO SISTEMA E CODIGO ===
+(escopo: /opt/propria, starters /etc/local.d, firewall, configs dos servicos, /etc/propria, /etc/icewm)
+==> ./opt/propria/apps/cliente_torrent.propria <==
+# Cliente qBittorrent 100% em Propria - sem ponte Python.
+# Aplica a politica de seeding 24/7 direto na Web API do qBittorrent:
+# lista os torrents, compara o ratio com a meta e pausa quem ja atingiu.
+#
+# Uso (motor C ou Python, tanto faz):
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria            # so mostra
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria aplicar    # pausa de verdade
+#
+# Configuracao por variaveis de ambiente:
+#   QBIT_URL  (padrao http://localhost:8080)
+#   QBIT_USER e QBIT_PASS (login; vazio = sem autenticacao)
+#   META_RATIO (padrao 2)
+#
+# Semeie apenas conteudo que voce tem direito de distribuir.
+
+funcao codificar(valor) {
+  seja s = texto(valor)
+  s = substituir(s, "%", "%25")
+  s = substituir(s, " ", "%20")
+  s = substituir(s, "&", "%26")
+  s = substituir(s, "=", "%3D")
+  s = substituir(s, "+", "%2B")
+  s = substituir(s, "@", "%40")
+  s = substituir(s, ":", "%3A")
+  s = substituir(s, "/", "%2F")
+  retorne s
+}
+
+funcao extrair_sid(cabecalhos) {
+  se nao tem_chave(cabecalhos, "set-cookie") {
+    retorne ""
+  }
+  seja valor = cabecalhos["set-cookie"]
+  seja partes = dividir(valor, ";")
+  retorne aparar(partes[0])
+}
+
+funcao estado_pausado(estado) {
+  retorne estado == "pausedUP" ou estado == "stoppedUP" ou estado == "pausedDL" ou estado == "stoppedDL"
+}
+
+funcao nome_do(t) {
+  se tem_chave(t, "name") {
+    retorne t["name"]
+  }
+  retorne t["nome"]
+}
+
+funcao principal() {
+  seja base = ambiente("QBIT_URL")
+  se base == "" {
+    base = "http://localhost:8080"
+  }
+  seja usuario = ambiente("QBIT_USER")
+  seja senha = ambiente("QBIT_PASS")
+  seja meta = 2
+  seja meta_texto = ambiente("META_RATIO")
+  se meta_texto != "" {
+    meta = numero(meta_texto)
+  }
+  seja aplicar = tamanho(argumentos()) > 0 e argumentos()[0] == "aplicar"
+
+  mostre "qBittorrent: " + base
+  mostre "Meta de ratio: " + meta
+
+  seja cookie = ""
+  se usuario != "" {
+    seja login = requisicao("POST", base + "/api/v2/auth/login", {
+      "corpo": "username=" + codificar(usuario) + "&password=" + codificar(senha),
+      "cabecalhos": {"Content-Type": "application/x-www-form-urlencoded"}
+    })
+    se login["status"] != 200 {
+      mostre "Login falhou (HTTP " + login["status"] + ")"
+      retorne 0
+    }
+    cookie = extrair_sid(login["cabecalhos"])
+    se cookie == "" {
+      mostre "Login sem cookie de sessao - verifique usuario e senha"
+      retorne 0
+    }
+    mostre "Login ok"
+  }
+
+  seja cabecalhos = {}
+  se cookie != "" {
+    cabecalhos["Cookie"] = cookie
+  }
+  seja resposta = requisicao("GET", base + "/api/v2/torrents/info", {"cabecalhos": cabecalhos})
+  se resposta["status"] != 200 {
+    mostre "Nao consegui listar os torrents (HTTP " + resposta["status"] + ")"
+    retorne 0
+  }
+  seja torrents = de_json(resposta["corpo"])
+  seja pausados = 0
+  seja i = 0
+  enquanto i < tamanho(torrents) {
+    seja t = torrents[i]
+    seja ratio = t["ratio"]
+    seja estado = t["state"]
+    seja acao = "continuar semeando"
+    se ratio >= meta {
+      acao = "meta atingida"
+    }
+    mostre nome_do(t) + ": ratio " + ratio + " (meta " + meta + ") -> " + acao
+    se aplicar e ratio >= meta e nao estado_pausado(estado) {
+      seja parada = requisicao("POST", base + "/api/v2/torrents/stop", {
+        "corpo": "hashes=" + t["hash"],
+        "cabecalhos": {"Cookie": cookie, "Content-Type": "application/x-www-form-urlencoded"}
+      })
+      se parada["status"] == 200 {
+        mostre "  pausado."
+        pausados = pausados + 1
+      } senao {
+        mostre "  falha ao pausar (HTTP " + parada["status"] + ")"
+      }
+    }
+    i = i + 1
+  }
+  se aplicar {
+    mostre "Pausados nesta rodada: " + pausados
+  } senao {
+    mostre "Modo de teste: nada foi pausado (passe 'aplicar' para pausar de verdade)"
+  }
+  retorne 0
+}
+
+principal()
+
+==> ./opt/propria/apps/gerenciador.propria <==
+# Gerenciador Propria v5.0 - programa real de producao escrito em Propria.
+# Gera um relatorio do sistema (serve no NAS): disco, memoria, tempo ligado.
+# Uso: ./propria apps/gerenciador.propria [completo]
+seja linhas_rel = []
+adicionar(linhas_rel, "=== Relatorio do sistema ===")
+adicionar(linhas_rel, "Gerado em: " + agora())
+adicionar(linhas_rel, "Maquina: " + sistema("hostname"))
+adicionar(linhas_rel, "Tempo ligado: " + aparar(sistema("uptime")))
+adicionar(linhas_rel, "Disco raiz: " + aparar(sistema("df -h / | tail -1")))
+adicionar(linhas_rel, "Memoria: " + aparar(sistema("free -m | head -2 | tail -1")))
+
+se tamanho(argumentos()) > 0 e argumentos()[0] == "completo" {
+  adicionar(linhas_rel, "Processos ativos: " + aparar(sistema("ps | wc -l")))
+  adicionar(linhas_rel, "Usuario: " + ambiente("USER"))
+}
+
+seja catalogo = de_json(carregar("dados/catalogo.json"))
+adicionar(linhas_rel, "Produtos no catalogo da loja: " + tamanho(catalogo))
+adicionar(linhas_rel, "Valor total do catalogo: " + soma([2500, 1000, 1100, 3500]))
+
+seja texto_rel = juntar(linhas_rel, "\n")
+mostre texto_rel
+tentar {
+  se salvar("dados/relatorio.txt", texto_rel + "\n") {
+    mostre "Relatorio salvo em dados/relatorio.txt"
+  } senao {
+    mostre "ERRO ao salvar o relatorio"
+  }
+} erro {
+  mostre "Falha inesperada: " + mensagem_erro
+}
+
+==> ./opt/propria/apps/torrent.propria <==
+# App de gerenciamento de torrent - escrito na sua linguagem
+# Politica de seeding 24/7: semear ate atingir a meta de ratio,
+# respeitando o limite de upload. A ponte (gerenciador_torrent.py)
+# le estas regras e aplica no cliente torrent de verdade.
+
+funcao ratio(enviado, baixado) {
+  se baixado == 0 {
+    retorne 0
+  }
+  retorne enviado / baixado
+}
+
+funcao deve_continuar(enviado, baixado, meta) {
+  retorne ratio(enviado, baixado) < meta
+}
+
+# Configuracao
+seja meta_ratio = 2
+seja limite_upload_mbps = 10
+seja baixado_gb = 50
+seja enviado_gb = 80
+
+mostre "Meta de ratio: " + meta_ratio
+mostre "Ratio atual: " + ratio(enviado_gb, baixado_gb)
+
+se deve_continuar(enviado_gb, baixado_gb, meta_ratio) {
+  mostre "Continuar semeando 24/7"
+} senao {
+  mostre "Meta atingida - pode pausar"
+}
+
+# Quanto falta enviar ate a meta
+seja falta_gb = meta_ratio * baixado_gb - enviado_gb
+se falta_gb < 0 {
+  seja falta_gb = 0
+}
+mostre "Faltam GB ate a meta: " + falta_gb
+
+==> ./opt/propria/exemplos/arquivos.propria <==
+# Arquivos na Propria (v1.4): salvar e carregar texto
+# A loja pode guardar o catalogo e ler de volta na proxima execucao.
+seja catalogo = "Fino Premium Touch: 2500\nShampoo: 1000\nCondicionador: 1100\n"
+seja ok = salvar("dados/catalogo.txt", catalogo)
+mostre "Salvou? " + ok
+
+seja lido = carregar("dados/catalogo.txt")
+mostre "Catalogo guardado:"
+mostre lido
+
+==> ./opt/propria/exemplos/erros.propria <==
+# v1.7: tentar/erro - o programa trata o erro em vez de quebrar
+tentar {
+  seja x = 10 / 0
+  mostre "isso nao aparece"
+} erro {
+  mostre "Deu erro, mas o programa continua: " + mensagem_erro
+}
+
+tentar {
+  seja lista = [1, 2]
+  mostre "Posicao 5: " + lista[5]
+} erro {
+  mostre "Outro erro tratado: " + mensagem_erro
+}
+
+tentar {
+  mostre "Quando da certo, o bloco erro e pulado"
+} erro {
+  mostre "isso nao aparece"
+}
+
+mostre "Fim - o programa nao quebrou"
+
+==> ./opt/propria/exemplos/escopo.propria <==
+# Teste de escopo da Propria (regra da v1.6, refinada na v5.1):
+# - Bloco (se/enquanto/para) NAO cria escopo novo: seja dentro do bloco
+#   vale no escopo atual e continua valendo depois que o bloco fecha.
+# - Funcao CRIA escopo novo: seja dentro da funcao e local e nao vaza.
+# - Declarar (seja) e no escopo atual; reatribuir (sem seja) sobe a
+#   cadeia e altera a variavel no escopo onde ela foi declarada.
+seja x = 1
+se verdadeiro {
+  seja x = 2
+  seja y = 5
+}
+mostre "x depois do bloco: " + x
+mostre "y criado dentro do bloco: " + y
+funcao teste() {
+  seja x = 99
+  retorne x
+}
+mostre "dentro da funcao: " + teste()
+mostre "x global depois da funcao: " + x
+seja contador = 0
+funcao incrementar() {
+  contador = contador + 1
+}
+incrementar()
+incrementar()
+incrementar()
+mostre "contador global apos 3 reatribuicoes: " + contador
+
+==> ./opt/propria/exemplos/modulos.propria <==
+# v1.8: importar carrega outro arquivo .propria
+# O caminho e relativo ao arquivo que importa.
+importar "../modulos/util.propria"
+importar "../modulos/util.propria"
+mostre saudacao("Tadao")
+mostre "PI: " + PI
+mostre "Fino com 10% off: " + preco_com_desconto(2500, 10)
+mostre "Modulo carregado: " + vezes_carregado + " vez"
+
+tentar {
+  importar "nao_existe.propria"
+} erro {
+  mostre "Importar arquivo que nao existe: " + mensagem_erro
+}
+mostre "Fim"
+
+==> ./opt/propria/exemplos/ola.propria <==
+# Meu primeiro programa na minha linguagem
+seja nome = "Tadao"
+mostre "Ola, " + nome + "!"
+
+seja preco = 2500
+seja quantidade = 3
+mostre preco * quantidade
+
+funcao dobro(n) {
+  retorne n * 2
+}
+mostre dobro(21)
+
+funcao fatorial(n) {
+  se n <= 1 {
+    retorne 1
+  }
+  retorne n * fatorial(n - 1)
+}
+mostre fatorial(5)
+
+seja contador = 3
+enquanto contador > 0 {
+  mostre contador
+  seja contador = contador - 1
+}
+mostre "Fim!"
+
+==> ./opt/propria/exemplos/pergunta.propria <==
+# Exemplo novo da v1.1: pergunta e responde
+seja nome = leia("Qual o seu nome? ")
+mostre "Ola, " + nome + "!"
+mostre "Seja bem-vindo a sua linguagem."
+
+==> ./opt/propria/exemplos/texto_listas.propria <==
+# v1.9: biblioteca padrao de texto e listas
+seja frase = "  Fino Premium Touch em oferta  "
+mostre "Aparada: [" + aparar(frase) + "]"
+mostre "Maiusculas: " + maiusculas("fino premium")
+mostre "Minusculas: " + minusculas("FINO PREMIUM")
+mostre "Trocado: " + substituir("Shampoo 1000", "1000", "1200")
+mostre "Comeca com Fino? " + comeca_com("Fino Premium", "Fino")
+mostre "Termina com Touch? " + termina_com("Fino Touch", "Touch")
+
+# Linha de dados separada por ";" vira campos, e o preco vira numero
+seja campos = dividir("Condicionador;1100", ";")
+mostre "Nome: " + campos[0]
+mostre "Preco + 100: " + (numero(campos[1]) + 100)
+
+seja precos = [2500, 1000, 1100, 3500]
+mostre "Soma dos precos: " + soma(precos)
+mostre "Maior preco: " + maior(precos)
+mostre "Menor preco: " + menor(precos)
+mostre "Ordenados: " + juntar(ordenar(precos), ", ")
+mostre "Invertidos: " + juntar(inverter(precos), ", ")
+mostre "Como texto: " + texto(8100)
+
+==> ./opt/propria/modulos/util.propria <==
+# Modulo de utilidades (v1.8): funcoes e valores reusaveis
+seja PI = 3.14
+seja vezes_carregado = 1
+
+funcao saudacao(nome) {
+  retorne "Ola, " + nome + "!"
+}
+
+funcao preco_com_desconto(preco, porcentagem) {
+  retorne preco - preco * porcentagem / 100
+}
+
+==> ./opt/propria/modulos/sistema_os.propria <==
+# ============================================================
+# sistema_os.propria - modulo de sistema do Propria OS
+# Funcoes para servicos (OpenRC), rede e disco usando
+# executar_cmd (lista de argumentos, sem shell) em vez de
+# sistema("...") - sem risco de injecao via texto externo.
+# Uso: importar "../modulos/sistema_os.propria"
+# ============================================================
+
+funcao servico_status(nome) {
+  retorne executar_cmd(["rc-service", nome, "status"])
+}
+
+funcao servico_iniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "start"])
+}
+
+funcao servico_parar(nome) {
+  retorne executar_cmd(["rc-service", nome, "stop"])
+}
+
+funcao servico_reiniciar(nome) {
+  retorne executar_cmd(["rc-service", nome, "restart"])
+}
+
+funcao servicos_lista() {
+  retorne executar_cmd(["rc-status"])
+}
+
+funcao rede_enderecos() {
+  retorne executar_cmd(["ip", "addr", "show"])
+}
+
+funcao disco_uso() {
+  retorne executar_cmd(["df", "-h"])
+}
+
+funcao memoria_info() {
+  retorne executar_cmd(["free"])
+}
+
+funcao tempo_ligado() {
+  retorne executar_cmd(["uptime"])
+}
+
+funcao apps_status() {
+  retorne executar_cmd(["netstat", "-tln"])
+}
+
+==> ./opt/propria/sistema/propria_os.propria <==
+# ============================================================
+# Propria OS - o shell do sistema, escrito em Propria.
+# Roda sobre o kernel Linux (Alpine) na maquina virtual / NAS.
+# O iniciar.sh abre este programa direto no console (tty1 e
+# serial). Comandos: ajuda, versao, ola, torrents, webui,
+# sistema, servicos, apps, discos, backup, vpn, conectar,
+# rede, agora, eco, limpar, sair, desligar.
+# ============================================================
+
+importar "../modulos/sistema_os.propria"
+
+funcao resto_depois(linha, n) {
+  seja r = ""
+  seja i = n
+  enquanto i < tamanho(linha) {
+    r = r + linha[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao mostrar_ajuda() {
+  mostre "Comandos do Propria OS:"
+  mostre "  ajuda     - mostra esta lista"
+  mostre "  versao    - versao do sistema"
+  mostre "  ola       - roda o programa de demonstracao"
+  mostre "  webui     - painel web do NAS no navegador (porta 8082)"
+  mostre "  torrents  - mostra a politica de seeding 24/7"
+  mostre "  sistema   - relatorio do sistema (CPU, memoria, disco)"
+  mostre "  servicos  - lista os servicos do sistema (OpenRC)"
+  mostre "  apps      - portas dos apps do NAS (torrent, FTP, SMB, midia)"
+  mostre "  discos    - discos do sistema e saude (SMART)"
+  mostre "  backup    - salva um backup da configuracao no disco de dados"
+  mostre "  vpn       - estado da VPN (Tailscale, acesso de fora de casa)"
+  mostre "  conectar  - vincula a VPN a sua conta Tailscale"
+  mostre "  rede      - enderecos de rede"
+  mostre "  agora     - data e hora"
+  mostre "  eco texto - repete o texto"
+  mostre "  limpar    - limpa a tela"
+  mostre "  sair      - reinicia o shell do Propria OS"
+  mostre "  desligar  - desliga a maquina"
+  retorne 0
+}
+
+mostre "=============================================="
+mostre "   Propria OS 8.8"
+mostre "   Kernel Linux + linguagem Propria"
+mostre "   Digite 'ajuda' para ver os comandos."
+mostre "=============================================="
+
+funcao processar(linha) {
+  seja tratado = falso
+  se linha == "" {
+    tratado = verdadeiro
+  }
+  se nao tratado {
+    se linha == "ajuda" {
+      mostrar_ajuda()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "versao" {
+      mostre "Propria OS 8.8 - motor Propria 8.1 (nativo em C) sobre kernel Linux"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "agora" {
+      mostre agora()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ola" {
+      mostre sistema("./propria-c exemplos/ola.propria")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "webui" {
+      mostre "Painel web do NAS: http://IP-DESTA-MAQUINA:8082 (usuario: admin)"
+      mostre rede_enderecos()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "torrents" {
+      mostre sistema("./propria-c apps/torrent.propria")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sistema" {
+      mostre sistema("./propria-c apps/gerenciador.propria")
+      mostre carregar("dados/relatorio.txt")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "servicos" {
+      mostre servicos_lista()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "apps" {
+      mostre "Apps do NAS ouvindo nas portas:"
+      mostre apps_status()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "discos" {
+      mostre sistema("cat /proc/partitions | grep -vE 'ram|loop'")
+      mostre sistema("for d in /dev/sda /dev/sdb /dev/sdc /dev/nvme0n1; do [ -b $d ] && smartctl -H $d | grep -i health; done")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "backup" {
+      mostre sistema("tar -czf /opt/propria/dados/backup-$(date +%F).tar.gz -C /opt/propria/dados .config && echo feito")
+      mostre "Backup da configuracao salvo no disco de dados (backup-AAAA-MM-DD.tar.gz)."
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "vpn" {
+      mostre sistema("tailscale status")
+      mostre "Sem conexao? Use o comando 'conectar' para vincular a sua conta."
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "conectar" {
+      mostre sistema("nohup tailscale up > /opt/propria/dados/.config/tailscale-login.txt 2>&1 & echo iniciado")
+      mostre "Abra o arquivo tailscale-login.txt (pelo painel web ou FTP):"
+      mostre "ele tem o link para entrar na sua conta Tailscale e autorizar este NAS."
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "rede" {
+      mostre rede_enderecos()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "limpar" {
+      mostre sistema("clear")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "eco ") {
+      mostre resto_depois(linha, 4)
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sair" {
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "desligar" {
+      mostre "Desligando o Propria OS..."
+      sistema("poweroff")
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    mostre "Comando desconhecido: " + linha + " (digite 'ajuda')"
+  }
+}
+
+seja rodando = verdadeiro
+enquanto rodando {
+  seja linha = aparar(leia("propria> "))
+  tentar {
+    processar(linha)
+  } erro {
+    mostre "Erro: " + mensagem_erro
+  }
+}
+mostre "Ate logo!"
+
+==> ./opt/propria/motor.propria <==
+# ============================================================
+# motor.propria - a Propria escrita em Propria (v8.0)
+# Um interpretador completo da linguagem, escrito na propria
+# linguagem: le um arquivo .propria e executa. Roda sobre
+# qualquer motor hospedeiro (Python ou C); o programa convidado
+# nao sabe a diferenca.
+# Uso: propria motor.propria programa.propria [argumentos...]
+# ============================================================
+
+seja CR = de_json("\"\\r\"")
+seja ESTADO = {"erro": "", "tem_retorno": falso, "retorno": 0, "importados": [], "dir_atual": "", "args": []}
+seja PARSE = {"toks": [], "pos": 0}
+seja PALAVRAS = ["seja", "mostre", "se", "senao", "enquanto", "funcao", "retorne", "verdadeiro", "falso", "e", "ou", "nao", "para", "em", "tentar", "erro", "importar"]
+
+funcao nada() {
+}
+
+funcao falhar(msg) {
+  ESTADO["erro"] = msg
+  seja vazio = []
+  retorne vazio[0]
+}
+
+funcao eh_digito(c) {
+  retorne contem("0123456789", c)
+}
+
+funcao eh_letra(c) {
+  retorne contem("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c)
+}
+
+funcao prefixo(txt, n) {
+  seja r = ""
+  seja i = 0
+  enquanto i < n {
+    r = r + txt[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao diretorio_de(caminho) {
+  seja ultimo = -1
+  seja i = 0
+  enquanto i < tamanho(caminho) {
+    se caminho[i] == "/" {
+      ultimo = i
+    }
+    i = i + 1
+  }
+  se ultimo < 0 {
+    retorne ""
+  }
+  retorne prefixo(caminho, ultimo)
+}
+
+# ---------------- Lexer ----------------
+
+funcao tokenizar(fonte) {
+  seja toks = []
+  seja i = 0
+  seja linha = 1
+  seja n = tamanho(fonte)
+  enquanto i < n {
+    seja c = fonte[i]
+    seja feito = falso
+    se c == "\n" {
+      linha = linha + 1
+      i = i + 1
+      feito = verdadeiro
+    }
+    se nao feito {
+      se c == " " ou c == "\t" ou c == CR {
+        i = i + 1
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "#" {
+        enquanto i < n e fonte[i] != "\n" {
+          i = i + 1
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "\"" {
+        i = i + 1
+        seja partes = []
+        seja fechou = falso
+        enquanto i < n e nao fechou {
+          seja ch = fonte[i]
+          se ch == "\"" {
+            fechou = verdadeiro
+            i = i + 1
+          }
+          senao {
+            se ch == "\\" e i + 1 < n {
+              seja esc = fonte[i + 1]
+              se esc == "n" {
+                adicionar(partes, "\n")
+              }
+              senao {
+                se esc == "t" {
+                  adicionar(partes, "\t")
+                }
+                senao {
+                  adicionar(partes, esc)
+                }
+              }
+              i = i + 2
+            }
+            senao {
+              se ch == "\n" {
+                linha = linha + 1
+              }
+              adicionar(partes, ch)
+              i = i + 1
+            }
+          }
+        }
+        se nao fechou {
+          falhar("linha " + linha + ": texto sem aspas de fechamento")
+        }
+        adicionar(toks, {"tipo": "TEXTO", "valor": juntar(partes, ""), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_digito(c) {
+        seja txt = ""
+        seja ponto = falso
+        seja andando = verdadeiro
+        enquanto i < n e andando {
+          seja d = fonte[i]
+          se eh_digito(d) {
+            txt = txt + d
+            i = i + 1
+          }
+          senao {
+            se d == "." e nao ponto {
+              ponto = verdadeiro
+              txt = txt + d
+              i = i + 1
+            }
+            senao {
+              andando = falso
+            }
+          }
+        }
+        adicionar(toks, {"tipo": "NUM", "valor": numero(txt), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_letra(c) {
+        seja palavra = ""
+        enquanto i < n e (eh_letra(fonte[i]) ou eh_digito(fonte[i])) {
+          palavra = palavra + fonte[i]
+          i = i + 1
+        }
+        se contem(PALAVRAS, palavra) {
+          adicionar(toks, {"tipo": "KW", "valor": palavra, "linha": linha})
+        }
+        senao {
+          adicionar(toks, {"tipo": "NOME", "valor": palavra, "linha": linha})
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      seja dois = ""
+      se i + 1 < n {
+        dois = c + fonte[i + 1]
+      }
+      se dois == "==" ou dois == "!=" ou dois == "<=" ou dois == ">=" {
+        adicionar(toks, {"tipo": "OP", "valor": dois, "linha": linha})
+        i = i + 2
+        feito = verdadeiro
+      }
+      senao {
+        se contem("+-*/%<>=(){}[],:", c) {
+          adicionar(toks, {"tipo": "OP", "valor": c, "linha": linha})
+          i = i + 1
+          feito = verdadeiro
+        }
+      }
+    }
+    se nao feito {
+      falhar("linha " + linha + ": caractere inesperado: " + c)
+    }
+  }
+  adicionar(toks, {"tipo": "FIM", "valor": "", "linha": linha})
+  retorne toks
+}
+
+# ---------------- Parser ----------------
+
+funcao espiar() {
+  retorne PARSE["toks"][PARSE["pos"]]
+}
+
+funcao consumir() {
+  seja t = espiar()
+  PARSE["pos"] = PARSE["pos"] + 1
+  retorne t
+}
+
+funcao eh_op(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "OP" e t["valor"] == v
+}
+
+funcao eh_kw(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "KW" e t["valor"] == v
+}
+
+funcao espera_op(v) {
+  se nao eh_op(v) {
+    falhar("linha " + espiar()["linha"] + ": esperado '" + v + "'")
+  }
+  consumir()
+  retorne 0
+}
+
+funcao parse_expr() {
+  retorne parse_ou()
+}
+
+funcao parse_ou() {
+  seja no = parse_e()
+  enquanto eh_kw("ou") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_e()
+    no = {"k": "ou", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_e() {
+  seja no = parse_cmp()
+  enquanto eh_kw("e") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_cmp()
+    no = {"k": "e", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_cmp() {
+  seja no = parse_soma()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e contem(["==", "!=", "<", "<=", ">", ">="], t["valor"]) {
+      consumir()
+      seja dir = parse_soma()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_soma() {
+  seja no = parse_termo()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "+" ou t["valor"] == "-") {
+      consumir()
+      seja dir = parse_termo()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_termo() {
+  seja no = parse_unario()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "*" ou t["valor"] == "/" ou t["valor"] == "%") {
+      consumir()
+      seja dir = parse_unario()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_unario() {
+  seja t = espiar()
+  se eh_kw("nao") {
+    consumir()
+    retorne {"k": "nao", "a": parse_unario(), "linha": t["linha"]}
+  }
+  se eh_op("-") {
+    consumir()
+    retorne {"k": "neg", "a": parse_unario(), "linha": t["linha"]}
+  }
+  retorne parse_atomo()
+}
+
+funcao parse_atomo() {
+  seja t = espiar()
+  seja no = nada()
+  seja ok = falso
+  se t["tipo"] == "NUM" {
+    consumir()
+    no = {"k": "num", "v": t["valor"], "linha": t["linha"]}
+    ok = verdadeiro
+  }
+  se nao ok {
+    se t["tipo"] == "TEXTO" {
+      consumir()
+      no = {"k": "txt", "v": t["valor"], "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_kw("verdadeiro") ou eh_kw("falso") {
+      consumir()
+      no = {"k": "bool", "v": t["valor"] == "verdadeiro", "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("[") {
+      consumir()
+      seja itens = []
+      se nao eh_op("]") {
+        adicionar(itens, parse_expr())
+        enquanto eh_op(",") {
+          consumir()
+          adicionar(itens, parse_expr())
+        }
+      }
+      espera_op("]")
+      no = {"k": "lista", "itens": itens, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("{") {
+      consumir()
+      seja chaves_l = []
+      seja valores = []
+      se nao eh_op("}") {
+        seja andando = verdadeiro
+        enquanto andando {
+          seja kt = espiar()
+          se kt["tipo"] != "TEXTO" e kt["tipo"] != "NOME" {
+            falhar("linha " + kt["linha"] + ": chave de dicionario inesperada")
+          }
+          consumir()
+          adicionar(chaves_l, kt["valor"])
+          espera_op(":")
+          adicionar(valores, parse_expr())
+          se eh_op(",") {
+            consumir()
+          }
+          senao {
+            andando = falso
+          }
+        }
+      }
+      espera_op("}")
+      no = {"k": "dicio", "chaves": chaves_l, "valores": valores, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se t["tipo"] == "NOME" {
+      consumir()
+      se eh_op("(") {
+        consumir()
+        seja args = []
+        se nao eh_op(")") {
+          adicionar(args, parse_expr())
+          enquanto eh_op(",") {
+            consumir()
+            adicionar(args, parse_expr())
+          }
+        }
+        espera_op(")")
+        no = {"k": "chama", "nome": t["valor"], "args": args, "linha": t["linha"]}
+      }
+      senao {
+        no = {"k": "var", "nome": t["valor"], "linha": t["linha"]}
+      }
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("(") {
+      consumir()
+      no = parse_expr()
+      espera_op(")")
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    falhar("linha " + t["linha"] + ": expressao inesperada")
+  }
+  seja seguindo = verdadeiro
+  enquanto seguindo {
+    se eh_op("[") {
+      consumir()
+      seja idx = parse_expr()
+      espera_op("]")
+      no = {"k": "indice", "base": no, "idx": idx, "linha": t["linha"]}
+    }
+    senao {
+      seguindo = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_bloco() {
+  espera_op("{")
+  seja lista = []
+  enquanto nao eh_op("}") {
+    adicionar(lista, parse_stmt())
+  }
+  espera_op("}")
+  retorne lista
+}
+
+funcao parece_atribuir_indice() {
+  seja i = PARSE["pos"] + 1
+  seja prof = 0
+  seja limite = tamanho(PARSE["toks"])
+  enquanto i < limite {
+    seja tk = PARSE["toks"][i]
+    se tk["tipo"] == "OP" e tk["valor"] == "[" {
+      prof = prof + 1
+    }
+    se tk["tipo"] == "OP" e tk["valor"] == "]" {
+      prof = prof - 1
+      se prof == 0 {
+        seja prox = PARSE["toks"][i + 1]
+        se prox["tipo"] == "OP" e prox["valor"] == "=" {
+          retorne verdadeiro
+        }
+        se nao (prox["tipo"] == "OP" e prox["valor"] == "[") {
+          retorne falso
+        }
+      }
+    }
+    i = i + 1
+  }
+  retorne falso
+}
+
+funcao parse_stmt() {
+  seja t = espiar()
+  se eh_kw("seja") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos seja")
+    }
+    espera_op("=")
+    retorne {"k": "seja", "nome": nome["valor"], "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("mostre") {
+    consumir()
+    retorne {"k": "mostre", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("se") {
+    consumir()
+    seja cond = parse_expr()
+    seja entao = parse_bloco()
+    seja senao_bloco = []
+    se eh_kw("senao") {
+      consumir()
+      senao_bloco = parse_bloco()
+    }
+    retorne {"k": "se", "cond": cond, "entao": entao, "senao": senao_bloco, "linha": t["linha"]}
+  }
+  se eh_kw("enquanto") {
+    consumir()
+    seja cond = parse_expr()
+    retorne {"k": "enquanto", "cond": cond, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("para") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos para")
+    }
+    se nao eh_kw("em") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'em'")
+    }
+    consumir()
+    seja iter = parse_expr()
+    retorne {"k": "para", "nome": nome["valor"], "iter": iter, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("funcao") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome da funcao")
+    }
+    espera_op("(")
+    seja params = []
+    se nao eh_op(")") {
+      seja andando = verdadeiro
+      enquanto andando {
+        seja p = consumir()
+        se p["tipo"] != "NOME" {
+          falhar("linha " + p["linha"] + ": esperado parametro")
+        }
+        adicionar(params, p["valor"])
+        se eh_op(",") {
+          consumir()
+        }
+        senao {
+          andando = falso
+        }
+      }
+    }
+    espera_op(")")
+    retorne {"k": "funcao", "nome": nome["valor"], "params": params, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("retorne") {
+    consumir()
+    retorne {"k": "retorne", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("tentar") {
+    consumir()
+    seja tentativa = parse_bloco()
+    se nao eh_kw("erro") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'erro' apos bloco tentar")
+    }
+    consumir()
+    retorne {"k": "tentar", "tentativa": tentativa, "erro": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("importar") {
+    consumir()
+    retorne {"k": "importar", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se t["tipo"] == "NOME" {
+    seja prox = PARSE["toks"][PARSE["pos"] + 1]
+    se prox["tipo"] == "OP" e prox["valor"] == "=" {
+      consumir()
+      consumir()
+      retorne {"k": "atribuir", "nome": t["valor"], "expr": parse_expr(), "linha": t["linha"]}
+    }
+    se prox["tipo"] == "OP" e prox["valor"] == "[" {
+      se parece_atribuir_indice() {
+        seja alvo = parse_atomo()
+        espera_op("=")
+        retorne {"k": "atribuir_indice", "alvo": alvo, "expr": parse_expr(), "linha": t["linha"]}
+      }
+    }
+  }
+  retorne {"k": "expr", "expr": parse_expr(), "linha": t["linha"]}
+}
+
+funcao parse_programa() {
+  seja lista = []
+  enquanto espiar()["tipo"] != "FIM" {
+    adicionar(lista, parse_stmt())
+  }
+  retorne lista
+}
+
+# ---------------- Ambientes (escopo) ----------------
+
+funcao novo_env(pai) {
+  retorne {"vars": {}, "pai": pai}
+}
+
+funcao env_tem(env, nome) {
+  se tem_chave(env["vars"], nome) {
+    retorne verdadeiro
+  }
+  se env["pai"] == falso {
+    retorne falso
+  }
+  retorne env_tem(env["pai"], nome)
+}
+
+funcao env_obter(env, nome, linha) {
+  se tem_chave(env["vars"], nome) {
+    retorne env["vars"][nome]
+  }
+  se env["pai"] == falso {
+    falhar("linha " + linha + ": variavel nao definida: " + nome)
+  }
+  retorne env_obter(env["pai"], nome, linha)
+}
+
+funcao env_definir(env, nome, valor) {
+  env["vars"][nome] = valor
+  retorne 0
+}
+
+funcao env_atribuir(env, nome, valor) {
+  se tem_chave(env["vars"], nome) {
+    env["vars"][nome] = valor
+  }
+  senao {
+    se env["pai"] == falso {
+      env["vars"][nome] = valor
+    }
+    senao {
+      env_atribuir(env["pai"], nome, valor)
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Avaliacao ----------------
+
+funcao verdade(v) {
+  se v {
+    retorne verdadeiro
+  }
+  retorne falso
+}
+
+funcao eh_funcao(v) {
+  tentar {
+    retorne v["__funcao__"] == verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao eh_dicio(v) {
+  tentar {
+    seja ks = chaves(v)
+    retorne verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao traduzir_erro_host(msg, linha) {
+  seja texto_erro = msg
+  se comeca_com(texto_erro, "linha ") {
+    seja partes = dividir(texto_erro, ": ")
+    se tamanho(partes) > 1 {
+      seja resto = []
+      seja i = 1
+      enquanto i < tamanho(partes) {
+        adicionar(resto, partes[i])
+        i = i + 1
+      }
+      texto_erro = juntar(resto, ": ")
+    }
+  }
+  falhar("linha " + linha + ": " + texto_erro)
+}
+
+funcao aplicar_bin_guest(op, x, y, linha) {
+  se op == "+" {
+    retorne x + y
+  }
+  se op == "-" {
+    retorne x - y
+  }
+  se op == "*" {
+    retorne x * y
+  }
+  se op == "/" {
+    se y == 0 {
+      falhar("linha " + linha + ": divisao por zero")
+    }
+    retorne x / y
+  }
+  se op == "%" {
+    se y == 0 {
+      falhar("linha " + linha + ": resto de divisao por zero")
+    }
+    retorne x % y
+  }
+  se op == "==" {
+    retorne x == y
+  }
+  se op == "!=" {
+    retorne x != y
+  }
+  se op == "<" {
+    retorne x < y
+  }
+  se op == "<=" {
+    retorne x <= y
+  }
+  se op == ">" {
+    retorne x > y
+  }
+  se op == ">=" {
+    retorne x >= y
+  }
+  falhar("linha " + linha + ": operacao desconhecida: " + op)
+}
+
+funcao aplicar_indice_guest(base, idx, linha) {
+  tentar {
+    retorne base[idx]
+  }
+  erro {
+    traduzir_erro_host(mensagem_erro, linha)
+  }
+}
+
+funcao avaliar(no, env) {
+  seja k = no["k"]
+  se k == "num" {
+    retorne no["v"]
+  }
+  se k == "txt" {
+    retorne no["v"]
+  }
+  se k == "bool" {
+    retorne no["v"]
+  }
+  se k == "var" {
+    retorne env_obter(env, no["nome"], no["linha"])
+  }
+  se k == "neg" {
+    retorne -avaliar(no["a"], env)
+  }
+  se k == "nao" {
+    retorne nao verdade(avaliar(no["a"], env))
+  }
+  se k == "bin" {
+    seja x = avaliar(no["a"], env)
+    seja y = avaliar(no["b"], env)
+    retorne aplicar_bin_guest(no["op"], x, y, no["linha"])
+  }
+  se k == "e" {
+    se nao verdade(avaliar(no["a"], env)) {
+      retorne falso
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "ou" {
+    se verdade(avaliar(no["a"], env)) {
+      retorne verdadeiro
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "lista" {
+    seja l = []
+    seja i = 0
+    enquanto i < tamanho(no["itens"]) {
+      adicionar(l, avaliar(no["itens"][i], env))
+      i = i + 1
+    }
+    retorne l
+  }
+  se k == "dicio" {
+    seja d = {}
+    seja i = 0
+    enquanto i < tamanho(no["chaves"]) {
+      d[no["chaves"][i]] = avaliar(no["valores"][i], env)
+      i = i + 1
+    }
+    retorne d
+  }
+  se k == "indice" {
+    seja base = avaliar(no["base"], env)
+    seja idx = avaliar(no["idx"], env)
+    retorne aplicar_indice_guest(base, idx, no["linha"])
+  }
+  se k == "chama" {
+    seja args = []
+    seja i = 0
+    enquanto i < tamanho(no["args"]) {
+      adicionar(args, avaliar(no["args"][i], env))
+      i = i + 1
+    }
+    retorne chamar(no["nome"], args, env, no["linha"])
+  }
+  falhar("linha " + no["linha"] + ": expressao desconhecida")
+}
+
+funcao chamar(nome, args, env, linha) {
+  se env_tem(env, nome) {
+    seja v = env_obter(env, nome, linha)
+    se eh_funcao(v) {
+      retorne chamar_guest(v, args, linha)
+    }
+    falhar("linha " + linha + ": '" + nome + "' nao e uma funcao")
+  }
+  retorne chamar_nativa(nome, args, linha)
+}
+
+funcao chamar_guest(f, args, linha) {
+  se tamanho(args) != tamanho(f["params"]) {
+    falhar("linha " + linha + ": numero de argumentos incorreto")
+  }
+  seja local = novo_env(f["ambiente"])
+  seja i = 0
+  enquanto i < tamanho(args) {
+    env_definir(local, f["params"][i], args[i])
+    i = i + 1
+  }
+  seja salvo_tem = ESTADO["tem_retorno"]
+  seja salvo_val = ESTADO["retorno"]
+  ESTADO["tem_retorno"] = falso
+  executar_bloco(f["corpo"], local)
+  seja resultado = nada()
+  se ESTADO["tem_retorno"] {
+    resultado = ESTADO["retorno"]
+  }
+  ESTADO["tem_retorno"] = salvo_tem
+  ESTADO["retorno"] = salvo_val
+  retorne resultado
+}
+
+funcao chamar_nativa(nome, args, linha) {
+  se nome == "leia" {
+    se tamanho(args) > 0 {
+      retorne leia(args[0])
+    }
+    retorne leia()
+  }
+  se nome == "tamanho" {
+    retorne tamanho(args[0])
+  }
+  se nome == "adicionar" {
+    retorne adicionar(args[0], args[1])
+  }
+  se nome == "contem" {
+    retorne contem(args[0], args[1])
+  }
+  se nome == "juntar" {
+    retorne juntar(args[0], args[1])
+  }
+  se nome == "linhas" {
+    retorne linhas(args[0])
+  }
+  se nome == "salvar" {
+    retorne salvar(args[0], args[1])
+  }
+  se nome == "carregar" {
+    retorne carregar(args[0])
+  }
+  se nome == "dividir" {
+    retorne dividir(args[0], args[1])
+  }
+  se nome == "substituir" {
+    retorne substituir(args[0], args[1], args[2])
+  }
+  se nome == "maiusculas" {
+    retorne maiusculas(args[0])
+  }
+  se nome == "minusculas" {
+    retorne minusculas(args[0])
+  }
+  se nome == "aparar" {
+    retorne aparar(args[0])
+  }
+  se nome == "comeca_com" {
+    retorne comeca_com(args[0], args[1])
+  }
+  se nome == "termina_com" {
+    retorne termina_com(args[0], args[1])
+  }
+  se nome == "ordenar" {
+    retorne ordenar(args[0])
+  }
+  se nome == "inverter" {
+    retorne inverter(args[0])
+  }
+  se nome == "soma" {
+    retorne soma(args[0])
+  }
+  se nome == "maior" {
+    retorne maior(args[0])
+  }
+  se nome == "menor" {
+    retorne menor(args[0])
+  }
+  se nome == "texto" {
+    retorne texto(args[0])
+  }
+  se nome == "numero" {
+    retorne numero(args[0])
+  }
+  se nome == "para_json" {
+    retorne para_json(args[0])
+  }
+  se nome == "de_json" {
+    retorne de_json(args[0])
+  }
+  se nome == "chaves" {
+    retorne chaves(args[0])
+  }
+  se nome == "valores" {
+    retorne valores(args[0])
+  }
+  se nome == "tem_chave" {
+    retorne tem_chave(args[0], args[1])
+  }
+  se nome == "apagar" {
+    retorne apagar(args[0], args[1])
+  }
+  se nome == "remover" {
+    retorne remover(args[0], args[1])
+  }
+  se nome == "sistema" {
+    retorne sistema(args[0])
+  }
+  se nome == "executar_cmd" {
+    retorne executar_cmd(args[0])
+  }
+  se nome == "agora" {
+    retorne agora()
+  }
+  se nome == "argumentos" {
+    retorne ESTADO["args"]
+  }
+  se nome == "ambiente" {
+    retorne ambiente(args[0])
+  }
+  se nome == "buscar" {
+    retorne buscar(args[0])
+  }
+  se nome == "requisicao" {
+    se tamanho(args) > 2 {
+      retorne requisicao(args[0], args[1], args[2])
+    }
+    retorne requisicao(args[0], args[1], {})
+  }
+  falhar("linha " + linha + ": funcao nao definida: " + nome)
+}
+
+# ---------------- Execucao ----------------
+
+funcao executar_bloco(lista, env) {
+  seja i = 0
+  seja parar = falso
+  enquanto i < tamanho(lista) e nao parar {
+    executar_stmt(lista[i], env)
+    se ESTADO["tem_retorno"] {
+      parar = verdadeiro
+    }
+    i = i + 1
+  }
+  retorne 0
+}
+
+funcao executar_stmt(no, env) {
+  seja k = no["k"]
+  se k == "seja" {
+    env_definir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir" {
+    env_atribuir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir_indice" {
+    seja alvo = no["alvo"]
+    seja base = avaliar(alvo["base"], env)
+    seja idx = avaliar(alvo["idx"], env)
+    seja valor = avaliar(no["expr"], env)
+    tentar {
+      base[idx] = valor
+    }
+    erro {
+      traduzir_erro_host(mensagem_erro, no["linha"])
+    }
+  }
+  se k == "mostre" {
+    mostre avaliar(no["expr"], env)
+  }
+  se k == "expr" {
+    seja descarte = avaliar(no["expr"], env)
+  }
+  se k == "se" {
+    se verdade(avaliar(no["cond"], env)) {
+      executar_bloco(no["entao"], env)
+    }
+    senao {
+      executar_bloco(no["senao"], env)
+    }
+  }
+  se k == "enquanto" {
+    seja sair = falso
+    enquanto nao sair {
+      se nao verdade(avaliar(no["cond"], env)) {
+        sair = verdadeiro
+      }
+      senao {
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair = verdadeiro
+        }
+      }
+    }
+  }
+  se k == "para" {
+    seja valor = avaliar(no["iter"], env)
+    se eh_dicio(valor) {
+      para chave em chaves(valor) {
+        env_definir(env, no["nome"], chave)
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          retorne 0
+        }
+      }
+    }
+    senao {
+      seja n_it = -1
+      tentar {
+        n_it = tamanho(valor)
+      }
+      erro {
+        falhar("linha " + no["linha"] + ": para precisa de lista, dicionario ou texto")
+      }
+      seja i = 0
+      seja sair_l = falso
+      enquanto i < n_it e nao sair_l {
+        env_definir(env, no["nome"], valor[i])
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair_l = verdadeiro
+        }
+        i = i + 1
+      }
+    }
+  }
+  se k == "funcao" {
+    env_definir(env, no["nome"], {"__funcao__": verdadeiro, "params": no["params"], "corpo": no["corpo"], "ambiente": env})
+  }
+  se k == "retorne" {
+    ESTADO["retorno"] = avaliar(no["expr"], env)
+    ESTADO["tem_retorno"] = verdadeiro
+  }
+  se k == "tentar" {
+    tentar {
+      executar_bloco(no["tentativa"], env)
+    }
+    erro {
+      seja msg = mensagem_erro
+      se ESTADO["erro"] != "" {
+        msg = ESTADO["erro"]
+        ESTADO["erro"] = ""
+      }
+      env_definir(env, "mensagem_erro", msg)
+      executar_bloco(no["erro"], env)
+    }
+  }
+  se k == "importar" {
+    executar_import(avaliar(no["expr"], env), env, no["linha"])
+  }
+  retorne 0
+}
+
+funcao executar_import(caminho_txt, env, linha) {
+  seja completo = caminho_txt
+  se nao comeca_com(caminho_txt, "/") {
+    completo = ESTADO["dir_atual"] + "/" + caminho_txt
+  }
+  se contem(ESTADO["importados"], completo) {
+    retorne 0
+  }
+  adicionar(ESTADO["importados"], completo)
+  seja fonte = carregar(completo)
+  se fonte == "" {
+    falhar("linha " + linha + ": modulo nao encontrado: " + completo)
+  }
+  seja toks_salvos = PARSE["toks"]
+  seja pos_salva = PARSE["pos"]
+  PARSE["toks"] = tokenizar(fonte)
+  PARSE["pos"] = 0
+  seja prog = parse_programa()
+  PARSE["toks"] = toks_salvos
+  PARSE["pos"] = pos_salva
+  seja sub = novo_env(env)
+  env_definir(sub, "__dir__", diretorio_de(completo))
+  seja dir_salvo = ESTADO["dir_atual"]
+  ESTADO["dir_atual"] = diretorio_de(completo)
+  executar_bloco(prog, sub)
+  ESTADO["dir_atual"] = dir_salvo
+  para chave em chaves(sub["vars"]) {
+    se chave != "__dir__" {
+      env_definir(env, chave, sub["vars"][chave])
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Programa principal ----------------
+
+funcao principal() {
+  seja args_todos = argumentos()
+  se tamanho(args_todos) == 0 {
+    mostre "Uso: propria motor.propria programa.propria [argumentos...]"
+    retorne 0
+  }
+  seja caminho = args_todos[0]
+  seja resto = []
+  seja i = 1
+  enquanto i < tamanho(args_todos) {
+    adicionar(resto, args_todos[i])
+    i = i + 1
+  }
+  ESTADO["args"] = resto
+  seja dir_rel = diretorio_de(caminho)
+  se comeca_com(caminho, "/") {
+    ESTADO["dir_atual"] = dir_rel
+  }
+  senao {
+    seja pwd = sistema("pwd")
+    se dir_rel == "" {
+      ESTADO["dir_atual"] = pwd
+    }
+    senao {
+      ESTADO["dir_atual"] = pwd + "/" + dir_rel
+    }
+  }
+  seja fonte = carregar(caminho)
+  se fonte == "" {
+    mostre "Erro: arquivo nao encontrado: " + caminho
+    retorne 0
+  }
+  seja global = novo_env(falso)
+  env_definir(global, "__dir__", ESTADO["dir_atual"])
+  tentar {
+    PARSE["toks"] = tokenizar(fonte)
+    PARSE["pos"] = 0
+    seja prog = parse_programa()
+    executar_bloco(prog, global)
+    se ESTADO["tem_retorno"] {
+      mostre "Erro: 'retorne' fora de funcao"
+    }
+  }
+  erro {
+    seja msg = mensagem_erro
+    se ESTADO["erro"] != "" {
+      msg = ESTADO["erro"]
+    }
+    mostre "Erro: " + msg
+  }
+  retorne 0
+}
+
+principal()
+
+==> ./opt/propria/iniciar.sh <==
+#!/bin/sh
+# Propria OS: o console roda o shell em Propria em laco. Se o shell
+# sair (comando 'sair' ou um erro), ele simplesmente reinicia - nao ha
+# queda para shell root sem senha neste console.
+cd /opt/propria || exit 1
+clear 2>/dev/null
+while true; do
+  ./propria-c sistema/propria_os.propria
+  echo ""
+  echo "Shell Propria encerrado - reiniciando em 2 segundos..."
+  sleep 2
+  clear 2>/dev/null
+done
+
+==> ./opt/propria/propria.py <==
+#!/usr/bin/env python3
+"""Interpretador v1.4 da sua linguagem propria (nome provisorio).
+Sintaxe em portugues:
+  seja x = 10
+  mostre x + 5
+  se x > 10 { mostre "grande" } senao { mostre "pequeno" }
+  enquanto x > 0 { seja x = x - 1 }
+  funcao dobro(n) { retorne n * 2 }
+Uso: python3 propria.py exemplos/ola.propria
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime
+
+VERSAO = "8.1"
+
+KEYWORDS = {"seja","mostre","se","senao","enquanto","funcao","retorne","verdadeiro","falso","e","ou","nao","para","em","tentar","erro","importar"}
+
+
+class ContextoExecucao:
+    """Estado de UMA execucao: modulos importados, linhas dos comandos,
+    argumentos e contador de passos. Cada programa roda com o seu
+    contexto, sem vazar estado para o proximo."""
+    def __init__(self):
+        self.importados = set()
+        self.linha_de = {}
+        self.argumentos = []
+        self.passos = 0
+        try: self.limite_passos = int(os.environ.get("PROPRIA_LIMITE_PASSOS", "50000000"))
+        except ValueError: self.limite_passos = 50000000
+    def contar_passo(self):
+        self.passos += 1
+        if self.passos > self.limite_passos:
+            raise ErroPropria(f"limite de passos excedido ({self.limite_passos}) - possivel loop infinito")
+
+CTX = ContextoExecucao()
+
+def novo_contexto():
+    global CTX
+    CTX = ContextoExecucao()
+    return CTX
+
+class Token:
+    def __init__(self, kind, value, linha=1): self.kind, self.value, self.linha = kind, value, linha
+    def __repr__(self): return f"Token({self.kind},{self.value!r})"
+
+
+class ErroPropria(Exception):
+    def __init__(self, mensagem):
+        super().__init__(mensagem)
+        self.trilha = []
+
+def traduzir_erro(e):
+    msg = str(e)
+    trocas = [
+        ("division by zero", "divisao por zero"),
+        ("float division by zero", "divisao por zero"),
+        ("modulo by zero", "resto de divisao por zero"),
+        ("maximum recursion depth exceeded", "limite de recursao excedido (funcao chamando a si mesma sem fim)"),
+        ("unsupported operand type(s)", "operacao nao suportada entre esses tipos"),
+        ("list index out of range", "posicao fora da lista"),
+        ("'NoneType' object is not subscriptable", "valor vazio nao tem posicoes"),
+        ("'NoneType' object has no attribute", "valor vazio nao tem esse campo"),
+    ]
+    for de, para in trocas:
+        if de in msg: return msg.replace(de, para)
+    return msg
+
+def lexer(src):
+    toks, i, n, linha = [], 0, len(src), 1
+    while i < n:
+        c = src[i]
+        if c.isspace():
+            if c == "\n": linha += 1
+            i += 1; continue
+        if c == "#":
+            while i < n and src[i] != "\n": i += 1
+            continue
+        if c == '"':
+            j = i + 1; s = ""
+            while j < n and src[j] != '"':
+                if src[j] == "\\" and j + 1 < n:
+                    s += {"n":"\n","t":"\t",'"':'"', "\\":"\\"}.get(src[j+1], src[j+1]); j += 2
+                else:
+                    if src[j] == "\n": linha += 1
+                    s += src[j]; j += 1
+            if j >= n: raise SyntaxError(f"linha {linha}: texto sem aspas de fechamento")
+            toks.append(Token("TEXTO", s, linha)); i = j + 1; continue
+        if c.isdigit():
+            j = i; dot = False
+            while j < n and (src[j].isdigit() or (src[j] == "." and not dot)):
+                if src[j] == ".": dot = True
+                j += 1
+            txt = src[i:j]; toks.append(Token("NUMERO", float(txt) if dot else int(txt), linha)); i = j; continue
+        if c.isalpha() or c == "_":
+            j = i
+            while j < n and (src[j].isalnum() or src[j] == "_"): j += 1
+            word = src[i:j]; toks.append(Token(word.upper() if word in KEYWORDS else "NOME", word, linha)); i = j; continue
+        two = src[i:i+2]
+        if two in ("==","!=","<=",">="): toks.append(Token("OP", two, linha)); i += 2; continue
+        if c in "+-*/%<>=(){}[],:": toks.append(Token("OP", c, linha)); i += 1; continue
+        raise SyntaxError(f"linha {linha}: caractere inesperado: {c!r}")
+    toks.append(Token("FIM", None, linha))
+    return toks
+
+# AST nodes are tuples. Parser with precedence:
+# ou > e > comparacao > soma > termo > unario > chamada/atomo
+class Parser:
+    def __init__(self, toks): self.toks, self.pos = toks, 0
+    def peek(self): return self.toks[self.pos]
+    def eat(self, kind=None, value=None):
+        t = self.peek()
+        if kind and t.kind != kind: raise SyntaxError(f"linha {t.linha}: esperado {kind}, veio {t}")
+        if value and t.value != value: raise SyntaxError(f"linha {t.linha}: esperado {value}, veio {t.value}")
+        self.pos += 1; return t
+    def at_op(self, v): t = self.peek(); return t.kind == "OP" and t.value == v
+    def parse(self):
+        stmts = []
+        while self.peek().kind != "FIM": stmts.append(self.stmt())
+        return stmts
+    def block(self):
+        self.eat("OP","{"); stmts = []
+        while not self.at_op("}"): stmts.append(self.stmt())
+        self.eat("OP","}"); return stmts
+    def stmt(self):
+        linha = self.peek().linha
+        node = self.stmt_bruto()
+        CTX.linha_de[id(node)] = linha
+        return node
+    def stmt_bruto(self):
+        t = self.peek()
+        if t.kind == "SEJA":
+            self.eat(); name = self.eat("NOME").value; self.eat("OP","="); return ("seja", name, self.expr())
+        if t.kind == "MOSTRE":
+            self.eat(); return ("mostre", self.expr())
+        if t.kind == "SE":
+            self.eat(); cond = self.expr(); then = self.block()
+            other = None
+            if self.peek().kind == "SENAO": self.eat(); other = self.block()
+            return ("se", cond, then, other)
+        if t.kind == "ENQUANTO":
+            self.eat(); cond = self.expr(); return ("enquanto", cond, self.block())
+        if t.kind == "PARA":
+            self.eat(); name = self.eat("NOME").value; self.eat("EM")
+            return ("para", name, self.expr(), self.block())
+        if t.kind == "FUNCAO":
+            self.eat(); name = self.eat("NOME").value; self.eat("OP","(")
+            params = []
+            if not self.at_op(")"):
+                params.append(self.eat("NOME").value)
+                while self.at_op(","): self.eat(); params.append(self.eat("NOME").value)
+            self.eat("OP",")"); return ("funcao", name, params, self.block())
+        if t.kind == "RETORNE":
+            self.eat(); return ("retorne", self.expr())
+        if t.kind == "TENTAR":
+            self.eat(); tentativa = self.block()
+            self.eat("ERRO"); tratamento = self.block()
+            return ("tentar", tentativa, tratamento)
+        if t.kind == "IMPORTAR":
+            self.eat(); return ("importar", self.expr())
+        if t.kind == "NOME" and self.pos + 1 < len(self.toks) and self.toks[self.pos+1].kind == "OP" and self.toks[self.pos+1].value == "[":
+            # Atribuicao a um campo de dicionario/lista: produto["preco"] = 3000
+            i = self.pos + 1
+            while i < len(self.toks) and self.toks[i].kind == "OP" and self.toks[i].value == "[":
+                depth = 1; i += 1
+                while i < len(self.toks) and depth > 0:
+                    if self.toks[i].kind == "OP" and self.toks[i].value == "[": depth += 1
+                    if self.toks[i].kind == "OP" and self.toks[i].value == "]": depth -= 1
+                    i += 1
+            if i < len(self.toks) and self.toks[i].kind == "OP" and self.toks[i].value == "=":
+                alvo = self.parse_atomo(); self.eat("OP", "=")
+                return ("atribuir_indice", alvo, self.expr())
+        if t.kind == "NOME" and self.toks[self.pos+1].kind == "OP" and self.toks[self.pos+1].value == "=":
+            name = self.eat().value; self.eat("OP","="); return ("atribuir", name, self.expr())
+        return ("expr", self.expr())
+    def expr(self): return self.parse_ou()
+    def parse_ou(self):
+        node = self.parse_e()
+        while self.peek().kind == "OU": self.eat(); node = ("ou", node, self.parse_e())
+        return node
+    def parse_e(self):
+        node = self.parse_cmp()
+        while self.peek().kind == "E": self.eat(); node = ("e", node, self.parse_cmp())
+        return node
+    def parse_cmp(self):
+        node = self.parse_soma()
+        while self.peek().kind == "OP" and self.peek().value in ("==","!=","<","<=",">",">="):
+            op = self.eat().value; node = ("bin", op, node, self.parse_soma())
+        return node
+    def parse_soma(self):
+        node = self.parse_termo()
+        while self.peek().kind == "OP" and self.peek().value in ("+","-"):
+            op = self.eat().value; node = ("bin", op, node, self.parse_termo())
+        return node
+    def parse_termo(self):
+        node = self.parse_unario()
+        while self.peek().kind == "OP" and self.peek().value in ("*","/","%"):
+            op = self.eat().value; node = ("bin", op, node, self.parse_unario())
+        return node
+    def parse_unario(self):
+        if self.peek().kind == "NAO": self.eat(); return ("nao", self.parse_unario())
+        if self.at_op("-"): self.eat(); return ("neg", self.parse_unario())
+        return self.parse_atomo()
+    def parse_atomo(self):
+        t = self.peek()
+        if t.kind == "NUMERO": node = ("num", self.eat().value)
+        elif t.kind == "TEXTO": node = ("txt", self.eat().value)
+        elif t.kind == "VERDADEIRO": self.eat(); node = ("bool", True)
+        elif t.kind == "FALSO": self.eat(); node = ("bool", False)
+        elif self.at_op("["):
+            self.eat(); items = []
+            if not self.at_op("]"):
+                items.append(self.expr())
+                while self.at_op(","): self.eat(); items.append(self.expr())
+            self.eat("OP","]"); node = ("lista", items)
+        elif self.at_op("{"):
+            self.eat(); pares = []
+            if not self.at_op("}"):
+                while True:
+                    kt = self.peek()
+                    if kt.kind == "TEXTO": chave = self.eat().value
+                    elif kt.kind == "NOME": chave = self.eat().value
+                    else: raise SyntaxError(f"chave de dicionario inesperada: {kt}")
+                    self.eat("OP", ":"); pares.append((chave, self.expr()))
+                    if self.at_op(","): self.eat(); continue
+                    break
+            self.eat("OP","}"); node = ("dicio", pares)
+        elif t.kind == "NOME":
+            name = self.eat().value
+            if self.at_op("("):
+                self.eat(); args = []
+                if not self.at_op(")"):
+                    args.append(self.expr())
+                    while self.at_op(","): self.eat(); args.append(self.expr())
+                self.eat("OP",")"); node = ("chama", name, args)
+            else: node = ("var", name)
+        elif self.at_op("("):
+            self.eat(); node = self.expr(); self.eat("OP",")")
+        else:
+            raise SyntaxError(f"linha {t.linha}: expressao inesperada: {t}")
+        while self.at_op("["):
+            self.eat(); idx = self.expr(); self.eat("OP","]")
+            node = ("indice", node, idx)
+        return node
+
+class Retorno(Exception):
+    def __init__(self, value): self.value = value
+
+class Env:
+    def __init__(self, parent=None): self.vars, self.parent = {}, parent
+    def get(self, name):
+        if name in self.vars: return self.vars[name]
+        if self.parent: return self.parent.get(name)
+        raise NameError(f"variavel nao definida: {name}")
+    def set(self, name, value): self.vars[name] = value
+    def set_reassign(self, name, value):
+        """Reatribuicao (sem 'seja'): sobe a cadeia ate o escopo dono do nome."""
+        if name in self.vars: self.vars[name] = value
+        elif self.parent: self.parent.set_reassign(name, value)
+        else: self.vars[name] = value
+
+def fmt(v):
+    if v is True: return "verdadeiro"
+    if v is False: return "falso"
+    if isinstance(v, list): return "[" + ", ".join(fmt(x) for x in v) + "]"
+    if isinstance(v, dict): return "{" + ", ".join(f'"{k}": {fmt(x)}' for k, x in v.items()) + "}"
+    if isinstance(v, float) and v.is_integer(): return str(int(v))
+    return str(v)
+
+def aplicar_bin(op, x, y):
+    if op == "+" and (isinstance(x, str) or isinstance(y, str)): return fmt(x) + fmt(y)
+    return {"+": lambda: x+y, "-": lambda: x-y, "*": lambda: x*y, "/": lambda: x/y,
+            "%": lambda: x%y, "==": lambda: x==y, "!=": lambda: x!=y,
+            "<": lambda: x<y, "<=": lambda: x<=y, ">": lambda: x>y, ">=": lambda: x>=y}[op]()
+
+def avaliar(node, env, funcs):
+    k = node[0]
+    if k in ("num","txt","bool"): return node[1]
+    if k == "var": return env.get(node[1])
+    if k == "neg": return -avaliar(node[1], env, funcs)
+    if k == "nao": return not avaliar(node[1], env, funcs)
+    if k == "e": return bool(avaliar(node[1], env, funcs)) and bool(avaliar(node[2], env, funcs))
+    if k == "ou": return bool(avaliar(node[1], env, funcs)) or bool(avaliar(node[2], env, funcs))
+    if k == "bin":
+        _, op, a, b = node
+        return aplicar_bin(op, avaliar(a, env, funcs), avaliar(b, env, funcs))
+    if k == "lista": return [avaliar(x, env, funcs) for x in node[1]]
+    if k == "dicio": return {chave: avaliar(v, env, funcs) for chave, v in node[1]}
+    if k == "indice":
+        base, idx = avaliar(node[1], env, funcs), avaliar(node[2], env, funcs)
+        if isinstance(base, dict):
+            if idx not in base: raise KeyError(f"chave nao encontrada: {idx}")
+            return base[idx]
+        if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+            raise IndexError(f"posicao invalida: {idx}")
+        return base[idx]
+    if k == "chama":
+        _, name, args = node
+        vals = [avaliar(a, env, funcs) for a in args]
+        return chamar_valores(name, vals, env, funcs)
+    raise ValueError(k)
+
+def caminho_permitido(caminho):
+    """Resolve o caminho e so aceita dentro da base permitida
+    (PROPRIA_BASE_DIR ou a pasta de trabalho atual). Devolve o caminho
+    absoluto ou None se tentar escapar da base (path traversal)."""
+    base = os.environ.get("PROPRIA_BASE_DIR") or os.getcwd()
+    base = os.path.abspath(base)
+    alvo = os.path.abspath(os.path.join(base, caminho)) if not os.path.isabs(caminho) else os.path.abspath(caminho)
+    if os.path.commonpath([base, alvo]) != base: return None
+    return alvo
+
+def sistema_permitido():
+    return os.environ.get("PROPRIA_PERMITIR_SISTEMA", "1") != "0"
+
+def chamar_valores(name, vals, env, funcs):
+    """Chama uma funcao (nativa ou do usuario) com os valores ja avaliados."""
+    if name == "leia":
+        return input(fmt(vals[0]) if vals else "")
+    if name == "tamanho": return len(vals[0])
+    if name == "adicionar":
+        vals[0].append(vals[1]); return vals[0]
+    if name == "contem": return vals[1] in vals[0]
+    if name == "juntar": return fmt(vals[1]).join(fmt(x) for x in vals[0])
+    if name == "linhas": return [l for l in fmt(vals[0]).split("\n") if l != ""]
+    if name == "salvar":
+        caminho = caminho_permitido(fmt(vals[0]))
+        if caminho is None: return False
+        conteudo = fmt(vals[1])
+        try:
+            pasta = os.path.dirname(caminho)
+            if pasta: os.makedirs(pasta, exist_ok=True)
+            with open(caminho, "w", encoding="utf-8") as f: f.write(conteudo)
+            return True
+        except OSError: return False
+    if name == "carregar":
+        caminho = caminho_permitido(fmt(vals[0]))
+        if caminho is None:
+            raise PermissionError(f"caminho fora da pasta permitida: {fmt(vals[0])}")
+        try:
+            with open(caminho, encoding="utf-8") as f: return f.read()
+        except FileNotFoundError: return ""
+    if name == "dividir": return fmt(vals[0]).split(fmt(vals[1]))
+    if name == "substituir": return fmt(vals[0]).replace(fmt(vals[1]), fmt(vals[2]))
+    if name == "maiusculas": return fmt(vals[0]).upper()
+    if name == "minusculas": return fmt(vals[0]).lower()
+    if name == "aparar": return fmt(vals[0]).strip()
+    if name == "comeca_com": return fmt(vals[0]).startswith(fmt(vals[1]))
+    if name == "termina_com": return fmt(vals[0]).endswith(fmt(vals[1]))
+    if name == "ordenar": return sorted(vals[0])
+    if name == "inverter": return list(reversed(vals[0]))
+    if name == "soma": return sum(vals[0])
+    if name == "maior":
+        if not vals[0]: raise ValueError("maior() de lista vazia")
+        return max(vals[0])
+    if name == "menor":
+        if not vals[0]: raise ValueError("menor() de lista vazia")
+        return min(vals[0])
+    if name == "texto": return fmt(vals[0])
+    if name == "numero":
+        bruto = fmt(vals[0]).strip()
+        try: return float(bruto) if "." in bruto else int(bruto)
+        except ValueError: raise ValueError(f"nao e numero: {bruto}")
+    if name == "para_json": return json.dumps(vals[0], ensure_ascii=False)
+    if name == "de_json":
+        texto = fmt(vals[0])
+        if texto.strip() == "": return []
+        try: return json.loads(texto)
+        except ValueError: return []
+    # --- v4.0: sistema, tempo, argumentos, rede ---
+    if name == "sistema":
+        if not sistema_permitido():
+            raise PermissionError("sistema() desativado nesta execucao (PROPRIA_PERMITIR_SISTEMA=0)")
+        r = subprocess.run(fmt(vals[0]), shell=True, capture_output=True, text=True, timeout=120)
+        return r.stdout.rstrip("\n")
+    if name == "executar_cmd":
+        if not sistema_permitido():
+            raise PermissionError("executar_cmd() desativado nesta execucao (PROPRIA_PERMITIR_SISTEMA=0)")
+        partes = [fmt(x) for x in vals[0]]
+        if not partes: raise ValueError("executar_cmd() recebeu lista vazia")
+        r = subprocess.run(partes, shell=False, capture_output=True, text=True, timeout=120)
+        return r.stdout.rstrip("\n")
+    if name == "agora": return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    if name == "argumentos": return list(CTX.argumentos)
+    if name == "ambiente": return os.environ.get(fmt(vals[0]), "")
+    if name == "buscar":
+        req = urllib.request.Request(fmt(vals[0]), headers={"User-Agent": "Propria/" + VERSAO})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.read().decode("utf-8", errors="replace")
+    if name == "requisicao":
+        metodo, url = fmt(vals[0]).upper(), fmt(vals[1])
+        opcoes = vals[2] if len(vals) > 2 and isinstance(vals[2], dict) else {}
+        cabecalhos = {"User-Agent": "Propria/" + VERSAO}
+        if isinstance(opcoes.get("cabecalhos"), dict):
+            for k2, v2 in opcoes["cabecalhos"].items(): cabecalhos[fmt(k2)] = fmt(v2)
+        corpo = opcoes.get("corpo")
+        dados = fmt(corpo).encode("utf-8") if corpo is not None else None
+        req = urllib.request.Request(url, data=dados, headers=cabecalhos, method=metodo)
+        def cabecalhos_de(resp):
+            saida = {}
+            for chave, valor in resp.headers.items():
+                chave = chave.lower()
+                if chave in saida: saida[chave] += "\n" + valor
+                else: saida[chave] = valor
+            return saida
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return {"status": resp.status, "corpo": resp.read().decode("utf-8", errors="replace"), "cabecalhos": cabecalhos_de(resp)}
+        except urllib.error.HTTPError as e:
+            return {"status": e.code, "corpo": e.read().decode("utf-8", errors="replace"), "cabecalhos": cabecalhos_de(e)}
+    if name == "chaves": return list(vals[0].keys())
+    if name == "valores": return list(vals[0].values())
+    if name == "tem_chave": return vals[1] in vals[0]
+    if name == "apagar":
+        if isinstance(vals[0], dict):
+            vals[0].pop(vals[1], None); return vals[0]
+        if vals[1] in vals[0]: vals[0].remove(vals[1])
+        return vals[0]
+    if name == "remover":
+        if vals[1] in vals[0]: vals[0].remove(vals[1])
+        return vals[0]
+    if name not in funcs: raise NameError(f"funcao nao definida: {name}")
+    entrada = funcs[name]
+    if entrada[0] == "__vm__":
+        _, params, codigo, def_env = entrada
+        if len(vals) != len(params): raise TypeError(f"{name} espera {len(params)} argumentos, recebeu {len(vals)}")
+        local = Env(def_env)
+        for p, v in zip(params, vals): local.set(p, v)
+        return executar_codigo(codigo, local, funcs, eh_funcao=True, nome_funcao=name)
+    params, body, def_env = entrada
+    if len(vals) != len(params): raise TypeError(f"{name} espera {len(params)} argumentos, recebeu {len(vals)}")
+    local = Env(def_env)
+    for p, v in zip(params, vals): local.set(p, v)
+    try: executar(body, local, funcs)
+    except Retorno as r: return r.value
+    return None
+
+def executar(stmts, env, funcs):
+    for s in stmts:
+        CTX.contar_passo()
+        try: executar_um(s, env, funcs)
+        except (Retorno, ErroPropria): raise
+        except Exception as e:
+            ln = CTX.linha_de.get(id(s))
+            raise ErroPropria(f"linha {ln}: {traduzir_erro(e)}") if ln else ErroPropria(traduzir_erro(e))
+
+def executar_um(s, env, funcs):
+        k = s[0]
+        if k == "seja": env.set(s[1], avaliar(s[2], env, funcs))
+        elif k == "atribuir": env.set_reassign(s[1], avaliar(s[2], env, funcs))
+        elif k == "atribuir_indice":
+            _, alvo, valor = s
+            base, idx = avaliar(alvo[1], env, funcs), avaliar(alvo[2], env, funcs)
+            novo = avaliar(valor, env, funcs)
+            if isinstance(base, dict): base[idx] = novo
+            elif isinstance(base, list) and isinstance(idx, int) and 0 <= idx < len(base): base[idx] = novo
+            else: raise IndexError(f"posicao invalida: {idx}")
+        elif k == "mostre": print(fmt(avaliar(s[1], env, funcs)))
+        elif k == "expr": avaliar(s[1], env, funcs)
+        elif k == "se":
+            if avaliar(s[1], env, funcs): executar(s[2], env, funcs)
+            elif s[3]: executar(s[3], env, funcs)
+        elif k == "enquanto":
+            while avaliar(s[1], env, funcs): executar(s[2], env, funcs)
+        elif k == "para":
+            for item in avaliar(s[2], env, funcs):
+                env.set(s[1], item); executar(s[3], env, funcs)
+        elif k == "funcao": funcs[s[1]] = (s[2], s[3], env)
+        elif k == "retorne": raise Retorno(avaliar(s[1], env, funcs))
+        elif k == "tentar":
+            try: executar(s[1], env, funcs)
+            except Retorno: raise
+            except Exception as e:
+                env.set("mensagem_erro", str(e)); executar(s[2], env, funcs)
+        elif k == "importar":
+            executar_import(fmt(avaliar(s[1], env, funcs)), env, funcs, "arvore")
+
+def executar_import(caminho, env, funcs, motor):
+    if not os.path.isabs(caminho):
+        try: base = env.get("__dir__")
+        except NameError: base = os.getcwd()
+        caminho = os.path.join(base, caminho)
+    caminho = os.path.abspath(caminho)
+    if caminho in CTX.importados: return
+    if not os.path.exists(caminho):
+        raise FileNotFoundError(f"modulo nao encontrado: {caminho}")
+    CTX.importados.add(caminho)
+    with open(caminho, encoding="utf-8") as f: src = f.read()
+    sub = Env(env)
+    sub.set("__dir__", os.path.dirname(caminho))
+    if motor == "vm":
+        executar_codigo(compilar(Parser(lexer(src)).parse()), sub, funcs, eh_funcao=False)
+    else:
+        executar(Parser(lexer(src)).parse(), sub, funcs)
+    for nome, valor in sub.vars.items():
+        if nome != "__dir__": env.set(nome, valor)
+
+# ================= v3.0: compilador para bytecode + VM =================
+
+class Codigo:
+    def __init__(self): self.instrs, self.linhas = [], []
+    def emit(self, op, arg=None, linha=1):
+        self.instrs.append((op, arg)); self.linhas.append(linha)
+        return len(self.instrs) - 1
+    def patch(self, pos, arg):
+        op, _ = self.instrs[pos]; self.instrs[pos] = (op, arg)
+
+def compilar(stmts):
+    cod = Codigo()
+    for s in stmts: compilar_stmt(s, cod)
+    return cod
+
+def compilar_expr(node, cod, linha):
+    k = node[0]
+    if k in ("num", "txt", "bool"): cod.emit("CONST", node[1], linha)
+    elif k == "var": cod.emit("LOAD", node[1], linha)
+    elif k == "neg":
+        compilar_expr(node[1], cod, linha); cod.emit("NEG", None, linha)
+    elif k == "nao":
+        compilar_expr(node[1], cod, linha); cod.emit("NAO", None, linha)
+    elif k == "bin":
+        compilar_expr(node[2], cod, linha); compilar_expr(node[3], cod, linha)
+        cod.emit("BINOP", node[1], linha)
+    elif k == "e":
+        compilar_expr(node[1], cod, linha)
+        jf1 = cod.emit("JUMP_IF_FALSE", None, linha)
+        compilar_expr(node[2], cod, linha)
+        jf2 = cod.emit("JUMP_IF_FALSE", None, linha)
+        cod.emit("CONST", True, linha)
+        j = cod.emit("JUMP", None, linha)
+        alvo = len(cod.instrs); cod.emit("CONST", False, linha)
+        cod.patch(jf1, alvo); cod.patch(jf2, alvo); cod.patch(j, len(cod.instrs))
+    elif k == "ou":
+        compilar_expr(node[1], cod, linha)
+        jt1 = cod.emit("JUMP_IF_TRUE", None, linha)
+        compilar_expr(node[2], cod, linha)
+        jt2 = cod.emit("JUMP_IF_TRUE", None, linha)
+        cod.emit("CONST", False, linha)
+        j = cod.emit("JUMP", None, linha)
+        alvo = len(cod.instrs); cod.emit("CONST", True, linha)
+        cod.patch(jt1, alvo); cod.patch(jt2, alvo); cod.patch(j, len(cod.instrs))
+    elif k == "lista":
+        for item in node[1]: compilar_expr(item, cod, linha)
+        cod.emit("BUILD_LIST", len(node[1]), linha)
+    elif k == "dicio":
+        for _, v in node[1]: compilar_expr(v, cod, linha)
+        cod.emit("BUILD_DICT", tuple(chave for chave, _ in node[1]), linha)
+    elif k == "indice":
+        compilar_expr(node[1], cod, linha); compilar_expr(node[2], cod, linha)
+        cod.emit("INDEX", None, linha)
+    elif k == "chama":
+        for a in node[2]: compilar_expr(a, cod, linha)
+        cod.emit("CALL", (node[1], len(node[2])), linha)
+    else: raise ValueError(f"no nao compilavel: {k}")
+
+def compilar_stmt(s, cod):
+    linha = CTX.linha_de.get(id(s), 1)
+    k = s[0]
+    if k == "seja":
+        compilar_expr(s[2], cod, linha); cod.emit("STORE", s[1], linha)
+    elif k == "atribuir":
+        compilar_expr(s[2], cod, linha); cod.emit("STORE_ATRIBUIR", s[1], linha)
+    elif k == "atribuir_indice":
+        alvo = s[1]
+        compilar_expr(alvo[1], cod, linha); compilar_expr(alvo[2], cod, linha)
+        compilar_expr(s[2], cod, linha); cod.emit("STORE_INDEX", None, linha)
+    elif k == "mostre":
+        compilar_expr(s[1], cod, linha); cod.emit("PRINT", None, linha)
+    elif k == "expr":
+        compilar_expr(s[1], cod, linha); cod.emit("POP", None, linha)
+    elif k == "se":
+        compilar_expr(s[1], cod, linha)
+        jf = cod.emit("JUMP_IF_FALSE", None, linha)
+        for x in s[2]: compilar_stmt(x, cod)
+        if s[3]:
+            j = cod.emit("JUMP", None, linha)
+            cod.patch(jf, len(cod.instrs))
+            for x in s[3]: compilar_stmt(x, cod)
+            cod.patch(j, len(cod.instrs))
+        else:
+            cod.patch(jf, len(cod.instrs))
+    elif k == "enquanto":
+        inicio = len(cod.instrs)
+        compilar_expr(s[1], cod, linha)
+        jf = cod.emit("JUMP_IF_FALSE", None, linha)
+        for x in s[2]: compilar_stmt(x, cod)
+        cod.emit("JUMP", inicio, linha)
+        cod.patch(jf, len(cod.instrs))
+    elif k == "para":
+        compilar_expr(s[2], cod, linha)
+        cod.emit("ITER_NEW", None, linha)
+        inicio = len(cod.instrs)
+        nx = cod.emit("ITER_NEXT", [s[1], None], linha)
+        for x in s[3]: compilar_stmt(x, cod)
+        cod.emit("JUMP", inicio, linha)
+        cod.instrs[nx][1][1] = len(cod.instrs)
+    elif k == "funcao":
+        sub = Codigo()
+        for x in s[3]: compilar_stmt(x, sub)
+        cod.emit("DEF_FUNC", (s[1], s[2], sub), linha)
+    elif k == "retorne":
+        compilar_expr(s[1], cod, linha); cod.emit("RET", None, linha)
+    elif k == "tentar":
+        st = cod.emit("SETUP_TRY", None, linha)
+        for x in s[1]: compilar_stmt(x, cod)
+        cod.emit("POP_TRY", None, linha)
+        j = cod.emit("JUMP", None, linha)
+        cod.patch(st, len(cod.instrs))
+        for x in s[2]: compilar_stmt(x, cod)
+        cod.patch(j, len(cod.instrs))
+    elif k == "importar":
+        compilar_expr(s[1], cod, linha); cod.emit("IMPORT", None, linha)
+    else: raise ValueError(f"comando nao compilavel: {k}")
+
+def aplicar_indice(base, idx):
+    if isinstance(base, dict):
+        if idx not in base: raise KeyError(f"chave nao encontrada: {idx}")
+        return base[idx]
+    if isinstance(base, str):
+        if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+            raise IndexError(f"posicao invalida: {idx}")
+        return base[idx]
+    if not isinstance(idx, int) or idx < 0 or idx >= len(base):
+        raise IndexError(f"posicao invalida: {idx}")
+    return base[idx]
+
+def executar_codigo(cod, env, funcs, eh_funcao, nome_funcao="<programa>"):
+    stack, iters, trys = [], [], []
+    pc = 0
+    while pc < len(cod.instrs):
+        CTX.contar_passo()
+        op, arg = cod.instrs[pc]
+        linha = cod.linhas[pc]
+        pc += 1
+        try:
+            if op == "CONST": stack.append(arg)
+            elif op == "LOAD": stack.append(env.get(arg))
+            elif op == "STORE": env.set(arg, stack.pop())
+            elif op == "STORE_ATRIBUIR": env.set_reassign(arg, stack.pop())
+            elif op == "POP": stack.pop()
+            elif op == "PRINT": print(fmt(stack.pop()))
+            elif op == "BINOP":
+                y = stack.pop(); x = stack.pop(); stack.append(aplicar_bin(arg, x, y))
+            elif op == "NEG": stack.append(-stack.pop())
+            elif op == "NAO": stack.append(not stack.pop())
+            elif op == "JUMP": pc = arg
+            elif op == "JUMP_IF_FALSE":
+                if not stack.pop(): pc = arg
+            elif op == "JUMP_IF_TRUE":
+                if stack.pop(): pc = arg
+            elif op == "BUILD_LIST":
+                itens = stack[len(stack) - arg:] if arg else []
+                if arg: del stack[len(stack) - arg:]
+                stack.append(list(itens))
+            elif op == "BUILD_DICT":
+                n = len(arg)
+                vals = stack[len(stack) - n:] if n else []
+                if n: del stack[len(stack) - n:]
+                stack.append(dict(zip(arg, vals)))
+            elif op == "INDEX":
+                idx = stack.pop(); base = stack.pop(); stack.append(aplicar_indice(base, idx))
+            elif op == "STORE_INDEX":
+                valor = stack.pop(); idx = stack.pop(); base = stack.pop()
+                if isinstance(base, dict): base[idx] = valor
+                elif isinstance(base, list) and isinstance(idx, int) and 0 <= idx < len(base): base[idx] = valor
+                else: raise IndexError(f"posicao invalida: {idx}")
+            elif op == "CALL":
+                nome, argc = arg
+                vals = stack[len(stack) - argc:] if argc else []
+                if argc: del stack[len(stack) - argc:]
+                stack.append(chamar_valores(nome, list(vals), env, funcs))
+            elif op == "DEF_FUNC":
+                nome, params, sub = arg
+                funcs[nome] = ("__vm__", params, sub, env)
+            elif op == "RET":
+                valor = stack.pop()
+                if eh_funcao: return valor
+                raise Retorno(valor)
+            elif op == "SETUP_TRY": trys.append((arg, len(stack)))
+            elif op == "POP_TRY": trys.pop()
+            elif op == "ITER_NEW": iters.append(iter(stack.pop()))
+            elif op == "ITER_NEXT":
+                nome_var, destino = arg
+                try: valor = next(iters[-1])
+                except StopIteration:
+                    iters.pop(); pc = destino; continue
+                env.set(nome_var, valor)
+            elif op == "IMPORT":
+                executar_import(fmt(stack.pop()), env, funcs, "vm")
+            else: raise ValueError(f"instrucao desconhecida: {op}")
+        except Retorno: raise
+        except Exception as e:
+            if trys:
+                destino, tam = trys.pop()
+                del stack[tam:]
+                env.set("mensagem_erro", str(e) if isinstance(e, ErroPropria) else f"linha {linha}: {traduzir_erro(e)}")
+                pc = destino
+                continue
+            if isinstance(e, ErroPropria):
+                e.trilha.append((nome_funcao, linha))
+                raise
+            novo = ErroPropria(f"linha {linha}: {traduzir_erro(e)}")
+            novo.trilha.append((nome_funcao, linha))
+            raise novo
+    return None
+
+def rodar(src, env, funcs):
+    executar(Parser(lexer(src)).parse(), env, funcs)
+
+def rodar_vm(src, env, funcs):
+    executar_codigo(compilar(Parser(lexer(src)).parse()), env, funcs, eh_funcao=False)
+
+def repl():
+    print(f"Propria v{VERSAO} - modo interativo. Digite 'sair' para encerrar.")
+    env, funcs = Env(), {}
+    while True:
+        try: linha = input("propria> ")
+        except (EOFError, KeyboardInterrupt): print(); break
+        if linha.strip() in ("sair", ""): 
+            if linha.strip() == "sair": break
+            continue
+        try: rodar(linha, env, funcs)
+        except Retorno: print("Erro: 'retorne' fora de funcao")
+        except Exception as e: print(f"Erro: {e}")
+
+def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "--versao":
+        print(f"Propria {VERSAO}"); return
+    novo_contexto()
+    if len(sys.argv) < 2: repl(); return
+    CTX.argumentos = sys.argv[2:]
+    with open(sys.argv[1], encoding="utf-8") as f: src = f.read()
+    env = Env(); env.set("__dir__", os.path.dirname(os.path.abspath(sys.argv[1])))
+    try:
+        if os.environ.get("PROPRIA_MOTOR") == "arvore": rodar(src, env, {})
+        else: rodar_vm(src, env, {})
+    except Retorno: print("Erro: 'retorne' fora de funcao"); sys.exit(1)
+    except ErroPropria as e:
+        print(f"Erro: {e}")
+        for nome_f, ln in e.trilha[1:]:
+            print(f"  chamado de {nome_f} (linha {ln})")
+        sys.exit(1)
+    except Exception as e: print(f"Erro: {traduzir_erro(e)}"); sys.exit(1)
+
+if __name__ == "__main__": main()
+
+==> ./etc/local.d/00-dados.start <==
+#!/bin/sh
+# Propria OS: monta o disco de dados persistente (rotulo PROPRIA_DADOS)
+DEV=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | head -n 1 | cut -d: -f1)
+if [ -n "$DEV" ]; then
+  if mount "$DEV" /opt/propria/dados 2>/dev/null; then
+    echo "Propria OS: dados persistentes montados de $DEV em /opt/propria/dados"
+  else
+    # Particao no mesmo disco do boot (imagem unica): o disco inteiro ja
+    # esta montado como midia de boot, entao a particao direta fica "busy";
+    # monta via loop com o offset da particao.
+    PART=$(basename "$DEV")
+    START=$(cat /sys/class/block/"$PART"/start 2>/dev/null)
+    DISCO=$(basename "$(dirname "$(readlink -f /sys/class/block/"$PART")")")
+    OK=""
+    if [ -n "$START" ] && [ -n "$DISCO" ] && [ "$DISCO" != "block" ]; then
+      for L in 7 6 5 4 3 2 1; do
+        if losetup -o $((START * 512)) /dev/loop$L /dev/"$DISCO" 2>/dev/null; then
+          if mount /dev/loop$L /opt/propria/dados 2>/dev/null; then
+            OK=1
+            break
+          fi
+          losetup -d /dev/loop$L 2>/dev/null
+        fi
+      done
+    fi
+    if [ -n "$OK" ]; then
+      echo "Propria OS: dados persistentes montados via loop de $DEV"
+    else
+      echo "Propria OS: FALHA ao montar o disco de dados $DEV"
+    fi
+  fi
+else
+  echo "Propria OS: nenhum disco PROPRIA_DADOS - dados em RAM (volateis)"
+fi
+
+==> ./etc/local.d/10-firewall.start <==
+#!/bin/sh
+# Rede de seguranca: o servico propria-firewall (runlevel boot) aplica
+# as regras antes da rede. Se por algum motivo a tabela nao existir,
+# aplica agora.
+if nft list table inet propria >/dev/null 2>&1; then
+  echo "Propria OS: firewall ativo (tabela inet propria)"
+else
+  modprobe nf_tables 2>/dev/null; modprobe nf_conntrack 2>/dev/null; modprobe nft_ct 2>/dev/null
+  if nft -f /etc/nftables/propria.nft 2>/dev/null; then
+    echo "Propria OS: firewall aplicado (via local.d)"
+  else
+    echo "Propria OS: AVISO - nftables indisponivel, firewall nao aplicado"
+  fi
+fi
+
+==> ./etc/local.d/05-usuarios.start <==
+#!/bin/sh
+# Propria OS: usuarios do NAS (criados no boot; /etc vive em RAM).
+# A senha do usuario nas persiste no disco de dados: se existir
+# .config/usuarios.shadow no disco, o hash de la e usado; a senha
+# padrao propria123 so vale para o primeirissimo boot. Ao desligar,
+# o 05-usuarios.stop salva o hash atual de volta no disco.
+ARQ_SENHA=/opt/propria/dados/.config/usuarios.shadow
+if ! grep -q '^nas:' /etc/passwd; then
+  adduser -D -h /opt/propria/dados -s /bin/sh nas 2>/dev/null
+  if [ -f "$ARQ_SENHA" ] && grep -q '^nas:' "$ARQ_SENHA"; then
+    LINHA=$(grep '^nas:' "$ARQ_SENHA")
+    sed -i "s|^nas:.*|$LINHA|" /etc/shadow
+    echo "Propria OS: usuario 'nas' criado com a senha salva no disco"
+  else
+    sed -i 's|^nas:[^:]*:|nas:$6$propriaos$FT2AaIAa48azY7inW08RzXd8LiqBhgm82E6hm0ILYRNwfw3e369kCbQTJj.HX66HpJIL50lO7HOgmBuc3w.RA.:|' /etc/shadow
+    echo "Propria OS: usuario FTP 'nas' criado (senha padrao propria123 - troque!)"
+  fi
+fi
+if ! grep -q '^qbit:' /etc/passwd; then
+  adduser -D -H -s /bin/sh qbit 2>/dev/null
+fi
+
+==> ./etc/local.d/20-torrent.start <==
+#!/bin/sh
+# Propria OS: qBittorrent (downloads e config no disco de dados)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile/qBittorrent/config
+if [ ! -f /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf ]; then
+  printf '[Preferences]\nDownloads\\SavePath=/opt/propria/dados/downloads/\nWebUI\\Port=8080\n' > /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf
+fi
+chown -R qbit /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile 2>/dev/null
+su qbit -c '/usr/bin/qbittorrent-nox --profile=/opt/propria/dados/.qbit-profile --webui-port=8080 >/opt/propria/dados/.qbit-profile/qbit.log 2>&1' &
+echo "Propria OS: qBittorrent iniciado (WebUI na porta 8080, senha temporaria no qbit.log do disco de dados)"
+
+==> ./etc/local.d/40-midia.start <==
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + HTTP de midia (darkhttpd)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 >/var/log/darkhttpd.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTP porta 8081"
+
+==> ./etc/local.d/30-ftp.start <==
+#!/bin/sh
+# Propria OS: servidor FTP (vsftpd)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+vsftpd /etc/vsftpd/vsftpd.conf 2>/dev/null
+echo "Propria OS: FTP iniciado na porta 21 (usuario nas)"
+
+==> ./etc/local.d/50-webui.start <==
+#!/bin/sh
+# Propria OS: painel web do NAS (File Browser) na porta 8082.
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado; painel web nao iniciou."; exit 1; }
+mkdir -p /opt/propria/dados/.config
+/usr/bin/filebrowser -d /opt/propria/dados/.config/filebrowser.db -r /opt/propria/dados -p 8082 -a 0.0.0.0 >>/opt/propria/dados/.config/webui.log 2>&1 &
+echo "Propria OS: painel web do NAS iniciado (porta 8082)."
+
+==> ./etc/local.d/60-samba.start <==
+#!/bin/sh
+# Propria OS: compartilhamento SMB (Samba) sobre o disco de dados.
+# Sem o disco montado, nao inicia (nada de compartilhar a RAM).
+mountpoint -q /opt/propria/dados || { echo "samba: disco de dados NAO montado; nao iniciado"; exit 1; }
+mkdir -p /var/run/samba /var/lib/samba/private /var/cache/samba /var/log/samba /opt/propria/dados/.config
+# Senha SMB inicial do usuario nas (so na primeira vez; o banco fica
+# no disco de dados e mudancas de senha persistem entre boots).
+if [ ! -f /opt/propria/dados/.config/passdb.tdb ]; then
+  printf 'propria123\npropria123\n' | smbpasswd -a -s nas
+fi
+smbd
+nmbd
+echo "samba iniciado (compartilhamento: \\\\PROPRIAOS\\dados)"
+
+==> ./etc/local.d/70-vpn.start <==
+#!/bin/sh
+# Propria OS: Tailscale (VPN) - acesso seguro ao NAS de qualquer lugar.
+# O estado da VPN (identidade do aparelho) fica no disco de dados.
+mountpoint -q /opt/propria/dados || { echo "vpn: disco de dados NAO montado; nao iniciado"; exit 1; }
+modprobe tun 2>/dev/null
+mkdir -p /var/run/tailscale /opt/propria/dados/.config
+tailscaled --state=/opt/propria/dados/.config/tailscaled.state --socket=/var/run/tailscale/tailscaled.sock >>/opt/propria/dados/.config/tailscale.log 2>&1 &
+echo "tailscaled iniciado (use o comando 'conectar' no shell para vincular a conta)"
+
+==> ./etc/local.d/80-ssh.start <==
+#!/bin/sh
+# Propria OS: SSH (Dropbear) na porta 22, somente rede local.
+# As chaves do servidor ficam no disco de dados (persistem).
+mountpoint -q /opt/propria/dados || { echo "ssh: disco de dados NAO montado; nao iniciado"; exit 1; }
+KD=/opt/propria/dados/.config/dropbear
+mkdir -p "$KD"
+[ -f "$KD/ed25519" ] || dropbearkey -t ed25519 -f "$KD/ed25519" >/dev/null 2>&1
+[ -f "$KD/rsa" ] || dropbearkey -t rsa -s 2048 -f "$KD/rsa" >/dev/null 2>&1
+dropbear -r "$KD/ed25519" -r "$KD/rsa" -p 22
+echo "ssh iniciado (usuario: nas)"
+
+==> ./etc/local.d/90-desktop.start <==
+#!/bin/sh
+# Propria OS 8.8: sobe a area de trabalho (Xorg + IceWM) no vt7.
+# O shell Propria continua no tty1 (Ctrl+Alt+F1); a area de trabalho
+# fica no Ctrl+Alt+F7. Se nao houver Xorg instalado, nao faz nada.
+[ -x /usr/bin/Xorg ] || { echo "desktop: Xorg nao instalado; pulando"; exit 0; }
+# Entrada (teclado/mouse/touchpad) via udev + libinput: o mdev cuida do
+# console; o udevd sobe so para a sessao grafica.
+if [ -x /usr/sbin/udevd ]; then
+  grep -q mdev /proc/sys/kernel/hotplug 2>/dev/null && \
+    echo "" > /proc/sys/kernel/hotplug
+  /usr/sbin/udevd --daemon >/dev/null 2>&1
+  /usr/bin/udevadm trigger --action=add >/dev/null 2>&1
+  /usr/bin/udevadm settle >/dev/null 2>&1
+fi
+mkdir -p /var/log /var/lib/dbus
+[ -x /usr/bin/dbus-uuidgen ] && dbus-uuidgen --ensure >/dev/null 2>&1
+nohup xinit /etc/propria/xinitrc -- /usr/bin/Xorg :0 vt7 \
+  >/var/log/desktop.log 2>&1 &
+echo "desktop iniciado no vt7 (Ctrl+Alt+F7)"
+# /etc/inittab - Propria OS
+::sysinit:/sbin/openrc sysinit
+::sysinit:/sbin/openrc boot
+::wait:/sbin/openrc default
+tty1::respawn:/opt/propria/iniciar.sh
+ttyS0::respawn:/opt/propria/iniciar.sh
+::ctrlaltdel:/sbin/reboot
+::shutdown:/sbin/openrc shutdown
+auto lo
+iface lo inet loopback
+
+auto eth0
+iface eth0 inet dhcp
+#!/sbin/openrc-run
+# Propria OS: aplica o nftables no runlevel boot, ANTES da rede subir.
+description="Firewall do Propria OS (nftables)"
+
+depend() {
+	need modules
+	before networking
+}
+
+start() {
+	ebegin "Aplicando o firewall do Propria OS"
+	modprobe nf_tables 2>/dev/null
+	modprobe nf_conntrack 2>/dev/null
+	modprobe nft_ct 2>/dev/null
+	nft -f /etc/nftables/propria.nft
+	eend $?
+}
+
+stop() {
+	ebegin "Limpando o firewall do Propria OS"
+	nft flush ruleset
+	eend $?
+}
+# Propria OS - compartilhamento SMB (Windows / Mac / Linux)
+# Compartilha o disco de dados inteiro para o usuario "nas".
+# O banco de senhas do SMB fica no disco de dados (persiste).
+[global]
+workgroup = PROPRIA
+netbios name = PROPRIAOS
+server string = Propria NAS
+security = user
+map to guest = never
+passdb backend = tdbsam:/opt/propria/dados/.config/passdb.tdb
+log file = /opt/propria/dados/.config/samba.log
+max log size = 100
+load printers = no
+printing = bsd
+printcap name = /dev/null
+disable spoolss = yes
+lock directory = /var/run/samba
+state directory = /var/lib/samba
+cache directory = /var/cache/samba
+pid directory = /var/run/samba
+socket options = TCP_NODELAY
+
+[dados]
+comment = Disco de dados do Propria NAS
+path = /opt/propria/dados
+browseable = yes
+writable = yes
+valid users = nas
+create mask = 0644
+directory mask = 0755
+# Propria OS - servidor DLNA de fotos e videos
+port=8200
+media_dir=AVP,/opt/propria/dados/midia
+friendly_name=PropriaOS Midia
+db_dir=/opt/propria/dados/.minidlna
+log_dir=/var/log
+inotify=yes
+root_container=B
+propriaos
+auth required pam_deny.so
+account required pam_deny.so
+password required pam_deny.so
+session required pam_deny.so

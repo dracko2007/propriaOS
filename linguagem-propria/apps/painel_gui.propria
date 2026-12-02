@@ -1,0 +1,21 @@
+# Painel do NAS com interface grafica 100% em Propria (motor v9.0).
+# A linguagem comanda, o motor C desenha via Xlib - ver GUI.md.
+# Rode com o motor C numa sessao grafica (ou Xvfb):
+#   ./motor-c/propria-c apps/painel_gui.propria
+
+funcao ao_ligar() {
+    mostre "clique: ligar torrent"
+    salvar("marcador-gui.txt", "torrent ligado pelo painel")
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja tela = janela("Meu NAS", 420, 300)
+rotulo(tela, "Painel do NAS - interface em Propria", 24, 24)
+rotulo(tela, "Situação: pronto", 24, 48)
+botao(tela, "Ligar torrent", 24, 80, ao_ligar)
+botao(tela, "Fechar", 24, 130, "ao_fechar")
+mostrar(tela)
+mostre "painel encerrado"

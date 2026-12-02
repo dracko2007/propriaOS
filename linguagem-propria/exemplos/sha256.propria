@@ -1,0 +1,5 @@
+# sha256(texto) - resumo SHA-256 em hexadecimal (v9.4).
+# Vetores conhecidos (FIPS 180-4): servem de prova nos motores.
+mostre sha256("")
+mostre sha256("abc")
+mostre tamanho(sha256("Propria"))

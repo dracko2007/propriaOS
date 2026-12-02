@@ -1,0 +1,25 @@
+# Teste da GUI v9.4 (Propria UX): tela(), tema(), painel() e texto
+# Xft em UTF-8 (japones + acentos). Grava marcadores com o tamanho
+# da tela e desenha uma barra marcada como painel no rodape real.
+funcao ao_fechar() {
+    fechar(barra)
+    fechar(tela)
+}
+seja t = tela()
+salvar("marcador-tela.txt", texto(t["largura"]) + "x" + texto(t["altura"]))
+tema("#203040", "#305060", "#ffffff")
+seja larg = t["largura"]
+seja alt = t["altura"]
+seja tela = janela("Teste UX", 640, 420)
+posicao(tela, (larg - 640) / 2, (alt - 420) / 2)
+rotulo(tela, "Propria UX - Configurações", 20, 20)
+rotulo(tela, "こんにちは、世界！", 20, 50)
+rotulo(tela, "Texto antialiased com acentos: ção, é, í", 20, 80)
+botao(tela, "Fechar", 20, 360, ao_fechar)
+seja barra = janela("Barra UX", larg, 40)
+painel(barra)
+posicao(barra, 0, alt - 40)
+botao(barra, "Iniciar", 8, 5, ao_fechar)
+rotulo(barra, "Barra no rodape real", 140, 13)
+mostrar(tela)
+mostre "teste ux encerrado"

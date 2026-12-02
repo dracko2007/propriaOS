@@ -1,0 +1,22 @@
+# Loja persistente (v1.5): o catalogo vive no arquivo dados/catalogo.txt
+# e nao some quando o programa fecha. Carrega, mostra, adiciona
+# um produto novo (so se ainda nao existir) e salva de volta.
+
+seja texto = carregar("dados/catalogo.txt")
+seja linhas_catalogo = linhas(texto)
+
+mostre "Produtos guardados: " + tamanho(linhas_catalogo)
+para linha em linhas_catalogo {
+  mostre "- " + linha
+}
+
+seja novo = "Sérum Facial: 1800"
+se contem(linhas_catalogo, novo) {
+  mostre "Ja existe: " + novo
+} senao {
+  adicionar(linhas_catalogo, novo)
+  seja ok = salvar("dados/catalogo.txt", juntar(linhas_catalogo, "\n") + "\n")
+  mostre "Adicionado e salvo: " + novo
+}
+
+mostre "Total de produtos agora: " + tamanho(linhas_catalogo)

@@ -1,0 +1,9 @@
+Produtos guardados: 4
+- Fino Premium Touch: 2500
+- Shampoo: 1000
+- Condicionador: 1100
+- Kit Capilar: Shampoo + Condicionador: 3500
+Ja existe (mesmo nome, preco ignorado): Kit Capilar: Shampoo + Condicionador
+Ja existe (mesmo nome, preco ignorado): Shampoo
+Nada mudou - arquivo nao foi regravado.
+Total de produtos agora: 4

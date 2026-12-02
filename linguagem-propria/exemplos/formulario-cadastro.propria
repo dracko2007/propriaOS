@@ -1,0 +1,25 @@
+# Formulario de cadastro com janela (nome, numero, endereco)
+# Motor C, numa sessao grafica (no Propria OS ou com X):
+#   ./motor-c/propria-c exemplos/formulario-cadastro.propria
+
+funcao ao_salvar() {
+    seja pessoa = {"nome": valor(campo_nome), "numero": valor(campo_numero), "endereco": valor(campo_endereco)}
+    salvar("cadastro.json", para_json(pessoa))
+    mudar_texto(rotulo_status, "Salvo: " + pessoa["nome"])
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja tela = janela("Cadastro", 460, 330)
+rotulo(tela, "Nome:", 24, 20)
+seja campo_nome = campo(tela, 24, 42, 400)
+rotulo(tela, "Numero (telefone):", 24, 84)
+seja campo_numero = campo(tela, 24, 106, 400)
+rotulo(tela, "Endereco:", 24, 148)
+seja campo_endereco = campo(tela, 24, 170, 400)
+botao(tela, "Salvar", 24, 220, ao_salvar)
+botao(tela, "Fechar", 130, 220, ao_fechar)
+seja rotulo_status = rotulo(tela, "", 24, 270)
+mostrar(tela)

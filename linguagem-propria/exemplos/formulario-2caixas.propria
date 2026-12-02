@@ -1,0 +1,34 @@
+# Formulario com DUAS caixas por linha: a pequena com o rotulo
+# ("Nome:") e a grande para digitar - lado a lado.
+# As posicoes sao em pixels: x = distancia da esquerda,
+# y = distancia do topo. A caixa grande comeca onde a pequena
+# termina: 24 (inicio) + 90 (largura da pequena) + 10 (espaco) = 124.
+
+funcao ao_salvar() {
+    seja pessoa = {"nome": valor(campo_nome), "numero": valor(campo_numero), "endereco": valor(campo_endereco)}
+    salvar("cadastro.json", para_json(pessoa))
+    mudar_texto(rotulo_status, "Salvo: " + pessoa["nome"])
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja tela = janela("Cadastro", 480, 300)
+
+seja caixa_nome = campo(tela, 24, 42, 90)
+mudar_texto(caixa_nome, "Nome:")
+seja campo_nome = campo(tela, 124, 42, 330)
+
+seja caixa_numero = campo(tela, 24, 106, 90)
+mudar_texto(caixa_numero, "Numero:")
+seja campo_numero = campo(tela, 124, 106, 330)
+
+seja caixa_endereco = campo(tela, 24, 170, 90)
+mudar_texto(caixa_endereco, "Endereco:")
+seja campo_endereco = campo(tela, 124, 170, 330)
+
+botao(tela, "Salvar", 124, 220, ao_salvar)
+botao(tela, "Fechar", 230, 220, ao_fechar)
+seja rotulo_status = rotulo(tela, "", 330, 226)
+mostrar(tela)

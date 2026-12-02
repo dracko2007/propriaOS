@@ -1,0 +1,1158 @@
+# ============================================================
+# motor.propria - a Propria escrita em Propria (v8.0)
+# Um interpretador completo da linguagem, escrito na propria
+# linguagem: le um arquivo .propria e executa. Roda sobre
+# qualquer motor hospedeiro (Python ou C); o programa convidado
+# nao sabe a diferenca.
+# Uso: propria motor.propria programa.propria [argumentos...]
+# ============================================================
+
+seja CR = de_json("\"\\r\"")
+seja ESTADO = {"erro": "", "tem_retorno": falso, "retorno": 0, "importados": [], "dir_atual": "", "args": []}
+seja PARSE = {"toks": [], "pos": 0}
+seja PALAVRAS = ["seja", "mostre", "se", "senao", "enquanto", "funcao", "retorne", "verdadeiro", "falso", "e", "ou", "nao", "para", "em", "tentar", "erro", "importar"]
+
+funcao nada() {
+}
+
+funcao falhar(msg) {
+  ESTADO["erro"] = msg
+  seja vazio = []
+  retorne vazio[0]
+}
+
+funcao eh_digito(c) {
+  retorne contem("0123456789", c)
+}
+
+funcao eh_letra(c) {
+  retorne contem("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", c)
+}
+
+funcao prefixo(txt, n) {
+  seja r = ""
+  seja i = 0
+  enquanto i < n {
+    r = r + txt[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao diretorio_de(caminho) {
+  seja ultimo = -1
+  seja i = 0
+  enquanto i < tamanho(caminho) {
+    se caminho[i] == "/" {
+      ultimo = i
+    }
+    i = i + 1
+  }
+  se ultimo < 0 {
+    retorne ""
+  }
+  retorne prefixo(caminho, ultimo)
+}
+
+# ---------------- Lexer ----------------
+
+funcao tokenizar(fonte) {
+  seja toks = []
+  seja i = 0
+  seja linha = 1
+  seja n = tamanho(fonte)
+  enquanto i < n {
+    seja c = fonte[i]
+    seja feito = falso
+    se c == "\n" {
+      linha = linha + 1
+      i = i + 1
+      feito = verdadeiro
+    }
+    se nao feito {
+      se c == " " ou c == "\t" ou c == CR {
+        i = i + 1
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "#" {
+        enquanto i < n e fonte[i] != "\n" {
+          i = i + 1
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se c == "\"" {
+        i = i + 1
+        seja partes = []
+        seja fechou = falso
+        enquanto i < n e nao fechou {
+          seja ch = fonte[i]
+          se ch == "\"" {
+            fechou = verdadeiro
+            i = i + 1
+          }
+          senao {
+            se ch == "\\" e i + 1 < n {
+              seja esc = fonte[i + 1]
+              se esc == "n" {
+                adicionar(partes, "\n")
+              }
+              senao {
+                se esc == "t" {
+                  adicionar(partes, "\t")
+                }
+                senao {
+                  adicionar(partes, esc)
+                }
+              }
+              i = i + 2
+            }
+            senao {
+              se ch == "\n" {
+                linha = linha + 1
+              }
+              adicionar(partes, ch)
+              i = i + 1
+            }
+          }
+        }
+        se nao fechou {
+          falhar("linha " + linha + ": texto sem aspas de fechamento")
+        }
+        adicionar(toks, {"tipo": "TEXTO", "valor": juntar(partes, ""), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_digito(c) {
+        seja txt = ""
+        seja ponto = falso
+        seja andando = verdadeiro
+        enquanto i < n e andando {
+          seja d = fonte[i]
+          se eh_digito(d) {
+            txt = txt + d
+            i = i + 1
+          }
+          senao {
+            se d == "." e nao ponto {
+              ponto = verdadeiro
+              txt = txt + d
+              i = i + 1
+            }
+            senao {
+              andando = falso
+            }
+          }
+        }
+        adicionar(toks, {"tipo": "NUM", "valor": numero(txt), "linha": linha})
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      se eh_letra(c) {
+        seja palavra = ""
+        enquanto i < n e (eh_letra(fonte[i]) ou eh_digito(fonte[i])) {
+          palavra = palavra + fonte[i]
+          i = i + 1
+        }
+        se contem(PALAVRAS, palavra) {
+          adicionar(toks, {"tipo": "KW", "valor": palavra, "linha": linha})
+        }
+        senao {
+          adicionar(toks, {"tipo": "NOME", "valor": palavra, "linha": linha})
+        }
+        feito = verdadeiro
+      }
+    }
+    se nao feito {
+      seja dois = ""
+      se i + 1 < n {
+        dois = c + fonte[i + 1]
+      }
+      se dois == "==" ou dois == "!=" ou dois == "<=" ou dois == ">=" {
+        adicionar(toks, {"tipo": "OP", "valor": dois, "linha": linha})
+        i = i + 2
+        feito = verdadeiro
+      }
+      senao {
+        se contem("+-*/%<>=(){}[],:", c) {
+          adicionar(toks, {"tipo": "OP", "valor": c, "linha": linha})
+          i = i + 1
+          feito = verdadeiro
+        }
+      }
+    }
+    se nao feito {
+      falhar("linha " + linha + ": caractere inesperado: " + c)
+    }
+  }
+  adicionar(toks, {"tipo": "FIM", "valor": "", "linha": linha})
+  retorne toks
+}
+
+# ---------------- Parser ----------------
+
+funcao espiar() {
+  retorne PARSE["toks"][PARSE["pos"]]
+}
+
+funcao consumir() {
+  seja t = espiar()
+  PARSE["pos"] = PARSE["pos"] + 1
+  retorne t
+}
+
+funcao eh_op(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "OP" e t["valor"] == v
+}
+
+funcao eh_kw(v) {
+  seja t = espiar()
+  retorne t["tipo"] == "KW" e t["valor"] == v
+}
+
+funcao espera_op(v) {
+  se nao eh_op(v) {
+    falhar("linha " + espiar()["linha"] + ": esperado '" + v + "'")
+  }
+  consumir()
+  retorne 0
+}
+
+funcao parse_expr() {
+  retorne parse_ou()
+}
+
+funcao parse_ou() {
+  seja no = parse_e()
+  enquanto eh_kw("ou") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_e()
+    no = {"k": "ou", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_e() {
+  seja no = parse_cmp()
+  enquanto eh_kw("e") {
+    seja linha = consumir()["linha"]
+    seja dir = parse_cmp()
+    no = {"k": "e", "a": no, "b": dir, "linha": linha}
+  }
+  retorne no
+}
+
+funcao parse_cmp() {
+  seja no = parse_soma()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e contem(["==", "!=", "<", "<=", ">", ">="], t["valor"]) {
+      consumir()
+      seja dir = parse_soma()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_soma() {
+  seja no = parse_termo()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "+" ou t["valor"] == "-") {
+      consumir()
+      seja dir = parse_termo()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_termo() {
+  seja no = parse_unario()
+  seja andando = verdadeiro
+  enquanto andando {
+    seja t = espiar()
+    se t["tipo"] == "OP" e (t["valor"] == "*" ou t["valor"] == "/" ou t["valor"] == "%") {
+      consumir()
+      seja dir = parse_unario()
+      no = {"k": "bin", "op": t["valor"], "a": no, "b": dir, "linha": t["linha"]}
+    }
+    senao {
+      andando = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_unario() {
+  seja t = espiar()
+  se eh_kw("nao") {
+    consumir()
+    retorne {"k": "nao", "a": parse_unario(), "linha": t["linha"]}
+  }
+  se eh_op("-") {
+    consumir()
+    retorne {"k": "neg", "a": parse_unario(), "linha": t["linha"]}
+  }
+  retorne parse_atomo()
+}
+
+funcao parse_atomo() {
+  seja t = espiar()
+  seja no = nada()
+  seja ok = falso
+  se t["tipo"] == "NUM" {
+    consumir()
+    no = {"k": "num", "v": t["valor"], "linha": t["linha"]}
+    ok = verdadeiro
+  }
+  se nao ok {
+    se t["tipo"] == "TEXTO" {
+      consumir()
+      no = {"k": "txt", "v": t["valor"], "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_kw("verdadeiro") ou eh_kw("falso") {
+      consumir()
+      no = {"k": "bool", "v": t["valor"] == "verdadeiro", "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("[") {
+      consumir()
+      seja itens = []
+      se nao eh_op("]") {
+        adicionar(itens, parse_expr())
+        enquanto eh_op(",") {
+          consumir()
+          adicionar(itens, parse_expr())
+        }
+      }
+      espera_op("]")
+      no = {"k": "lista", "itens": itens, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("{") {
+      consumir()
+      seja chaves_l = []
+      seja valores = []
+      se nao eh_op("}") {
+        seja andando = verdadeiro
+        enquanto andando {
+          seja kt = espiar()
+          se kt["tipo"] != "TEXTO" e kt["tipo"] != "NOME" {
+            falhar("linha " + kt["linha"] + ": chave de dicionario inesperada")
+          }
+          consumir()
+          adicionar(chaves_l, kt["valor"])
+          espera_op(":")
+          adicionar(valores, parse_expr())
+          se eh_op(",") {
+            consumir()
+          }
+          senao {
+            andando = falso
+          }
+        }
+      }
+      espera_op("}")
+      no = {"k": "dicio", "chaves": chaves_l, "valores": valores, "linha": t["linha"]}
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se t["tipo"] == "NOME" {
+      consumir()
+      se eh_op("(") {
+        consumir()
+        seja args = []
+        se nao eh_op(")") {
+          adicionar(args, parse_expr())
+          enquanto eh_op(",") {
+            consumir()
+            adicionar(args, parse_expr())
+          }
+        }
+        espera_op(")")
+        no = {"k": "chama", "nome": t["valor"], "args": args, "linha": t["linha"]}
+      }
+      senao {
+        no = {"k": "var", "nome": t["valor"], "linha": t["linha"]}
+      }
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    se eh_op("(") {
+      consumir()
+      no = parse_expr()
+      espera_op(")")
+      ok = verdadeiro
+    }
+  }
+  se nao ok {
+    falhar("linha " + t["linha"] + ": expressao inesperada")
+  }
+  seja seguindo = verdadeiro
+  enquanto seguindo {
+    se eh_op("[") {
+      consumir()
+      seja idx = parse_expr()
+      espera_op("]")
+      no = {"k": "indice", "base": no, "idx": idx, "linha": t["linha"]}
+    }
+    senao {
+      seguindo = falso
+    }
+  }
+  retorne no
+}
+
+funcao parse_bloco() {
+  espera_op("{")
+  seja lista = []
+  enquanto nao eh_op("}") {
+    adicionar(lista, parse_stmt())
+  }
+  espera_op("}")
+  retorne lista
+}
+
+funcao parece_atribuir_indice() {
+  seja i = PARSE["pos"] + 1
+  seja prof = 0
+  seja limite = tamanho(PARSE["toks"])
+  enquanto i < limite {
+    seja tk = PARSE["toks"][i]
+    se tk["tipo"] == "OP" e tk["valor"] == "[" {
+      prof = prof + 1
+    }
+    se tk["tipo"] == "OP" e tk["valor"] == "]" {
+      prof = prof - 1
+      se prof == 0 {
+        seja prox = PARSE["toks"][i + 1]
+        se prox["tipo"] == "OP" e prox["valor"] == "=" {
+          retorne verdadeiro
+        }
+        se nao (prox["tipo"] == "OP" e prox["valor"] == "[") {
+          retorne falso
+        }
+      }
+    }
+    i = i + 1
+  }
+  retorne falso
+}
+
+funcao parse_stmt() {
+  seja t = espiar()
+  se eh_kw("seja") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos seja")
+    }
+    espera_op("=")
+    retorne {"k": "seja", "nome": nome["valor"], "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("mostre") {
+    consumir()
+    retorne {"k": "mostre", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("se") {
+    consumir()
+    seja cond = parse_expr()
+    seja entao = parse_bloco()
+    seja senao_bloco = []
+    se eh_kw("senao") {
+      consumir()
+      senao_bloco = parse_bloco()
+    }
+    retorne {"k": "se", "cond": cond, "entao": entao, "senao": senao_bloco, "linha": t["linha"]}
+  }
+  se eh_kw("enquanto") {
+    consumir()
+    seja cond = parse_expr()
+    retorne {"k": "enquanto", "cond": cond, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("para") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome apos para")
+    }
+    se nao eh_kw("em") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'em'")
+    }
+    consumir()
+    seja iter = parse_expr()
+    retorne {"k": "para", "nome": nome["valor"], "iter": iter, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("funcao") {
+    consumir()
+    seja nome = consumir()
+    se nome["tipo"] != "NOME" {
+      falhar("linha " + nome["linha"] + ": esperado nome da funcao")
+    }
+    espera_op("(")
+    seja params = []
+    se nao eh_op(")") {
+      seja andando = verdadeiro
+      enquanto andando {
+        seja p = consumir()
+        se p["tipo"] != "NOME" {
+          falhar("linha " + p["linha"] + ": esperado parametro")
+        }
+        adicionar(params, p["valor"])
+        se eh_op(",") {
+          consumir()
+        }
+        senao {
+          andando = falso
+        }
+      }
+    }
+    espera_op(")")
+    retorne {"k": "funcao", "nome": nome["valor"], "params": params, "corpo": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("retorne") {
+    consumir()
+    retorne {"k": "retorne", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se eh_kw("tentar") {
+    consumir()
+    seja tentativa = parse_bloco()
+    se nao eh_kw("erro") {
+      falhar("linha " + espiar()["linha"] + ": esperado 'erro' apos bloco tentar")
+    }
+    consumir()
+    retorne {"k": "tentar", "tentativa": tentativa, "erro": parse_bloco(), "linha": t["linha"]}
+  }
+  se eh_kw("importar") {
+    consumir()
+    retorne {"k": "importar", "expr": parse_expr(), "linha": t["linha"]}
+  }
+  se t["tipo"] == "NOME" {
+    seja prox = PARSE["toks"][PARSE["pos"] + 1]
+    se prox["tipo"] == "OP" e prox["valor"] == "=" {
+      consumir()
+      consumir()
+      retorne {"k": "atribuir", "nome": t["valor"], "expr": parse_expr(), "linha": t["linha"]}
+    }
+    se prox["tipo"] == "OP" e prox["valor"] == "[" {
+      se parece_atribuir_indice() {
+        seja alvo = parse_atomo()
+        espera_op("=")
+        retorne {"k": "atribuir_indice", "alvo": alvo, "expr": parse_expr(), "linha": t["linha"]}
+      }
+    }
+  }
+  retorne {"k": "expr", "expr": parse_expr(), "linha": t["linha"]}
+}
+
+funcao parse_programa() {
+  seja lista = []
+  enquanto espiar()["tipo"] != "FIM" {
+    adicionar(lista, parse_stmt())
+  }
+  retorne lista
+}
+
+# ---------------- Ambientes (escopo) ----------------
+
+funcao novo_env(pai) {
+  retorne {"vars": {}, "pai": pai}
+}
+
+funcao env_tem(env, nome) {
+  se tem_chave(env["vars"], nome) {
+    retorne verdadeiro
+  }
+  se env["pai"] == falso {
+    retorne falso
+  }
+  retorne env_tem(env["pai"], nome)
+}
+
+funcao env_obter(env, nome, linha) {
+  se tem_chave(env["vars"], nome) {
+    retorne env["vars"][nome]
+  }
+  se env["pai"] == falso {
+    falhar("linha " + linha + ": variavel nao definida: " + nome)
+  }
+  retorne env_obter(env["pai"], nome, linha)
+}
+
+funcao env_definir(env, nome, valor) {
+  env["vars"][nome] = valor
+  retorne 0
+}
+
+funcao env_atribuir(env, nome, valor) {
+  se tem_chave(env["vars"], nome) {
+    env["vars"][nome] = valor
+  }
+  senao {
+    se env["pai"] == falso {
+      env["vars"][nome] = valor
+    }
+    senao {
+      env_atribuir(env["pai"], nome, valor)
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Avaliacao ----------------
+
+funcao verdade(v) {
+  se v {
+    retorne verdadeiro
+  }
+  retorne falso
+}
+
+funcao eh_funcao(v) {
+  tentar {
+    retorne v["__funcao__"] == verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao eh_dicio(v) {
+  tentar {
+    seja ks = chaves(v)
+    retorne verdadeiro
+  }
+  erro {
+    retorne falso
+  }
+}
+
+funcao traduzir_erro_host(msg, linha) {
+  seja texto_erro = msg
+  se comeca_com(texto_erro, "linha ") {
+    seja partes = dividir(texto_erro, ": ")
+    se tamanho(partes) > 1 {
+      seja resto = []
+      seja i = 1
+      enquanto i < tamanho(partes) {
+        adicionar(resto, partes[i])
+        i = i + 1
+      }
+      texto_erro = juntar(resto, ": ")
+    }
+  }
+  falhar("linha " + linha + ": " + texto_erro)
+}
+
+funcao aplicar_bin_guest(op, x, y, linha) {
+  se op == "+" {
+    retorne x + y
+  }
+  se op == "-" {
+    retorne x - y
+  }
+  se op == "*" {
+    retorne x * y
+  }
+  se op == "/" {
+    se y == 0 {
+      falhar("linha " + linha + ": divisao por zero")
+    }
+    retorne x / y
+  }
+  se op == "%" {
+    se y == 0 {
+      falhar("linha " + linha + ": resto de divisao por zero")
+    }
+    retorne x % y
+  }
+  se op == "==" {
+    retorne x == y
+  }
+  se op == "!=" {
+    retorne x != y
+  }
+  se op == "<" {
+    retorne x < y
+  }
+  se op == "<=" {
+    retorne x <= y
+  }
+  se op == ">" {
+    retorne x > y
+  }
+  se op == ">=" {
+    retorne x >= y
+  }
+  falhar("linha " + linha + ": operacao desconhecida: " + op)
+}
+
+funcao aplicar_indice_guest(base, idx, linha) {
+  tentar {
+    retorne base[idx]
+  }
+  erro {
+    traduzir_erro_host(mensagem_erro, linha)
+  }
+}
+
+funcao avaliar(no, env) {
+  seja k = no["k"]
+  se k == "num" {
+    retorne no["v"]
+  }
+  se k == "txt" {
+    retorne no["v"]
+  }
+  se k == "bool" {
+    retorne no["v"]
+  }
+  se k == "var" {
+    retorne env_obter(env, no["nome"], no["linha"])
+  }
+  se k == "neg" {
+    retorne -avaliar(no["a"], env)
+  }
+  se k == "nao" {
+    retorne nao verdade(avaliar(no["a"], env))
+  }
+  se k == "bin" {
+    seja x = avaliar(no["a"], env)
+    seja y = avaliar(no["b"], env)
+    retorne aplicar_bin_guest(no["op"], x, y, no["linha"])
+  }
+  se k == "e" {
+    se nao verdade(avaliar(no["a"], env)) {
+      retorne falso
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "ou" {
+    se verdade(avaliar(no["a"], env)) {
+      retorne verdadeiro
+    }
+    retorne verdade(avaliar(no["b"], env))
+  }
+  se k == "lista" {
+    seja l = []
+    seja i = 0
+    enquanto i < tamanho(no["itens"]) {
+      adicionar(l, avaliar(no["itens"][i], env))
+      i = i + 1
+    }
+    retorne l
+  }
+  se k == "dicio" {
+    seja d = {}
+    seja i = 0
+    enquanto i < tamanho(no["chaves"]) {
+      d[no["chaves"][i]] = avaliar(no["valores"][i], env)
+      i = i + 1
+    }
+    retorne d
+  }
+  se k == "indice" {
+    seja base = avaliar(no["base"], env)
+    seja idx = avaliar(no["idx"], env)
+    retorne aplicar_indice_guest(base, idx, no["linha"])
+  }
+  se k == "chama" {
+    seja args = []
+    seja i = 0
+    enquanto i < tamanho(no["args"]) {
+      adicionar(args, avaliar(no["args"][i], env))
+      i = i + 1
+    }
+    retorne chamar(no["nome"], args, env, no["linha"])
+  }
+  falhar("linha " + no["linha"] + ": expressao desconhecida")
+}
+
+funcao chamar(nome, args, env, linha) {
+  se env_tem(env, nome) {
+    seja v = env_obter(env, nome, linha)
+    se eh_funcao(v) {
+      retorne chamar_guest(v, args, linha)
+    }
+    falhar("linha " + linha + ": '" + nome + "' nao e uma funcao")
+  }
+  retorne chamar_nativa(nome, args, linha)
+}
+
+funcao chamar_guest(f, args, linha) {
+  se tamanho(args) != tamanho(f["params"]) {
+    falhar("linha " + linha + ": numero de argumentos incorreto")
+  }
+  seja local = novo_env(f["ambiente"])
+  seja i = 0
+  enquanto i < tamanho(args) {
+    env_definir(local, f["params"][i], args[i])
+    i = i + 1
+  }
+  seja salvo_tem = ESTADO["tem_retorno"]
+  seja salvo_val = ESTADO["retorno"]
+  ESTADO["tem_retorno"] = falso
+  executar_bloco(f["corpo"], local)
+  seja resultado = nada()
+  se ESTADO["tem_retorno"] {
+    resultado = ESTADO["retorno"]
+  }
+  ESTADO["tem_retorno"] = salvo_tem
+  ESTADO["retorno"] = salvo_val
+  retorne resultado
+}
+
+funcao chamar_nativa(nome, args, linha) {
+  se nome == "leia" {
+    se tamanho(args) > 0 {
+      retorne leia(args[0])
+    }
+    retorne leia()
+  }
+  se nome == "tamanho" {
+    retorne tamanho(args[0])
+  }
+  se nome == "adicionar" {
+    retorne adicionar(args[0], args[1])
+  }
+  se nome == "contem" {
+    retorne contem(args[0], args[1])
+  }
+  se nome == "juntar" {
+    retorne juntar(args[0], args[1])
+  }
+  se nome == "linhas" {
+    retorne linhas(args[0])
+  }
+  se nome == "salvar" {
+    retorne salvar(args[0], args[1])
+  }
+  se nome == "carregar" {
+    retorne carregar(args[0])
+  }
+  se nome == "dividir" {
+    retorne dividir(args[0], args[1])
+  }
+  se nome == "substituir" {
+    retorne substituir(args[0], args[1], args[2])
+  }
+  se nome == "maiusculas" {
+    retorne maiusculas(args[0])
+  }
+  se nome == "minusculas" {
+    retorne minusculas(args[0])
+  }
+  se nome == "aparar" {
+    retorne aparar(args[0])
+  }
+  se nome == "comeca_com" {
+    retorne comeca_com(args[0], args[1])
+  }
+  se nome == "termina_com" {
+    retorne termina_com(args[0], args[1])
+  }
+  se nome == "ordenar" {
+    retorne ordenar(args[0])
+  }
+  se nome == "inverter" {
+    retorne inverter(args[0])
+  }
+  se nome == "soma" {
+    retorne soma(args[0])
+  }
+  se nome == "maior" {
+    retorne maior(args[0])
+  }
+  se nome == "menor" {
+    retorne menor(args[0])
+  }
+  se nome == "texto" {
+    retorne texto(args[0])
+  }
+  se nome == "numero" {
+    retorne numero(args[0])
+  }
+  se nome == "para_json" {
+    retorne para_json(args[0])
+  }
+  se nome == "de_json" {
+    retorne de_json(args[0])
+  }
+  se nome == "chaves" {
+    retorne chaves(args[0])
+  }
+  se nome == "valores" {
+    retorne valores(args[0])
+  }
+  se nome == "tem_chave" {
+    retorne tem_chave(args[0], args[1])
+  }
+  se nome == "apagar" {
+    retorne apagar(args[0], args[1])
+  }
+  se nome == "remover" {
+    retorne remover(args[0], args[1])
+  }
+  se nome == "sistema" {
+    retorne sistema(args[0])
+  }
+  se nome == "executar_cmd" {
+    retorne executar_cmd(args[0])
+  }
+  se nome == "agora" {
+    retorne agora()
+  }
+  se nome == "argumentos" {
+    retorne ESTADO["args"]
+  }
+  se nome == "ambiente" {
+    retorne ambiente(args[0])
+  }
+  se nome == "buscar" {
+    retorne buscar(args[0])
+  }
+  se nome == "requisicao" {
+    se tamanho(args) > 2 {
+      retorne requisicao(args[0], args[1], args[2])
+    }
+    retorne requisicao(args[0], args[1], {})
+  }
+  falhar("linha " + linha + ": funcao nao definida: " + nome)
+}
+
+# ---------------- Execucao ----------------
+
+funcao executar_bloco(lista, env) {
+  seja i = 0
+  seja parar = falso
+  enquanto i < tamanho(lista) e nao parar {
+    executar_stmt(lista[i], env)
+    se ESTADO["tem_retorno"] {
+      parar = verdadeiro
+    }
+    i = i + 1
+  }
+  retorne 0
+}
+
+funcao executar_stmt(no, env) {
+  seja k = no["k"]
+  se k == "seja" {
+    env_definir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir" {
+    env_atribuir(env, no["nome"], avaliar(no["expr"], env))
+  }
+  se k == "atribuir_indice" {
+    seja alvo = no["alvo"]
+    seja base = avaliar(alvo["base"], env)
+    seja idx = avaliar(alvo["idx"], env)
+    seja valor = avaliar(no["expr"], env)
+    tentar {
+      base[idx] = valor
+    }
+    erro {
+      traduzir_erro_host(mensagem_erro, no["linha"])
+    }
+  }
+  se k == "mostre" {
+    mostre avaliar(no["expr"], env)
+  }
+  se k == "expr" {
+    seja descarte = avaliar(no["expr"], env)
+  }
+  se k == "se" {
+    se verdade(avaliar(no["cond"], env)) {
+      executar_bloco(no["entao"], env)
+    }
+    senao {
+      executar_bloco(no["senao"], env)
+    }
+  }
+  se k == "enquanto" {
+    seja sair = falso
+    enquanto nao sair {
+      se nao verdade(avaliar(no["cond"], env)) {
+        sair = verdadeiro
+      }
+      senao {
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair = verdadeiro
+        }
+      }
+    }
+  }
+  se k == "para" {
+    seja valor = avaliar(no["iter"], env)
+    se eh_dicio(valor) {
+      para chave em chaves(valor) {
+        env_definir(env, no["nome"], chave)
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          retorne 0
+        }
+      }
+    }
+    senao {
+      seja n_it = -1
+      tentar {
+        n_it = tamanho(valor)
+      }
+      erro {
+        falhar("linha " + no["linha"] + ": para precisa de lista, dicionario ou texto")
+      }
+      seja i = 0
+      seja sair_l = falso
+      enquanto i < n_it e nao sair_l {
+        env_definir(env, no["nome"], valor[i])
+        executar_bloco(no["corpo"], env)
+        se ESTADO["tem_retorno"] {
+          sair_l = verdadeiro
+        }
+        i = i + 1
+      }
+    }
+  }
+  se k == "funcao" {
+    env_definir(env, no["nome"], {"__funcao__": verdadeiro, "params": no["params"], "corpo": no["corpo"], "ambiente": env})
+  }
+  se k == "retorne" {
+    ESTADO["retorno"] = avaliar(no["expr"], env)
+    ESTADO["tem_retorno"] = verdadeiro
+  }
+  se k == "tentar" {
+    tentar {
+      executar_bloco(no["tentativa"], env)
+    }
+    erro {
+      seja msg = mensagem_erro
+      se ESTADO["erro"] != "" {
+        msg = ESTADO["erro"]
+        ESTADO["erro"] = ""
+      }
+      env_definir(env, "mensagem_erro", msg)
+      executar_bloco(no["erro"], env)
+    }
+  }
+  se k == "importar" {
+    executar_import(avaliar(no["expr"], env), env, no["linha"])
+  }
+  retorne 0
+}
+
+funcao executar_import(caminho_txt, env, linha) {
+  seja completo = caminho_txt
+  se nao comeca_com(caminho_txt, "/") {
+    completo = ESTADO["dir_atual"] + "/" + caminho_txt
+  }
+  se contem(ESTADO["importados"], completo) {
+    retorne 0
+  }
+  adicionar(ESTADO["importados"], completo)
+  seja fonte = carregar(completo)
+  se fonte == "" {
+    falhar("linha " + linha + ": modulo nao encontrado: " + completo)
+  }
+  seja toks_salvos = PARSE["toks"]
+  seja pos_salva = PARSE["pos"]
+  PARSE["toks"] = tokenizar(fonte)
+  PARSE["pos"] = 0
+  seja prog = parse_programa()
+  PARSE["toks"] = toks_salvos
+  PARSE["pos"] = pos_salva
+  seja sub = novo_env(env)
+  env_definir(sub, "__dir__", diretorio_de(completo))
+  seja dir_salvo = ESTADO["dir_atual"]
+  ESTADO["dir_atual"] = diretorio_de(completo)
+  executar_bloco(prog, sub)
+  ESTADO["dir_atual"] = dir_salvo
+  para chave em chaves(sub["vars"]) {
+    se chave != "__dir__" {
+      env_definir(env, chave, sub["vars"][chave])
+    }
+  }
+  retorne 0
+}
+
+# ---------------- Programa principal ----------------
+
+funcao principal() {
+  seja args_todos = argumentos()
+  se tamanho(args_todos) == 0 {
+    mostre "Uso: propria motor.propria programa.propria [argumentos...]"
+    retorne 0
+  }
+  seja caminho = args_todos[0]
+  seja resto = []
+  seja i = 1
+  enquanto i < tamanho(args_todos) {
+    adicionar(resto, args_todos[i])
+    i = i + 1
+  }
+  ESTADO["args"] = resto
+  seja dir_rel = diretorio_de(caminho)
+  se comeca_com(caminho, "/") {
+    ESTADO["dir_atual"] = dir_rel
+  }
+  senao {
+    seja pwd = sistema("pwd")
+    se dir_rel == "" {
+      ESTADO["dir_atual"] = pwd
+    }
+    senao {
+      ESTADO["dir_atual"] = pwd + "/" + dir_rel
+    }
+  }
+  seja fonte = carregar(caminho)
+  se fonte == "" {
+    mostre "Erro: arquivo nao encontrado: " + caminho
+    retorne 0
+  }
+  seja global = novo_env(falso)
+  env_definir(global, "__dir__", ESTADO["dir_atual"])
+  tentar {
+    PARSE["toks"] = tokenizar(fonte)
+    PARSE["pos"] = 0
+    seja prog = parse_programa()
+    executar_bloco(prog, global)
+    se ESTADO["tem_retorno"] {
+      mostre "Erro: 'retorne' fora de funcao"
+    }
+  }
+  erro {
+    seja msg = mensagem_erro
+    se ESTADO["erro"] != "" {
+      msg = ESTADO["erro"]
+    }
+    mostre "Erro: " + msg
+  }
+  retorne 0
+}
+
+principal()

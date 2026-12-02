@@ -1,0 +1,66 @@
+# Fotos e Videos - galeria da pasta dados/midia (motor v9.3).
+#
+# Grade de miniaturas com imagem() (so .png/.jpg/.jpeg; o resto e
+# ignorado). Clicar numa miniatura abre a foto grande numa janela;
+# o botao Fechar dessa janela volta para a galeria.
+#
+# LIMITE desta versao: sem rolagem - a grade mostra os primeiros
+# 12 itens (4 colunas x 3 linhas) e um rotulo diz quantos faltam.
+# Rode com cwd na raiz do Propria OS (os caminhos sao relativos:
+# dados/midia/...), como os outros apps graficos.
+
+funcao eh_foto(nome) {
+    seja n = minusculas(nome)
+    retorne termina_com(n, ".png") ou termina_com(n, ".jpg") ou termina_com(n, ".jpeg")
+}
+
+funcao ao_fechar_foto() {
+    fechar(janela_foto)
+}
+
+funcao ao_clicar_foto(caminho) {
+    janela_foto = janela("Foto", 900, 640)
+    imagem(janela_foto, caminho, 10, 10, 880, 570)
+    botao(janela_foto, "Fechar", 10, 595, ao_fechar_foto)
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja janela_foto = 0
+seja tela = janela("Fotos e Videos", 760, 620)
+rotulo(tela, "Fotos e Videos - dados/midia", 20, 14)
+
+seja saida = executar_cmd(["ls", "-1", "dados/midia"])
+seja fotos = []
+para nome em dividir(saida, "\n") {
+    seja n = aparar(nome)
+    se n != "" e eh_foto(n) {
+        adicionar(fotos, n)
+    }
+}
+
+se tamanho(fotos) == 0 {
+    rotulo(tela, "Nenhuma foto (.png/.jpg/.jpeg) em dados/midia.", 20, 60)
+}
+
+seja maximo = 12
+seja i = 0
+enquanto i < tamanho(fotos) e i < maximo {
+    seja coluna = i % 4
+    seja linha = (i - coluna) / 4
+    seja x = 20 + coluna * 182
+    seja y = 48 + linha * 168
+    imagem(tela, "dados/midia/" + fotos[i], x, y, 160, 120, ao_clicar_foto)
+    rotulo(tela, fotos[i], x, y + 128)
+    i = i + 1
+}
+se tamanho(fotos) > maximo {
+    rotulo(tela, "Mostrando " + texto(maximo) + " de " + texto(tamanho(fotos)) + " fotos - faltam " + texto(tamanho(fotos) - maximo) + " (sem rolagem nesta versao).", 20, 556)
+} senao {
+    rotulo(tela, texto(tamanho(fotos)) + " foto(s). Clique numa miniatura para ver grande.", 20, 556)
+}
+botao(tela, "Fechar", 640, 580, ao_fechar)
+mostrar(tela)
+mostre "fotos encerrado"

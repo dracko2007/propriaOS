@@ -1,0 +1,17 @@
+# Benchmark 2: textos/listas - monta 20 mil textos, ordena, busca, soma
+seja itens = []
+seja i = 0
+enquanto i < 20000 {
+  adicionar(itens, "produto-" + i + "-fino")
+  seja i = i + 1
+}
+seja ordenados = ordenar(itens)
+mostre tamanho(ordenados)
+mostre ordenados[0]
+mostre ordenados[19999]
+mostre contem(ordenados, "produto-12345-fino")
+seja total = 0
+para item em ordenados {
+  seja total = total + tamanho(item)
+}
+mostre total

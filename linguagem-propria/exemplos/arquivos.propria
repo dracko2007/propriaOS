@@ -1,0 +1,9 @@
+# Arquivos na Propria (v1.4): salvar e carregar texto
+# A loja pode guardar o catalogo e ler de volta na proxima execucao.
+seja catalogo = "Fino Premium Touch: 2500\nShampoo: 1000\nCondicionador: 1100\n"
+seja ok = salvar("dados/catalogo.txt", catalogo)
+mostre "Salvou? " + ok
+
+seja lido = carregar("dados/catalogo.txt")
+mostre "Catalogo guardado:"
+mostre lido

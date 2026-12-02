@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+# Propria OS: aplica o nftables no runlevel boot, ANTES da rede subir.
+description="Firewall do Propria OS (nftables)"
+
+depend() {
+	need modules
+	before networking
+}
+
+start() {
+	ebegin "Aplicando o firewall do Propria OS"
+	modprobe nf_tables 2>/dev/null
+	modprobe nf_conntrack 2>/dev/null
+	modprobe nft_ct 2>/dev/null
+	nft -f /etc/nftables/propria.nft
+	eend $?
+}
+
+stop() {
+	ebegin "Limpando o firewall do Propria OS"
+	nft flush ruleset
+	eend $?
+}

@@ -1,0 +1,1 @@
+{"versao": 1, "componentes": {"shell": {"versao": "9.1", "arquivo": "shell-9.1.tar.gz", "sha256": "0d07d2e29408b34820beef693c7b31f4f8b3f0891c7bcdc2cba948aec702771b"}}, "drivers": [{"pacotes": ["linux-firmware-none"], "pci": ["8086:100e"], "usb": []}]}

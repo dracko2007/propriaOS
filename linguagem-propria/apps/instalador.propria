@@ -1,0 +1,355 @@
+# Instalador grafico do Propria OS 9.1 - 100% em Propria.
+#
+# A GUI so MONTA O PLANO e acompanha o andamento: quem instala e a
+# logica em sistema/instalador/instalar.py (o mesmo caminho roda no
+# modo de teste, sem GUI). Telas em sequencia:
+#   1 boas-vindas -> 2 escolha do disco -> 3 plano de particao ->
+#   4 usuario e senha + confirmacao digitada -> 5 instalando ->
+#   6 concluido.
+#
+# Seguranca (regras do projeto):
+#   - o passo destrutivo exige a confirmacao DIGITADA do nome do
+#     disco (ex.: sdb) no campo da tela 4; o plano so nasce com
+#     confirmar_destruicao=INSTALAR + confirmacao=<disco> se o que
+#     foi digitado conferir;
+#   - a senha vai num arquivo temporario separado
+#     (instalador-senha.tmp, na RAM do live) referenciado pelo
+#     plano; a logica le e APAGA os dois arquivos no inicio - nada
+#     de senha em texto puro no disco instalado;
+#   - a senha e A senha do sistema (usuario 'nas' + 'admin'), pelo
+#     mesmo mecanismo do assistente de primeira inicializacao
+#     (aplicar-senha.sh em modo alvo): o sistema instalado ja sobe
+#     com a senha valendo e sem assistente. Multi-usuario e a
+#     Etapa 8 (edicao Server), nao isto.
+
+funcao disco_de_boot() {
+    # disco pai da particao PROPRIA_DADOS (de onde o live bootou)
+    seja cmd = "d=$(blkid | grep 'LABEL=\"PROPRIA_DADOS\"' | head -n 1 | cut -d: -f1); p=$(basename $d); basename $(dirname $(readlink -f /sys/class/block/$p))"
+    retorne aparar(executar_cmd(["/bin/sh", "-c", cmd]))
+}
+
+funcao listar_discos() {
+    # nomes de discos inteiros (sem particoes, sem loop/ram)
+    seja cmd = "for d in /sys/class/block/*; do n=$(basename $d); case $n in loop*|ram*|fd*|sr*) ;; *) [ -f $d/partition ] || echo $n ;; esac; done"
+    seja saida = executar_cmd(["/bin/sh", "-c", cmd])
+    seja nomes = []
+    seja linhas = dividir(saida, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja n = aparar(linhas[i])
+        se n != "" {
+            adicionar(nomes, n)
+        }
+        i = i + 1
+    }
+    retorne nomes
+}
+
+funcao gib_texto(disco) {
+    seja s = aparar(executar_cmd(["cat", "/sys/class/block/" + disco + "/size"]))
+    seja gib = numero(s) * 512 / 1073741824
+    retorne texto(gib)
+}
+
+funcao particoes_ext(disco) {
+    # particoes ext2/3/4 do disco: "sdb1 - 2048 MiB (ext4)"
+    seja cmd = "blkid | grep '^/dev/" + disco + "' | grep 'TYPE=\"ext'"
+    seja saida = executar_cmd(["/bin/sh", "-c", cmd])
+    seja itens = []
+    seja linhas = dividir(saida, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" {
+            seja dev = dividir(l, ":")[0]
+            seja nome = dividir(dev, "/")[2]
+            seja blocos = aparar(executar_cmd(["cat", "/sys/class/block/" + nome + "/size"]))
+            seja mib = numero(blocos) / 2048
+            adicionar(itens, nome + " - " + texto(mib) + " MiB (ext)")
+        }
+        i = i + 1
+    }
+    retorne itens
+}
+
+funcao fechar_atual() {
+    fechar(jan)
+}
+
+# ---------- tela 1: boas-vindas ----------
+funcao t1_continuar() {
+    operacao = "instalar"
+    etapa = 2
+    fechar(jan)
+}
+
+funcao t1_recuperacao() {
+    operacao = "recuperacao"
+    etapa = 2
+    fechar(jan)
+}
+
+# ---------- tela 2: disco ----------
+funcao t2_escolher(item) {
+    disco = dividir(item, " ")[0]
+    mudar_texto(rot_status, "Disco escolhido: " + item)
+}
+
+funcao t2_continuar() {
+    se disco == "" {
+        mudar_texto(rot_status, "Escolha um disco na lista primeiro.")
+    } senao {
+        se operacao == "recuperacao" {
+            etapa = 7
+        } senao {
+            etapa = 3
+        }
+        fechar(jan)
+    }
+}
+
+# ---------- tela 7: recuperacao (resgate) ----------
+funcao t7_reparar() {
+    seja conf = aparar(valor(campo_conf))
+    se conf != disco {
+        mudar_texto(rot_status7, "Digite exatamente o nome do disco (" + disco + ") para confirmar.")
+        retorne 0
+    }
+    seja linhas = []
+    adicionar(linhas, "disco=" + disco)
+    adicionar(linhas, "modo=recuperacao")
+    adicionar(linhas, "confirmacao=" + disco)
+    adicionar(linhas, "status=/tmp/instalador-status.txt")
+    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+    executar_cmd(["/bin/sh", "-c", "rm -f /tmp/instalador-status.txt; nohup python3 /opt/propria/sistema/instalador/instalar.py /opt/propria/plano-instalador.ini > /tmp/instalador.log 2>&1 &"])
+    etapa = 5
+    fechar(jan)
+    retorne 0
+}
+
+# ---------- tela 3: particao ----------
+funcao t3_livre() {
+    modo = "livre"
+    mudar_texto(rot_status3, "Modo: usar o espaco livre do disco " + disco)
+}
+
+funcao t3_encolher() {
+    modo = "encolher"
+    mudar_texto(rot_status3, "Modo: encolher a particao ext escolhida abaixo")
+}
+
+funcao t3_escolher_part(item) {
+    part_encolher = dividir(item, " ")[0]
+    part_mib = numero(dividir(item, " ")[2])
+    mudar_texto(rot_status3, "Particao a encolher: " + item)
+}
+
+funcao t3_continuar() {
+    se modo == "encolher" e part_encolher == "" {
+        mudar_texto(rot_status3, "Escolha a particao ext a encolher.")
+    } senao {
+        etapa = 4
+        fechar(jan)
+    }
+}
+
+# ---------- tela 4: senha + confirmacao ----------
+funcao t4_instalar() {
+    seja s1 = valor(campo_senha)
+    seja s2 = valor(campo_senha2)
+    seja conf = aparar(valor(campo_conf))
+    se s1 == "" {
+        mudar_texto(rot_status4, "A senha nao pode ser vazia.")
+        retorne 0
+    }
+    se s1 != s2 {
+        mudar_texto(rot_status4, "As senhas nao conferem.")
+        retorne 0
+    }
+    se conf != disco {
+        mudar_texto(rot_status4, "Digite exatamente o nome do disco (" + disco + ") para confirmar.")
+        retorne 0
+    }
+    # monta o plano (a senha vai em arquivo separado, apagado pela
+    # logica logo apos a leitura)
+    seja linhas = []
+    adicionar(linhas, "disco=" + disco)
+    adicionar(linhas, "modo=" + modo)
+    se modo == "encolher" {
+        seja novo = part_mib - 6144 - 2048
+        se novo < 1024 {
+            novo = 1024
+        }
+        adicionar(linhas, "particao_encolher=" + part_encolher)
+        adicionar(linhas, "encolher_para_mib=" + texto(novo))
+    }
+    adicionar(linhas, "confirmar_destruicao=INSTALAR")
+    adicionar(linhas, "confirmacao=" + disco)
+    adicionar(linhas, "arquivo_senha=/opt/propria/instalador-senha.tmp")
+    adicionar(linhas, "status=/tmp/instalador-status.txt")
+    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+    salvar("instalador-senha.tmp", s1 + "\n")
+    executar_cmd(["/bin/sh", "-c", "chmod 600 /opt/propria/instalador-senha.tmp; rm -f /tmp/instalador-status.txt; nohup python3 /opt/propria/sistema/instalador/instalar.py /opt/propria/plano-instalador.ini > /tmp/instalador.log 2>&1 &"])
+    etapa = 5
+    fechar(jan)
+    retorne 0
+}
+
+# ---------- tela 5: progresso ----------
+funcao t5_tique() {
+    seja st = aparar(executar_cmd(["cat", "/tmp/instalador-status.txt"]))
+    se st != "" {
+        mudar_texto(rot_status5, st)
+    }
+    se dividir(st, ":")[0] == "CONCLUIDO" {
+        etapa = 6
+        fechar(jan)
+    }
+    se dividir(st, ":")[0] == "ERRO" {
+        mudar_texto(rot_status5, st + " - veja /tmp/instalador.log")
+    }
+}
+
+# ---------- fluxo principal ----------
+seja etapa = 1
+seja operacao = "instalar"
+seja jan = 0
+seja disco = ""
+seja modo = "livre"
+seja part_encolher = ""
+seja part_mib = 0
+seja rot_status = 0
+seja rot_status3 = 0
+seja rot_status4 = 0
+seja rot_status5 = 0
+seja rot_status7 = 0
+seja campo_senha = 0
+seja campo_senha2 = 0
+seja campo_conf = 0
+
+enquanto etapa >= 1 e etapa <= 7 {
+    se etapa == 1 {
+        jan = janela("Instalar o Propria OS", 640, 400)
+        rotulo(jan, "Bem-vindo ao instalador do Propria OS 9.1", 24, 20)
+        rotulo(jan, "Este assistente instala o Propria OS num disco", 24, 58)
+        rotulo(jan, "deste computador, ao lado do que ja existe nele", 24, 78)
+        rotulo(jan, "(dual boot): ele usa o ESPACO LIVRE do disco ou", 24, 98)
+        rotulo(jan, "encolhe uma particao existente - sem apagar o", 24, 118)
+        rotulo(jan, "sistema que ja esta la.", 24, 138)
+        rotulo(jan, "No fim, o computador passa a ligar pelo disco,", 24, 178)
+        rotulo(jan, "com o GRUB, e a senha que voce criar aqui ja vale", 24, 198)
+        rotulo(jan, "para todos os servicos do NAS.", 24, 218)
+        rotulo(jan, "RECUPERACAO: se um Propria OS ja instalado nao", 24, 258)
+        rotulo(jan, "liga mais, o resgate repara o boot e restaura a", 24, 278)
+        rotulo(jan, "base do sistema - sem tocar em dados nem senhas.", 24, 298)
+        botao(jan, "Instalar o Propria OS", 24, 330, t1_continuar)
+        botao(jan, "Recuperacao (resgate)", 260, 330, t1_recuperacao)
+        botao(jan, "Cancelar", 470, 330, fechar_atual)
+        mostrar(jan)
+        se etapa == 1 {
+            etapa = 0
+        }
+    }
+    se etapa == 2 {
+        seja boot = disco_de_boot()
+        seja nomes = listar_discos()
+        seja itens = []
+        seja i = 0
+        enquanto i < tamanho(nomes) {
+            seja marca = ""
+            se nomes[i] == boot {
+                marca = "  [disco de boot - NAO usar]"
+            }
+            adicionar(itens, nomes[i] + " - " + gib_texto(nomes[i]) + " GiB" + marca)
+            i = i + 1
+        }
+        jan = janela("Instalar o Propria OS - disco", 640, 430)
+        rotulo(jan, "Escolha o disco onde instalar:", 24, 20)
+        lista(jan, itens, 24, 50, 560, 200, t2_escolher)
+        rot_status = rotulo(jan, "O disco de boot do live nao deve ser usado.", 24, 268)
+        botao(jan, "Continuar", 24, 320, t2_continuar)
+        botao(jan, "Cancelar", 200, 320, fechar_atual)
+        mostrar(jan)
+        se etapa == 2 {
+            etapa = 0
+        }
+    }
+    se etapa == 3 {
+        jan = janela("Instalar o Propria OS - particoes", 640, 470)
+        rotulo(jan, "Como usar o disco " + disco + "?", 24, 20)
+        botao(jan, "Usar o espaco livre", 24, 52, t3_livre)
+        botao(jan, "Encolher uma particao ext", 260, 52, t3_encolher)
+        rotulo(jan, "Particoes ext do disco (para encolher):", 24, 108)
+        lista(jan, particoes_ext(disco), 24, 134, 560, 130, t3_escolher_part)
+        rotulo(jan, "Serao criadas: raiz do sistema + PROPRIA_DADOS,", 24, 282)
+        rotulo(jan, "no espaco livre (ou liberado pelo encolhimento).", 24, 302)
+        rot_status3 = rotulo(jan, "Modo: usar o espaco livre do disco " + disco, 24, 332)
+        botao(jan, "Continuar", 24, 380, t3_continuar)
+        botao(jan, "Cancelar", 200, 380, fechar_atual)
+        mostrar(jan)
+        se etapa == 3 {
+            etapa = 0
+        }
+    }
+    se etapa == 4 {
+        jan = janela("Instalar o Propria OS - senha", 640, 470)
+        rotulo(jan, "Usuario do sistema: nas / admin (a mesma senha)", 24, 20)
+        rotulo(jan, "Crie a senha do NAS (vale para todos os servicos):", 24, 56)
+        campo_senha = campo(jan, 24, 82, 320)
+        rotulo(jan, "Repita a senha:", 24, 126)
+        campo_senha2 = campo(jan, 24, 152, 320)
+        rotulo(jan, "CONFIRMACAO: para autorizar a instalacao, digite", 24, 216)
+        rotulo(jan, "o nome do disco (" + disco + ") no campo abaixo:", 24, 236)
+        campo_conf = campo(jan, 24, 262, 200)
+        rot_status4 = rotulo(jan, "", 24, 316)
+        botao(jan, "INSTALAR AGORA", 24, 356, t4_instalar)
+        botao(jan, "Cancelar", 260, 356, fechar_atual)
+        mostrar(jan)
+        se etapa == 4 {
+            etapa = 0
+        }
+    }
+    se etapa == 5 {
+        jan = janela("Instalar o Propria OS - instalando", 640, 300)
+        rotulo(jan, "Instalando... nao desligue o computador.", 24, 24)
+        rot_status5 = rotulo(jan, "FASE: iniciando", 24, 70)
+        temporizador(2000, t5_tique)
+        mostrar(jan)
+        se etapa == 5 {
+            etapa = 0
+        }
+    }
+    se etapa == 7 {
+        jan = janela("Instalar o Propria OS - recuperacao", 640, 430)
+        rotulo(jan, "Recuperacao (resgate) do disco " + disco, 24, 20)
+        rotulo(jan, "O resgate faz duas coisas:", 24, 58)
+        rotulo(jan, "  1. repara o boot (reinstala o GRUB);", 24, 84)
+        rotulo(jan, "  2. restaura a base do sistema na particao raiz.", 24, 110)
+        rotulo(jan, "Ele NAO mexe na particao de dados: seus arquivos,", 24, 150)
+        rotulo(jan, "suas senhas e as atualizacoes (OTA) ficam como", 24, 176)
+        rotulo(jan, "estao - os componentes OTA sao reaplicados por", 24, 202)
+        rotulo(jan, "cima da base restaurada no proximo boot.", 24, 228)
+        rotulo(jan, "CONFIRMACAO: digite o nome do disco (" + disco + "):", 24, 268)
+        campo_conf = campo(jan, 24, 294, 200)
+        rot_status7 = rotulo(jan, "", 24, 338)
+        botao(jan, "REPARAR AGORA", 24, 368, t7_reparar)
+        botao(jan, "Cancelar", 260, 368, fechar_atual)
+        mostrar(jan)
+        se etapa == 7 {
+            etapa = 0
+        }
+    }
+    se etapa == 6 {
+        jan = janela("Instalar o Propria OS - concluido", 640, 340)
+        rotulo(jan, "Instalacao concluida!", 24, 24)
+        rotulo(jan, "1. Feche este instalador e desligue o computador.", 24, 70)
+        rotulo(jan, "2. Remova a midia de instalacao (pendrive/CD).", 24, 96)
+        rotulo(jan, "3. Ligue de novo: o Propria OS sobe pelo disco,", 24, 122)
+        rotulo(jan, "   com a senha que voce criou aqui.", 24, 142)
+        rotulo(jan, "(Numa recuperacao: dados e senha nao mudaram.)", 24, 168)
+        botao(jan, "Fechar", 24, 220, fechar_atual)
+        mostrar(jan)
+        etapa = 0
+    }
+}
+mostre "instalador encerrado"

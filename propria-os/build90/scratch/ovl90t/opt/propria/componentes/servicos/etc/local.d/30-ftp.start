@@ -1,0 +1,5 @@
+#!/bin/sh
+# Propria OS: servidor FTP (vsftpd)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+vsftpd /etc/vsftpd/vsftpd.conf 2>/dev/null
+echo "Propria OS: FTP iniciado na porta 21 (usuario nas)"

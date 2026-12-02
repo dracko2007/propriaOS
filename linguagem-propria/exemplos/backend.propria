@@ -1,0 +1,6 @@
+# Back-end em Propria: recebe os dados que o formulario HTML
+# enviou (em JSON), monta o cadastro e grava.
+seja dados = de_json(carregar("entrada.json"))
+seja pessoa = {"nome": dados["nome"], "numero": dados["numero"], "endereco": dados["endereco"]}
+salvar("cadastro.json", para_json(pessoa))
+mostre "cadastro salvo: " + pessoa["nome"] + " / " + pessoa["numero"] + " / " + pessoa["endereco"]

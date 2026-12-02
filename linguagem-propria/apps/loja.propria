@@ -1,0 +1,21 @@
+# App da loja - agora com dicionarios (v1.3)
+# Cada produto tem nome e preco juntos, numa lista so.
+# Antes eram duas listas separadas (produtos e precos).
+seja produtos = [
+  {"nome": "Fino Premium Touch", "preco": 2500},
+  {"nome": "Shampoo", "preco": 1200},
+  {"nome": "Condicionador", "preco": 1100}
+]
+
+mostre "Produtos na vitrine: " + tamanho(produtos)
+seja total = 0
+para produto em produtos {
+  mostre "- " + produto["nome"] + ": " + produto["preco"]
+  seja total = total + produto["preco"]
+}
+mostre "Total se comprar um de cada: " + total
+mostre "Primeiro produto: " + produtos[0]["nome"]
+
+# Mudar o preco de um produto
+produtos[1]["preco"] = 1000
+mostre "Novo preco do Shampoo: " + produtos[1]["preco"]

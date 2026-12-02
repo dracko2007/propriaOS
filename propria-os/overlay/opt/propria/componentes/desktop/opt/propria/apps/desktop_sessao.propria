@@ -1,0 +1,152 @@
+# Desktop Propria - SESSAO do Propria OS (derivado de
+# apps/desktop_gui.propria, o prototipo do passo 3 da GUI).
+#
+# Diferenca para o prototipo: aqui NAO ha a janela de area de
+# trabalho em tela cheia - quem pinta o fundo e os icones da area
+# de trabalho e o PCManFM (--desktop), como na 8.8.1. Este programa
+# desenha so a barra inferior estilo XP e o menu Iniciar:
+#   - barra de 40px em (0, 760), com o botao Iniciar a esquerda,
+#     o estado "NAS pronto", o INDICADOR DE DISPOSITIVOS (nº de
+#     aparelhos na rede Tailscale, relido a cada ~15 s; mostra
+#     "VPN off" quando desconectado) e o relogio (data + hora) a
+#     direita, atualizado a cada segundo (temporizador);
+#   - menu Iniciar com Terminal, Firefox, Arquivos, Fotos e
+#     Videos, VPN, Compartilhar, Torrent, Painel do NAS, Monitor e
+#     Gestor de arquivos. "Arquivos" e os itens Fotos e Videos /
+#     VPN / Compartilhar sao os apps proprios em Propria (motor
+#     v9.3, apps/*.propria); o PCManFM ficou como "Gestor de
+#     arquivos". Escolher lanca o app e fecha o menu.
+#
+# As janelas tem a classe WM "PropriaGUI" (motor v9.2+) e o IceWM
+# as trata como paineis via /etc/icewm/winoptions (sem titulo nem
+# borda, em todas as areas de trabalho) - o IceWM continua sendo o
+# gerenciador de janelas por baixo, com a barra dele escondida
+# (ShowTaskBar=0 nas preferences).
+#
+# Quem chama e o /etc/propria/xinitrc, dentro de um laco: se este
+# programa encerrar, a sessao o reinicia em 2 segundos.
+#
+# Lancar usa executar_cmd com "/bin/sh -c '<cmd> &'" para o app
+# subir destacado (o executar_cmd espera o filho; o sh sai na hora).
+# MODO DE TESTE: com PROPRIA_DESKTOP_TESTE definida, nada executa;
+# os lancamentos e o relogio gravam marcadores (igual ao prototipo).
+
+funcao agora_formatado() {
+    # agora() devolve "AAAA-MM-DD HH:MM:SS"; vira "DD/MM/AAAA  HH:MM:SS"
+    seja partes = dividir(agora(), " ")
+    seja d = dividir(partes[0], "-")
+    retorne d[2] + "/" + d[1] + "/" + d[0] + "  " + partes[1]
+}
+
+funcao atualizar_dispositivos() {
+    # Nº de aparelhos = nº de linhas do `tailscale status` (a
+    # primeira linha e esta maquina). Deslogado/parado ou sem
+    # saida = "VPN off".
+    seja st = aparar(executar_cmd(["tailscale", "status"]))
+    se st == "" ou comeca_com(st, "Logged out") ou comeca_com(st, "Tailscale is stopped") {
+        mudar_texto(dispositivos, "VPN off")
+    } senao {
+        seja n = 0
+        para l em dividir(st, "\n") {
+            se aparar(l) != "" {
+                n = n + 1
+            }
+        }
+        mudar_texto(dispositivos, "Disp: " + texto(n))
+    }
+}
+
+funcao tique() {
+    seja txt = agora_formatado()
+    mudar_texto(relogio, txt)
+    tiques = tiques + 1
+    se tiques % 15 == 0 {
+        atualizar_dispositivos()
+    }
+    se teste {
+        salvar("marcador-relogio.txt", txt)
+    }
+}
+
+funcao lancar(nome_app, comando) {
+    se teste {
+        salvar("marcador-desktop.txt", nome_app)
+        mostre "teste: lancaria " + nome_app
+    } senao {
+        executar_cmd(["/bin/sh", "-c", comando + " >/dev/null 2>&1 &"])
+        mostre "lancado: " + nome_app
+    }
+}
+
+funcao fechar_menu() {
+    se menu_aberto {
+        fechar(janela_menu)
+        menu_aberto = falso
+    }
+}
+
+funcao ao_escolher_app(item) {
+    se item == "Terminal" {
+        lancar("Terminal", "xterm")
+    }
+    se item == "Firefox" {
+        lancar("Firefox", "firefox-esr")
+    }
+    se item == "Arquivos" {
+        lancar("Arquivos", "./propria-c apps/arquivos.propria")
+    }
+    se item == "Fotos e Vídeos" {
+        lancar("Fotos e Vídeos", "./propria-c apps/fotos.propria")
+    }
+    se item == "VPN" {
+        lancar("VPN", "./propria-c apps/vpn.propria")
+    }
+    se item == "Compartilhar" {
+        lancar("Compartilhar", "./propria-c apps/compartilhar.propria")
+    }
+    se item == "Torrent" {
+        lancar("Torrent", "firefox-esr http://127.0.0.1:8080")
+    }
+    se item == "Painel do NAS" {
+        lancar("Painel do NAS", "firefox-esr http://127.0.0.1:8082")
+    }
+    se item == "Monitor" {
+        lancar("Monitor", "xfce4-taskmanager")
+    }
+    se item == "Gestor de arquivos" {
+        lancar("Gestor de arquivos", "pcmanfm")
+    }
+    fechar_menu()
+}
+
+funcao ao_iniciar() {
+    se menu_aberto {
+        fechar_menu()
+    } senao {
+        # O menu nasce em (0, 0) e a posicao() o leva para logo
+        # acima da barra (800 - 40 da barra - 204 do menu = 556).
+        janela_menu = janela("Menu Iniciar", 220, 204)
+        posicao(janela_menu, 0, 556)
+        lista(janela_menu, ["Terminal", "Firefox", "Arquivos", "Fotos e Vídeos", "VPN", "Compartilhar", "Torrent", "Painel do NAS", "Monitor", "Gestor de arquivos"], 4, 4, 212, 196, ao_escolher_app)
+        menu_aberto = verdadeiro
+    }
+}
+
+# ---- montagem da barra ----
+seja teste = ambiente("PROPRIA_DESKTOP_TESTE") != ""
+seja menu_aberto = falso
+seja janela_menu = 0
+seja tiques = 0
+
+seja barra = janela("Barra Propria", 1280, 40)
+posicao(barra, 0, 760)
+botao(barra, "Iniciar", 8, 5, ao_iniciar)
+rotulo(barra, "NAS pronto", 140, 13)
+seja dispositivos = rotulo(barra, "VPN off", 940, 13)
+seja relogio = rotulo(barra, "", 1065, 13)
+
+temporizador(1000, tique)
+tique()
+atualizar_dispositivos()
+mostrar(barra)
+mostre "desktop encerrado"

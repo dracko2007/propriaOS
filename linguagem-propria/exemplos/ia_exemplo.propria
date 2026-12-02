@@ -1,0 +1,16 @@
+# ia_exemplo.propria - exemplo do Nucleo IA (Etapa 11)
+# Roda contra o servico local (llama-server, porta 8084).
+# Sem o servico no ar, imprime a mensagem de indisponibilidade.
+importar "../modulos/ia.propria"
+
+se ia_no_ar() {
+  mostre "Nucleo IA no ar em " + ia_url()
+} senao {
+  mostre "Nucleo IA fora do ar em " + ia_url()
+}
+
+mostre ia_perguntar("Diga em uma frase o que e a linguagem Propria.")
+
+seja r = ia_perguntar_com_fontes("o que faz o builtin sha256()?")
+mostre r["resposta"]
+mostre "Fontes: " + para_json(r["fontes"])

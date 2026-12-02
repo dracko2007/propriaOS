@@ -1,0 +1,21 @@
+# Formulario de cadastro no console (nome, numero, endereco)
+# Rode: ./propria exemplos/formulario.propria
+
+mostre "=== Cadastro ==="
+mostre "Nome:"
+seja nome = leia()
+mostre "Numero (telefone):"
+seja numero = leia()
+mostre "Endereco:"
+seja endereco = leia()
+
+seja pessoa = {"nome": nome, "numero": numero, "endereco": endereco}
+
+mostre ""
+mostre "--- Ficha ---"
+mostre "Nome: " + pessoa["nome"]
+mostre "Numero: " + pessoa["numero"]
+mostre "Endereco: " + pessoa["endereco"]
+
+salvar("cadastro.json", para_json(pessoa))
+mostre "Salvo em cadastro.json"

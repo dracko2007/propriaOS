@@ -1,0 +1,5 @@
+x depois do bloco: 2
+y criado dentro do bloco: 5
+dentro da funcao: 99
+x global depois da funcao: 2
+contador global apos 3 reatribuicoes: 3

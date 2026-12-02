@@ -1,0 +1,11 @@
+# Modulo de utilidades (v1.8): funcoes e valores reusaveis
+seja PI = 3.14
+seja vezes_carregado = 1
+
+funcao saudacao(nome) {
+  retorne "Ola, " + nome + "!"
+}
+
+funcao preco_com_desconto(preco, porcentagem) {
+  retorne preco - preco * porcentagem / 100
+}
