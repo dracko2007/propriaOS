@@ -1,0 +1,16 @@
+#!/bin/sh
+# DUBLE de tailscale para a prova em chroot (build105): a juncao real
+# a tailnet do dono nao e testavel nesta caixa. Simula o estado
+# "aguardando o login do dono".
+case "$1" in
+  status)
+    echo "Logged out."
+    exit 0 ;;
+  ip)
+    echo "no current Tailscale IPs; state: NeedsLogin" >&2
+    exit 1 ;;
+  up)
+    echo "To authenticate, visit: https://login.tailscale.com/a/duble-build105"
+    exit 0 ;;
+esac
+exit 0

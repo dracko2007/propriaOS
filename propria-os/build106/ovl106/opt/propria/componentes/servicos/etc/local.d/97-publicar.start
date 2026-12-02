@@ -1,0 +1,21 @@
+#!/bin/sh
+# Propria OS (Etapa 7): vigia da pasta dados/publicar (fluxo
+# loja <-> NAS). Lanca um laco leve em background no mesmo padrao
+# do 95-backup: roda o ciclo na subida e depois a cada ~30 s.
+# Arquivo novo so e processado com o tamanho estavel em duas
+# leituras seguidas (nao copia arquivo ainda sendo copiado).
+# Estado em dados/.sistema/publicar-estado.json, log em
+# dados/.sistema/publicar.log.
+[ -f /opt/propria/sistema/publicar.py ] || exit 0
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - publicar nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/publicar /opt/propria/dados/.sistema/torrents
+# NOTA (Etapa 7): na imagem 9.1 este starter NAO entra na fila do
+# boot (o 'local' expande a lista *.start com os arquivos da
+# imagem, antes do sombreamento) - quem lanca o vigia e o
+# 40-midia.start deste componente. Este arquivo fica como o ponto
+# oficial do vigia para imagens futuras; a guarda por /proc
+# impede laco duplicado quando os dois caminhos existirem.
+if ! grep -qs 'publicar.py ciclo' /proc/[0-9]*/cmdline 2>/dev/null; then
+  nohup /bin/sh -c 'while true; do python3 /opt/propria/sistema/publicar.py ciclo >> /opt/propria/dados/.sistema/publicar-loop.log 2>&1; sleep 30; done' >/dev/null 2>&1 &
+  echo "publicar: vigia de dados/publicar iniciado (ciclo de 30s)"
+fi

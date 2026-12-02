@@ -1,0 +1,1 @@
+Aviso: temporizador 'tique_mau' desativado por erro: linha 13: mudar_texto(): elemento invalido ou de janela ja fechada

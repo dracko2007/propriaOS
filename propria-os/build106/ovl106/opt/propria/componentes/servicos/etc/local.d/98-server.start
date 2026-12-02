@@ -1,0 +1,11 @@
+#!/bin/sh
+# Propria OS Server (Etapa 8): servicos da edicao Server (xrdp e
+# Nextcloud). NESTA base (imagem 9.1) quem lanca e o fim do
+# 40-midia.start, chamando sistema/server/servidor.sh - starters
+# NOVOS nunca entram na fila do servico 'local' (ele expande a
+# lista *.start a partir da imagem). Este arquivo fica como ponto
+# oficial para imagens futuras; a guarda por /proc no 40-midia e o
+# pgrep no servidor.sh impedem duplicidade se os dois rodarem.
+[ -f /opt/propria/sistema/server/servidor.sh ] && \
+  nohup /bin/sh /opt/propria/sistema/server/servidor.sh >/dev/null 2>&1 &
+echo "server: ver dados/.sistema/server.log"

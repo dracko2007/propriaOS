@@ -1,0 +1,26 @@
+#!/bin/sh
+# DUBLE de nft para a prova em chroot (build105): a caixa nao pode
+# mexer no firewall real do hospedeiro, entao este duble mantem as
+# "tabelas" como arquivos em /tmp/shim-nft e guarda o ultimo arquivo
+# de regras aplicado para conferencia do conteudo.
+D=/tmp/shim-nft
+mkdir -p "$D"
+case "$1" in
+  delete)
+    [ "$2" = table ] && rm -f "$D/$3-$4"
+    exit 0 ;;
+  list)
+    if [ "$2" = table ] && [ -f "$D/$3-$4" ]; then
+      echo "table $3 $4 { }"
+      exit 0
+    fi
+    echo "Error: No such file or directory" >&2
+    exit 1 ;;
+  -f)
+    cp "$2" "$D/ultimo-arquivo.nft" || exit 1
+    for t in $(sed -n 's/^table inet \([a-z0-9_]*\).*/\1/p' "$2"); do
+      touch "$D/inet-$t"
+    done
+    exit 0 ;;
+esac
+exit 0

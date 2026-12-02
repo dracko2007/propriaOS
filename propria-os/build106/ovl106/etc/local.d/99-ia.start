@@ -1,0 +1,5 @@
+#!/bin/sh
+# Etapa 11: ponto oficial do Nucleo IA para imagens futuras.
+# NESTA base (imagem 9.1) starters novos nao entram na fila do
+# 'local'; quem lanca e o fim do 40-midia.start -> sistema/ia/ia.sh.
+/bin/sh /opt/propria/sistema/ia/ia.sh

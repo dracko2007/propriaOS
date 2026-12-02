@@ -1,0 +1,37 @@
+# App de gerenciamento de torrent - escrito na sua linguagem
+# Politica de seeding 24/7: semear ate atingir a meta de ratio,
+# respeitando o limite de upload. A ponte (gerenciador_torrent.py)
+# le estas regras e aplica no cliente torrent de verdade.
+
+funcao ratio(enviado, baixado) {
+  se baixado == 0 {
+    retorne 0
+  }
+  retorne enviado / baixado
+}
+
+funcao deve_continuar(enviado, baixado, meta) {
+  retorne ratio(enviado, baixado) < meta
+}
+
+# Configuracao
+seja meta_ratio = 2
+seja limite_upload_mbps = 10
+seja baixado_gb = 50
+seja enviado_gb = 80
+
+mostre "Meta de ratio: " + meta_ratio
+mostre "Ratio atual: " + ratio(enviado_gb, baixado_gb)
+
+se deve_continuar(enviado_gb, baixado_gb, meta_ratio) {
+  mostre "Continuar semeando 24/7"
+} senao {
+  mostre "Meta atingida - pode pausar"
+}
+
+# Quanto falta enviar ate a meta
+seja falta_gb = meta_ratio * baixado_gb - enviado_gb
+se falta_gb < 0 {
+  falta_gb = 0
+}
+mostre "Faltam GB ate a meta: " + falta_gb

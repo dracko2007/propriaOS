@@ -1,0 +1,1 @@
+Pasta de midia do Propria OS. Fotos e videos aqui aparecem no DLNA (porta 8200) e no HTTP (porta 8081).

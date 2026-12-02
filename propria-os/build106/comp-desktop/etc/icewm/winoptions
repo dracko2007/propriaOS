@@ -1,0 +1,25 @@
+# Propria UX (Etapa 5) - quem e dock e so a BARRA:
+# A barra da sessao se marca com painel() (motor 9.4): classe WM
+# propria-barra/PropriaBarra + _NET_WM_WINDOW_TYPE_DOCK. Ela e o
+# UNICO dock: sem titulo, sem borda, em todas as areas de trabalho.
+PropriaBarra.dTitleBar: 0
+PropriaBarra.dBorder: 0
+PropriaBarra.allWorkspaces: 1
+propria-barra.PropriaBarra.dTitleBar: 0
+propria-barra.PropriaBarra.dBorder: 0
+propria-barra.PropriaBarra.allWorkspaces: 1
+propria-barra.PropriaBarra.layer: Dock
+# As janelas de app e o menu (classe PropriaGUI) ficam FORA da
+# camada Dock (sem "layer" aqui): sem titulo nem borda, mas como
+# janelas comuns. Era o "tudo dock" da 8.9/9.0 que fazia o IceWM
+# encaixar a barra na borda SUPERIOR quando um app abria.
+PropriaGUI.dTitleBar: 0
+PropriaGUI.dBorder: 0
+propria-gui.dTitleBar: 0
+propria-gui.dBorder: 0
+propria-gui.PropriaGUI.dTitleBar: 0
+propria-gui.PropriaGUI.dBorder: 0
+Barra Propria.dTitleBar: 0
+Barra Propria.dBorder: 0
+Menu Iniciar.dTitleBar: 0
+Menu Iniciar.dBorder: 0

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Propria OS Server (Etapa 8): sessao remota Propria UX.
+#
+# Quem chama e o xrdp-sesman (via /etc/xrdp/startwm.sh, que o gancho
+# do 40-midia.start aponta para ca a cada boot, depois de instalar
+# os pacotes). Este script roda COMO O USUARIO LOGADO (nunca root):
+# o X ja foi criado pelo xrdp (Xvnc) e DISPLAY ja vem no ambiente.
+#
+# A sessao e a MESMA Propria UX do console: IceWM (mesmo tema, das
+# preferencias do sistema) + PCManFM + o laco do
+# apps/desktop_sessao.propria no motor C. Diferencas honestas em
+# relacao a sessao do console (root):
+#   - HOME = dados/usuarios/<nome> (a pasta privada do usuario);
+#   - o PCManFM abre ja na pasta do usuario e os arquivos do topo
+#     da pasta ganham icones na area de trabalho (links em
+#     ~/Desktop) - e assim que a marca do usuario aparece na tela;
+#   - apps que escrevem fora da pasta do usuario (ex.: VPN e
+#     Compartilhar gravam em dados/ como root no console) vao
+#     falhar a gravacao como usuario comum - eles sao lancados em
+#     segundo plano pelo desktop_sessao, entao a falha NAO derruba
+#     a sessao; a barra/menu e os apps de leitura (Arquivos, Fotos)
+#     funcionam normais dentro da pasta do usuario e da midia
+#     compartilhada (dados/midia, leitura para todos).
+USUARIO=$(whoami)
+BASE=/opt/propria/dados/usuarios/$USUARIO
+if [ -d "$BASE" ]; then
+  HOME=$BASE
+  export HOME
+fi
+export XDG_RUNTIME_DIR=/tmp/runtime-$USUARIO
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+mkdir -p "$HOME/Desktop" "$HOME/.config" 2>/dev/null
+# Icones da area de trabalho: um link para cada arquivo do topo da
+# pasta do usuario (a marca dele incluida). Idempotente.
+for f in "$HOME"/*; do
+  [ -f "$f" ] || continue
+  ln -sf "$f" "$HOME/Desktop/" 2>/dev/null
+done
+setxkbmap jp 2>/dev/null
+eval $(dbus-launch --sh-syntax) 2>/dev/null
+cd /opt/propria || exit 1
+LOG=$HOME/desktop-remoto.log
+echo "sessao remota Propria UX de $USUARIO em $DISPLAY ($(date))" >> "$LOG" 2>/dev/null
+pcmanfm --desktop >/dev/null 2>&1 &
+icewm >/dev/null 2>&1 &
+# Janela do gestor de arquivos ja aberta na pasta do usuario.
+pcmanfm "$HOME" >/dev/null 2>&1 &
+# O mesmo laco do console: se o desktop em Propria encerrar, volta.
+while true; do
+  ./propria-c apps/desktop_sessao.propria >> "$LOG" 2>&1
+  echo "desktop Propria (remoto) encerrado - reiniciando em 2s" >> "$LOG" 2>/dev/null
+  sleep 2
+done

@@ -1,0 +1,40 @@
+# Prova do motor 9.6 (build106): temporizador orfao nao mata mais.
+# Cenario 1 (cancelamento): timer vinculado a janela 1 escreve nela;
+#   outro timer fecha a janela 1 -> gui_destruir cancela os dois.
+# Cenario 2 (rede de seguranca): timer SEM vinculo (registrado antes
+#   de qualquer janela) tenta escrever num elemento da janela 1 ja
+#   fechada, ja dentro do laco da janela 2 -> o motor registra o
+#   erro, desativa o timer e o processo SOBREVIVE.
+seja jan = 0
+seja rot = 0
+seja nfecha = 0
+
+funcao tique_mau() {
+    mudar_texto(rot, "x")
+}
+
+funcao tique_fecha() {
+    nfecha = nfecha + 1
+    se nfecha == 2 {
+        fechar(jan)
+    }
+}
+
+funcao tique_fecha2() {
+    fechar(jan)
+}
+
+# timer orfao deliberado: registrado antes de existir janela (idx -1)
+temporizador(300, tique_mau)
+
+jan = janela("teste 1", 300, 200)
+rot = rotulo(jan, "oi", 10, 10)
+temporizador(300, tique_fecha)
+mostrar(jan)
+mostre "FASE1-OK"
+
+jan = janela("teste 2", 300, 200)
+rotulo(jan, "segunda janela", 10, 10)
+temporizador(1200, tique_fecha2)
+mostrar(jan)
+mostre "SOBREVIVEU"
