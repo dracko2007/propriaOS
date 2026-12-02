@@ -1,0 +1,14 @@
+#!/bin/sh
+# Rede de seguranca: o servico propria-firewall (runlevel boot) aplica
+# as regras antes da rede. Se por algum motivo a tabela nao existir,
+# aplica agora.
+if nft list table inet propria >/dev/null 2>&1; then
+  echo "Propria OS: firewall ativo (tabela inet propria)"
+else
+  modprobe nf_tables 2>/dev/null; modprobe nf_conntrack 2>/dev/null; modprobe nft_ct 2>/dev/null
+  if nft -f /etc/nftables/propria.nft 2>/dev/null; then
+    echo "Propria OS: firewall aplicado (via local.d)"
+  else
+    echo "Propria OS: AVISO - nftables indisponivel, firewall nao aplicado"
+  fi
+fi

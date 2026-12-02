@@ -1,0 +1,24 @@
+#!/bin/sh
+# Propria OS: usuarios do NAS (criados no boot; /etc vive em RAM).
+# A senha do usuario nas persiste no disco de dados: se existir
+# .config/usuarios.shadow no disco, o hash de la e usado. Sem ele
+# (primeira inicializacao), o usuario nasce com uma senha ALEATORIA
+# desconhecida - nao ha senha de fabrica; o assistente de primeira
+# inicializacao (assistente-senha.sh) e quem define a senha de
+# verdade, e o hash e salvo no disco na hora (aplicar-senha.sh).
+ARQ_SENHA=/opt/propria/dados/.config/usuarios.shadow
+if ! grep -q '^nas:' /etc/passwd; then
+  adduser -D -h /opt/propria/dados -s /bin/sh nas 2>/dev/null
+  if [ -f "$ARQ_SENHA" ] && grep -q '^nas:' "$ARQ_SENHA"; then
+    LINHA=$(grep '^nas:' "$ARQ_SENHA")
+    sed -i "s|^nas:.*|$LINHA|" /etc/shadow
+    echo "Propria OS: usuario 'nas' criado com a senha salva no disco"
+  else
+    RAND=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]')
+    printf 'nas:%s\n' "$RAND" | chpasswd
+    echo "Propria OS: usuario 'nas' criado com senha aleatoria (o assistente de primeira inicializacao define a senha)"
+  fi
+fi
+if ! grep -q '^qbit:' /etc/passwd; then
+  adduser -D -H -s /bin/sh qbit 2>/dev/null
+fi

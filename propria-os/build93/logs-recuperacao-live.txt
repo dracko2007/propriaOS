@@ -1,0 +1,20 @@
+OK: rec: boot live
+OK: rec: root
+OK: rec: plano
+OK: rec: instalacao exit 0
+OK: rec: B boota (pre-corrupcao)
+OK: rec: root em B
+FALHOU: rec: marca plantada e md5 do shadow registrado
+MD5-ANTES: 10c3c10f9c46226486070bc1b13d7f4b
+OK: rec: boot live p/ corromper
+OK: rec: root
+OK: rec: estrago aplicado (kernel+grub.cfg+shell)
+OK: rec: boot live p/ recuperar
+OK: rec: root
+OK: rec: plano de recuperacao
+FALHOU: rec: recuperacao exit 0
+FALHOU: rec: status CONCLUIDO de recuperacao
+RECLOG: tail -6 /tmp/rec.log; echo FIMREC
+ERRO: sdb e o disco de boot/sistema - recusado
+FIMREC
+propriaos:/opt/propria# [6n

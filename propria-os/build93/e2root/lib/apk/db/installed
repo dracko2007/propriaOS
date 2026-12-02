@@ -1,0 +1,284 @@
+C:Q1muu0mBUTf+zbsqCfUVesGKBfO0U=
+P:e2fsprogs
+V:1.47.1-r1
+A:x86_64
+S:180146
+I:397234
+T:Standard Ext2/3/4 filesystem utilities
+U:https://e2fsprogs.sourceforge.net/
+L:GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+o:e2fsprogs
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1726658779
+c:bc764c67f360d619df5289b5a96d4a3c186f55d3
+D:so:libblkid.so.1 so:libc.musl-x86_64.so.1 so:libcom_err.so.2 so:libe2p.so.2 so:libext2fs.so.2 so:libuuid.so.1
+p:cmd:e2fsck=1.47.1-r1 cmd:fsck.ext2=1.47.1-r1 cmd:fsck.ext3=1.47.1-r1 cmd:fsck.ext4=1.47.1-r1 cmd:mke2fs=1.47.1-r1 cmd:mkfs.ext2=1.47.1-r1 cmd:mkfs.ext3=1.47.1-r1 cmd:mkfs.ext4=1.47.1-r1
+F:etc
+R:e2scrub.conf
+Z:Q1qBm/tRM4g/qxmIqtXmRSiMiqaKA=
+R:mke2fs.conf
+Z:Q1QaOwqGIM11+7X52en/ZNXvT7/VI=
+F:sbin
+R:e2fsck
+a:0:0:755
+Z:Q1PTWI5J5gIV9xcLLgSPofLK7o6G4=
+R:fsck.ext2
+a:0:0:777
+Z:Q1bXmadt0JofL2Bp1AUy18g8gSLck=
+R:fsck.ext3
+a:0:0:777
+Z:Q1bXmadt0JofL2Bp1AUy18g8gSLck=
+R:fsck.ext4
+a:0:0:777
+Z:Q1bXmadt0JofL2Bp1AUy18g8gSLck=
+R:mke2fs
+a:0:0:755
+Z:Q1oyx/IOOg0acGdHZZerT0lmuU1jE=
+R:mkfs.ext2
+a:0:0:777
+Z:Q1Jpz5y6JISkYohfz5ajLqSTWiBew=
+R:mkfs.ext3
+a:0:0:777
+Z:Q1Jpz5y6JISkYohfz5ajLqSTWiBew=
+R:mkfs.ext4
+a:0:0:777
+Z:Q1Jpz5y6JISkYohfz5ajLqSTWiBew=
+
+C:Q1lv3DngBq23SrSuVvfvJos1PqBKA=
+P:e2fsprogs-extra
+V:1.47.1-r1
+A:x86_64
+S:212656
+I:588085
+T:Ext2/3/4 filesystem extra utilities
+U:https://e2fsprogs.sourceforge.net/
+L:GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+o:e2fsprogs
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1726658779
+c:bc764c67f360d619df5289b5a96d4a3c186f55d3
+D:e2fsprogs=1.47.1-r1 so:libblkid.so.1 so:libc.musl-x86_64.so.1 so:libcom_err.so.2 so:libe2p.so.2 so:libext2fs.so.2 so:libss.so.2 so:libuuid.so.1
+p:cmd:badblocks=1.47.1-r1 cmd:chattr=1.47.1-r1 cmd:debugfs=1.47.1-r1 cmd:dumpe2fs=1.47.1-r1 cmd:e2freefrag=1.47.1-r1 cmd:e2image=1.47.1-r1 cmd:e2label=1.47.1-r1 cmd:e2mmpstatus=1.47.1-r1 cmd:e2scrub=1.47.1-r1 cmd:e2scrub_all=1.47.1-r1 cmd:e2undo=1.47.1-r1 cmd:e4crypt=1.47.1-r1 cmd:e4defrag=1.47.1-r1 cmd:filefrag=1.47.1-r1 cmd:logsave=1.47.1-r1 cmd:lsattr=1.47.1-r1 cmd:mklost+found=1.47.1-r1 cmd:resize2fs=1.47.1-r1 cmd:tune2fs=1.47.1-r1
+F:usr
+F:usr/bin
+R:chattr
+a:0:0:755
+Z:Q15WuGfM3VkqV5pvRkcqiQkba22aY=
+R:lsattr
+a:0:0:755
+Z:Q1c0O4IWqFEWyVDFKJOY+f5y5aSOQ=
+F:usr/lib
+R:e2initrd_helper
+a:0:0:755
+Z:Q14ZosZRJylrQhHRWK5WJ2CmbzAjI=
+F:usr/sbin
+R:badblocks
+a:0:0:755
+Z:Q1jh9mmyZHa3kqXMfDrrk8YaWhGtM=
+R:debugfs
+a:0:0:755
+Z:Q1iBCyhbZXdzzGVpm9Pkaq6mtAsow=
+R:dumpe2fs
+a:0:0:755
+Z:Q1T9bfybJZVMso6zaQRuY1rB7KRbM=
+R:e2freefrag
+a:0:0:755
+Z:Q1qr9lAZ9H3WgGRYu7hgKtPZmUKTQ=
+R:e2image
+a:0:0:755
+Z:Q1TnmZRw7DT084K67QQdGS8GTXugw=
+R:e2label
+a:0:0:777
+Z:Q1nJixPYLRtLPmRbcL+mWX0JdYJLs=
+R:e2mmpstatus
+a:0:0:777
+Z:Q1HCcWGRVgxvb2AtsAJZA59xpSY3k=
+R:e2scrub
+a:0:0:755
+Z:Q1rtWs1vKIQuTmVpIPEDCXcAE+sJE=
+R:e2scrub_all
+a:0:0:755
+Z:Q1etXBRNWzmns3sbdH8vkKUu3sJFo=
+R:e2undo
+a:0:0:755
+Z:Q1k0R1lCkuIar1cx7UaFXMK2D5AN8=
+R:e4crypt
+a:0:0:755
+Z:Q1y4J8IK5rF+MDnBpvSCLZWMQJE4I=
+R:e4defrag
+a:0:0:755
+Z:Q1A0fwZ5Y/ZUBGsp2lntVALbatGXc=
+R:filefrag
+a:0:0:755
+Z:Q14JFRSSXzWr9yO+dmRY3ASX8IwUU=
+R:logsave
+a:0:0:755
+Z:Q15XOzTrBMhauYRKtnTvCKoS87Wq8=
+R:mklost+found
+a:0:0:755
+Z:Q19oXTnO2QRVoBzHNLO/rDJESkreI=
+R:resize2fs
+a:0:0:755
+Z:Q1otlufQgUJZ8EvjI6Pmq7DlYzqrk=
+R:tune2fs
+a:0:0:755
+Z:Q1ADf0v+w6NRH4U8k3uGqrkOk8Vm8=
+
+C:Q1mEnO/zlBNZ1wc+5mqlbkoITofTo=
+P:e2fsprogs-libs
+V:1.47.1-r1
+A:x86_64
+S:208102
+I:447728
+T:Standard Ext2/3/4 filesystem utilities (libraries)
+U:https://e2fsprogs.sourceforge.net/
+L:GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+o:e2fsprogs
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1726658779
+c:bc764c67f360d619df5289b5a96d4a3c186f55d3
+D:so:libc.musl-x86_64.so.1 so:libcom_err.so.2
+p:so:libe2p.so.2=2.3 so:libext2fs.so.2=2.4 so:libss.so.2=2.0
+F:usr
+F:usr/lib
+R:libe2p.so.2
+a:0:0:777
+Z:Q1PTqgfVr+JorPtAKxQ1qBg8QLaoE=
+R:libe2p.so.2.3
+a:0:0:755
+Z:Q1QeFisW/I2sI3OcXHsX2t/lJ8tKw=
+R:libext2fs.so.2
+a:0:0:777
+Z:Q1m6gKXfJujY/NxFo5X2NsLVIojjM=
+R:libext2fs.so.2.4
+a:0:0:755
+Z:Q1pfvKd0THZgqKu3zXl6WsG2Z3O9M=
+R:libss.so.2
+a:0:0:777
+Z:Q1TPlQUDrdVVPASfNAVlSlEoRDNeE=
+R:libss.so.2.0
+a:0:0:755
+Z:Q1PcgLjDG9sLq6Kd9AJzU3PQv8xtg=
+
+C:Q1EGl2YW9WCq94kdDf3XcQkWbLAxg=
+P:libblkid
+V:2.40.4-r1
+A:x86_64
+S:94106
+I:195456
+T:Block device identification library from util-linux
+U:https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+L:LGPL-2.1-or-later
+o:util-linux
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1744763158
+c:67123673d9594a0de26838c585ce77ac2e75e7de
+D:so:libc.musl-x86_64.so.1 so:libeconf.so.0
+p:so:libblkid.so.1=1.1.0
+F:usr
+F:usr/lib
+R:libblkid.so.1
+a:0:0:777
+Z:Q11IIbgA8xDH8nd2EPuh0U9dWaYQA=
+R:libblkid.so.1.1.0
+a:0:0:755
+Z:Q1B2jDdywAtyQcDJ4GUgDiKRxInKc=
+
+C:Q1+tykPFR+hTibKxGvkZeqhWLp6kU=
+P:libcom_err
+V:1.47.1-r1
+A:x86_64
+S:6016
+I:18112
+T:Common error description library
+U:https://e2fsprogs.sourceforge.net/
+L:GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+o:e2fsprogs
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1726658779
+c:bc764c67f360d619df5289b5a96d4a3c186f55d3
+D:so:libc.musl-x86_64.so.1
+p:so:libcom_err.so.2=2.1
+F:usr
+F:usr/lib
+R:libcom_err.so.2
+a:0:0:777
+Z:Q16m4HrGizBiH4lG6Mxd5EL239L2U=
+R:libcom_err.so.2.1
+a:0:0:755
+Z:Q1AuRZKctwIYSZKHqgVSCfS990XDE=
+
+C:Q1zQWT57o+Gd9HOuOlTCOA6lKUE2U=
+P:libeconf
+V:0.6.3-r0
+A:x86_64
+S:24380
+I:73864
+T:Enhanced Config File Parser
+U:https://github.com/openSUSE/libeconf
+L:MIT
+o:libeconf
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1715080109
+c:1e0aa723fba50417893fe5f6cf72f76d044b8192
+D:so:libc.musl-x86_64.so.1
+p:so:libeconf.so.0=0.6.2 cmd:econftool=0.6.3-r0
+F:usr
+F:usr/bin
+R:econftool
+a:0:0:755
+Z:Q1ZJ+cbWid6GDwWnFo0ZzDzLD6ZNc=
+F:usr/lib
+R:libeconf.so.0
+a:0:0:777
+Z:Q1/8v2WhTHIJScH+ExgehqgYXu+oE=
+R:libeconf.so.0.6.2
+a:0:0:755
+Z:Q1mqYTIa0ndJmr4IZz9+6M8sBrm4I=
+
+C:Q1jV5/voHzGogvIsAOunMtz0Wn6Qw=
+P:libuuid
+V:2.40.4-r1
+A:x86_64
+S:13952
+I:30624
+T:DCE compatible Universally Unique Identifier library
+U:https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+L:BSD-3-Clause
+o:util-linux
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1744763158
+c:67123673d9594a0de26838c585ce77ac2e75e7de
+D:so:libc.musl-x86_64.so.1
+p:so:libuuid.so.1=1.3.0
+F:usr
+F:usr/lib
+R:libuuid.so.1
+a:0:0:777
+Z:Q1meeNppq8clexlr3c9Gp+aJEg3sg=
+R:libuuid.so.1.3.0
+a:0:0:755
+Z:Q1DOO0BAyynVfgiK+UkfXFNcn2k0s=
+
+C:Q15GhRCKPI5RjUgRFVhuW18OhHC8s=
+P:musl
+V:1.2.5-r12
+A:x86_64
+S:412331
+I:662120
+T:the musl c library (libc) implementation
+U:https://musl.libc.org/
+L:MIT
+o:musl
+m:Natanael Copa <ncopa@alpinelinux.org>
+t:1792598571
+c:5245849e14d213abe18d589b4b80d65793327940
+p:so:libc.musl-x86_64.so.1=1
+F:lib
+R:ld-musl-x86_64.so.1
+a:0:0:755
+Z:Q1T4rz+YlArtHBPHA+UC0YSdth2GU=
+R:libc.musl-x86_64.so.1
+a:0:0:777
+Z:Q17yJ3JFNypA4mxhJJr0ou6CzsJVI=
+

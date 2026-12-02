@@ -1,0 +1,19 @@
+boot: True
+root: True
+grep '^nas:' /etc/shadow | cut -c1-40; cut -d: -f2 /opt/
+propria/dados/.config/usuarios.shadow | cut -c1-30; echo FIMHASH
+nas:$6$FPnsC0SS.SWpFAv9$ielkOTaNLAL9Izit
+$6$FPnsC0SS.SWpFAv9$ielkOTaNLA
+FIMHASH
+propriaos:/opt/propria# [6n
+QBIT: curl -s -X POST --data 'username=admin&password=senhaTes
+te93' http://127.0.0.1:8080/api/v2/auth/login; echo; echo FIMQBIT
+/bin/sh: curl: not found
+
+FIMQBIT
+propriaos:/opt/propria# [6n
+SMB-ERRADA: smbclient //127.0.0.1/dados -U nas%senhaERRADA -c 'ls' 2
+>&1 | head -3; echo FIMSMBERR
+session setup failed: NT_STATUS_LOGON_FAILURE
+FIMSMBERR
+propriaos:/opt/propria# [6n

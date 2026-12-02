@@ -1,0 +1,6 @@
+mount: mounting UUID=/dev/sdb3: on /sysroot failed: No such file or directory
+Mounting root failed. 
+initramfs emergency recovery shell launched. Type 'exit' to continue boot
+sh: can't access tty; job control turned off
+~ # [6n
+=== dump feito

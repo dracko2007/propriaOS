@@ -1,0 +1,21 @@
+{
+ "versao": 1,
+ "componentes": {
+  "apps": {
+   "versao": "9.0.1",
+   "arquivo": "apps-9.0.1.tar.gz",
+   "sha256": "a2678c311bdcb36ec3833013de3ccce3307a4557ccdb0e689d2be9382b0bb6f6"
+  },
+  "servicos": {
+   "versao": "9.0.1",
+   "arquivo": "servicos-9.0.1.tar.gz",
+   "sha256": "b69d1f19b54354432ae9e3f6465b8b41f681d1f5798f1083f92c4d7c3d145f97"
+  },
+  "shell": {
+   "versao": "9.0.2",
+   "arquivo": "shell-9.0.2.tar.gz",
+   "sha256": "f23a867ec44e00333a82ca59c1aa17799919f5c7e3182b706d0e7a160cdcbe94"
+  }
+ },
+ "drivers": []
+}

@@ -1,0 +1,67 @@
+
+   OpenRC 0.55.1 is starting up Linux 6.12.114-0-lts (x86_64)
+
+ * /proc is already mounted
+ * Mounting /run ... [ ok ]
+ * /run/openrc: creating directory
+ * /run/lock: creating directory
+ * /run/lock: correcting owner
+ * Caching service dependencies ... [ ok ]
+ * Remounting devtmpfs on /dev ... [ ok ]
+ * Mounting /dev/mqueue ... [ ok ]
+ * Mounting security filesystem ... [ ok ]
+ * Mounting debug filesystem ... [ ok ]
+ * Mounting persistent storage (pstore) filesystem ... [ ok ]
+ * Starting busybox mdev ... [ ok ]
+ * Scanning hardware for mdev ... [ ok ]
+ * Loading hardware drivers ... [ ok ]
+ * Loading modules ... [ ok ]
+ * Setting system clock using the hardware clock [UTC] ... [ ok ]
+ * Checking local filesystems  ... [ ok ]
+ * Remounting filesystems ... [ ok ]
+ * Mounting local filesystems ... [ ok ]
+ * Configuring kernel parameters ... [ ok ]
+ * Creating user login records ... [ ok ]
+ * Cleaning /tmp directory ... [ ok ]
+ * Setting hostname ... [ ok ]
+ * Aplicando o firewall do Propria OS ... [ ok ]
+ * Starting networking ... *   lo ... [ ok ]
+ *   eth0 ...udhcpc: started, v1.37.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 10.0.2.15, server 10.0.2.2
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+ [ ok ]
+ * Starting busybox syslog ... [ ok ]
+ * Starting local ... [ ok ]
+[H[J==============================================
+   Propria OS 9.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+sair
+Propria OS 9.1 - motor Propria 9.2 (nativo em C) sobre kernel Linux
+propria> Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6ncat /opt/propria/dados/midia/MARCA-DADOS.txt; md5sum /op
+t/propria/dados/.config/usuarios.shadow; ls /opt/propria/dados/.config/senha-def
+inida; echo FIMVER
+MARCA-DADOS-93 arquivo do usuario
+a326a1e403817d7e4d24bb3f6e502d1a  /opt/propria/dados/.config/usuarios.shadow
+[0;0m/opt/propria/dados/.config/senha-definida[m
+FIMVER
+propriaos:/opt/propria# [6nmkdir -p /mnt/deb; mount -o ro /dev/sda1 /mnt/deb; cat /
+mnt/deb/DEBIAN-MARCA.txt; echo FIMDEB
+DEBIAN-FALSO-MARCA-93 conteudo conhecido da particao vizinha
+FIMDEB
+propriaos:/opt/propria# [6nsmbclient //127.0.0.1/dados -U nas%senhaTeste93 -c 'ls' 
+2>&1 | head -6; echo FIMSMB
+  .                                   D        0  Sun Nov 29 14:00:59 2026
+  ..                                  D        0  Sun Nov 29 14:00:59 2026
+  arquivos                            D        0  Sun Nov 29 13:57:46 2026
+  .config                            DH        0  Sun Nov 29 14:16:40 2026
+  .minidlna                          DH        0  Sun Nov 29 14:01:01 2026
+  .qbit-profile                      DH        0  Sun Nov 29 14:00:58 2026
+FIMSMB
+propriaos:/opt/propria# [6n

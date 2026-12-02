@@ -1,0 +1,26 @@
+OK: rec: boot live p/ recuperar
+OK: rec: root
+OK: rec: plano de recuperacao
+OK: rec: recuperacao exit 0
+OK: rec: status CONCLUIDO de recuperacao
+RECLOG: tail -8 /tmp/rec.log; echo FIMREC
++ cp -a /opt/propria/instalador/payload/vmlinuz-lts /mnt/propria-alvo/boot/vmlinuz-lts
++ cp -a /opt/propria/instalador/payload/initramfs-lts /mnt/propria-alvo/boot/initramfs-lts
+FASE: reparando o bootloader (GRUB)
+ Installing for i386-pc platform.
+Installation finished. No error reported.
+
++ sync
+CONCLUIDO: recuperacao terminada em sdb - dados e senhas nao foram tocados; remova a midia e reinicie pelo disco
+FIMREC
+propriaos:/opt/propria# [6n
+OK: rec: B VOLTA A BOOTAR pelo disco
+OK: rec: assistente nao rodou na volta
+OK: rec: shell responde 9.1
+OK: rec: root em B
+OK: rec: MARCA-DADOS intacta
+OK: rec: marca senha-definida presente
+FALHOU: rec: usuarios.shadow INALTERADO (senha nao refeita)
+OK: rec: Debian falso integro
+FALHOU: rec: SMB aceita a senha ORIGINAL da instalacao
+RESULTADO-RECUPERACAO2: 12/14

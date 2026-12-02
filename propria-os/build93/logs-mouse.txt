@@ -1,0 +1,25 @@
+boot: True
+root: True
+xdo: True
+LOC1: DISPLAY=:0 xdotool getdisplaygeometry; DISPLAY=:0 xdotool mousemove 60 303; DISPLAY=:0 xdotool getmouselocation; echo FIMLOC
+    required by: world[xdotool]
+XDOPRONTO
+propriaos:/opt/propria# DISPLAY=:0 xdotool getdisplaygeometry; DISPLAY=:0 xdotoo
+l mousemove 60 303; DISPLAY=:0 xdotool getmouselocation; echo FIMLOC
+/bin/sh: xdotool: not found
+/bin/sh: xdotool: not found
+/bin/sh: xdotool: not found
+FIMLOC
+propriaos:/opt/propria# [6n
+GEO: DISPLAY=:0 xdotool search --name 'Instalar' getwindowgeo
+metry; echo FIMGEO
+/bin/sh: xdotool: not found
+FIMGEO
+propriaos:/opt/propria# [6n
+CLK: DISPLAY=:0 xdotool mousemove 60 303 click 1; DISPLAY=:0 
+xdotool getmouselocation; echo FIMCLK
+/bin/sh: xdotool: not found
+/bin/sh: xdotool: not found
+FIMCLK
+propriaos:/opt/propria# [6n
+dump ok

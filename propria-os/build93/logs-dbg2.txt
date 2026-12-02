@@ -1,0 +1,12 @@
+boot: True
+root: True
+mount | grep -E 'dados|loop'; for f in /sys/class/block/
+loop*/loop/backing_file; do echo $f: $(cat $f); done; blkid | grep PROPRIA_DADOS
+; echo FIMDBG
+/dev/loop0 on /.modloop type squashfs (ro,relatime,errors=continue)
+/dev/sdb4 on /opt/propria/dados type ext4 (rw,relatime)
+/sys/class/block/loop0/loop/backing_file: /media/sda/boot/modloop-lts
+/dev/sdb4: LABEL="PROPRIA_DADOS" UUID="b3b00246-e1fb-4644-95d3-15b945e0934f" TYPE="ext4"
+/dev/sda2: LABEL="PROPRIA_DADOS" UUID="1de4273e-a744-461c-91d8-b7efcd4ad621" TYPE="ext4"
+FIMDBG
+propriaos:/opt/propria# [6n

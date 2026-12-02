@@ -1,0 +1,27 @@
+# Teste de escopo da Propria (regra da v1.6, refinada na v5.1):
+# - Bloco (se/enquanto/para) NAO cria escopo novo: seja dentro do bloco
+#   vale no escopo atual e continua valendo depois que o bloco fecha.
+# - Funcao CRIA escopo novo: seja dentro da funcao e local e nao vaza.
+# - Declarar (seja) e no escopo atual; reatribuir (sem seja) sobe a
+#   cadeia e altera a variavel no escopo onde ela foi declarada.
+seja x = 1
+se verdadeiro {
+  seja x = 2
+  seja y = 5
+}
+mostre "x depois do bloco: " + x
+mostre "y criado dentro do bloco: " + y
+funcao teste() {
+  seja x = 99
+  retorne x
+}
+mostre "dentro da funcao: " + teste()
+mostre "x global depois da funcao: " + x
+seja contador = 0
+funcao incrementar() {
+  contador = contador + 1
+}
+incrementar()
+incrementar()
+incrementar()
+mostre "contador global apos 3 reatribuicoes: " + contador

@@ -1,0 +1,121 @@
+=== FASE 1: live A + disco B; GUI; instalar (modo teste)
+OK: boot live 9.1 (propria>)
+OK: banner/versao 9.1
+OK: MODO TESTE (root)
+TOOLS: ls /usr/sbin/mk* /usr/sbin/e2fsck /sbin/mkfs.vfat; echo 
+FIMTOOLS
+[1;36m/sbin/mkfs.vfat[m      [1;32m/usr/sbin/mke2fs[m
+[1;32m/usr/sbin/e2fsck[m     [1;32m/usr/sbin/mkfs.ext4[m
+FIMTOOLS
+propriaos:/opt/propria# [6n
+OK: mkfs.ext4 presente no live
+OK: GUI avancou para a tela de escolha de disco
+OK: screendumps da GUI capturados
+OK: plano de teste gravado
+OK: instalar.py terminou
+OK: instalar.py exit 0
+FALHOU: status CONCLUIDO
+INSTLOG: CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+propriaos:/opt/propria# tail -30 /tmp/inst.log; echo FIMLOG
++ cp -a /bin /mnt/propria-alvo/
++ cp -a /etc /mnt/propria-alvo/
++ cp -a /home /mnt/propria-alvo/
++ cp -a /lib /mnt/propria-alvo/
++ cp -a /opt /mnt/propria-alvo/
++ cp -a /root /mnt/propria-alvo/
++ cp -a /sbin /mnt/propria-alvo/
++ cp -a /srv /mnt/propria-alvo/
++ cp -a /usr /mnt/propria-alvo/
++ cp -a /var /mnt/propria-alvo/
++ cp -aL /lib/modules /mnt/propria-alvo/lib/
++ cp -aL /lib/firmware /mnt/propria-alvo/lib/
++ cp -a /opt/propria/instalador/payload/vmlinuz-lts /mnt/propria-alvo/boot/vmlinuz-lts
++ cp -a /opt/propria/instalador/payload/initramfs-lts /mnt/propria-alvo/boot/initramfs-lts
+FASE: preparando a particao de dados
++ cp -a /opt/propria/dados/midia/leia-me.txt /mnt/propria-alvo-dados/midia/
+FASE: instalando o bootloader (GRUB)
+ Installing for i386-pc platform.
+Installation finished. No error reported.
+
+FASE: aplicando a senha no sistema instalado
+aplicar-senha: usuario do sistema 'nas' gravado no alvo
+Added user nas.
+aplicar-senha: Samba gravado no alvo
+aplicar-senha: qBittorrent gravado no alvo
+aplicar-senha: painel web gravado no alvo
+aplicar-senha: concluido (modo alvo)
+
++ sync
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+FIMLOG
+propriaos:/opt/propria# [6n
+=== FASE 2: boot SO pelo disco B (instalado)
+OK: sistema instalado boota sozinho ate o shell Propria
+OK: assistente NAO rodou (sem 'primeira inicializacao')
+OK: versao responde Propria OS 9.1
+OK: console de teste do sistema instalado (root)
+OK: marca senha-definida presente
+OK: passdb.tdb presente
+OK: filebrowser.db presente
+OK: usuarios.shadow presente
+OK: senha NAO esta em texto puro no disco instalado
+OK: particao Debian falsa INTEGRA (arquivo-marca)
+OK: SMB aceita nas com a senha da instalacao
+OK: qBittorrent aceita admin com a senha da instalacao
+127.0.0.1 - - [29/Nov/2026 10:22:53] "GET /manifesto.json HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:53] "GET /manifesto.json.sig HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:53] "GET /apps-9.1.tar.gz HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:53] "GET /desktop-9.1.tar.gz HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:53] "GET /motor-9.3.tar.gz HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:54] "GET /servicos-9.0.1.tar.gz HTTP/1.1" 200 -
+127.0.0.1 - - [29/Nov/2026 10:22:54] "GET /shell-9.0.2.tar.gz HTTP/1.1" 200 -
+FALHOU: atualizar baixa pacotes no sistema instalado
+ATUALIZAR: printf 'repositorio=http://10.0.2.2:8899\n' > /opt/propr
+ia/dados/.config/atualizar.conf; cd /opt/propria && ./propria-c sistema/propria_
+os.propria
+==============================================
+   Propria OS 9.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> atualizar
+Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Componente apps: 9.0 -> 9.1 (baixando)
+Componente desktop: 9.0.1 -> 9.1 (baixando)
+Componente motor: 9.2 -> 9.3 (baixando)
+Componente servicos: 9.0 -> 9.0.1 (baixando)
+Componente shell: 9.1 -> 9.0.2 (baixando)
+Atualizacao baixada; sera aplicada no proximo boot:
+  - apps 9.1
+  - desktop 9.1
+  - motor 9.3
+  - servicos 9.0.1
+  - shell 9.0.2
+propria> 
+OK: pendentes OTA gravados no disco instalado
+RESULTADO: 22/24
+OK  boot live 9.1 (propria>)
+OK  banner/versao 9.1
+OK  MODO TESTE (root)
+OK  mkfs.ext4 presente no live
+OK  GUI avancou para a tela de escolha de disco
+OK  screendumps da GUI capturados
+OK  plano de teste gravado
+OK  instalar.py terminou
+OK  instalar.py exit 0
+FALHOU  status CONCLUIDO
+OK  sistema instalado boota sozinho ate o shell Propria
+OK  assistente NAO rodou (sem 'primeira inicializacao')
+OK  versao responde Propria OS 9.1
+OK  console de teste do sistema instalado (root)
+OK  marca senha-definida presente
+OK  passdb.tdb presente
+OK  filebrowser.db presente
+OK  usuarios.shadow presente
+OK  senha NAO esta em texto puro no disco instalado
+OK  particao Debian falsa INTEGRA (arquivo-marca)
+OK  SMB aceita nas com a senha da instalacao
+OK  qBittorrent aceita admin com a senha da instalacao
+FALHOU  atualizar baixa pacotes no sistema instalado
+OK  pendentes OTA gravados no disco instalado

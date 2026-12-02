@@ -1,0 +1,25 @@
+#!/bin/sh
+# Sessao grafica do Propria OS 9.0.
+#
+# Quem aparece para o usuario e o desktop em Propria
+# (apps/desktop_sessao.propria: barra estilo XP, menu Iniciar,
+# relogio) rodando no motor C v9.2. Por baixo:
+#   - IceWM continua como gerenciador de janelas, mas com a barra
+#     dele escondida (ShowTaskBar=0 em /etc/icewm/preferences) e as
+#     janelas Propria tratadas como paineis (/etc/icewm/winoptions);
+#   - PCManFM --desktop pinta o fundo e os icones da area de
+#     trabalho, como na 8.8.1.
+# O desktop em Propria roda em laco: se ele encerrar (ou cair), a
+# sessao o reinicia em 2 segundos - o mesmo padrao do iniciar.sh
+# com o shell do console. A saida vai para /var/log/desktop.log
+# (o xinit ja e chamado com esse destino pelo 90-desktop.start).
+setxkbmap jp 2>/dev/null
+eval $(dbus-launch --sh-syntax) 2>/dev/null
+pcmanfm --desktop >/dev/null 2>&1 &
+icewm >/dev/null 2>&1 &
+cd /opt/propria || exit 1
+while true; do
+  ./propria-c apps/desktop_sessao.propria
+  echo "desktop Propria encerrado - reiniciando em 2 segundos..."
+  sleep 2
+done

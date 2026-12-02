@@ -1,0 +1,3 @@
+prog "Firefox" firefox-esr firefox-esr
+prog "Arquivos" pcmanfm pcmanfm
+prog "Terminal" xterm xterm

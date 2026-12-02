@@ -1,0 +1,15 @@
+# v1.8: importar carrega outro arquivo .propria
+# O caminho e relativo ao arquivo que importa.
+importar "../modulos/util.propria"
+importar "../modulos/util.propria"
+mostre saudacao("Tadao")
+mostre "PI: " + PI
+mostre "Fino com 10% off: " + preco_com_desconto(2500, 10)
+mostre "Modulo carregado: " + vezes_carregado + " vez"
+
+tentar {
+  importar "nao_existe.propria"
+} erro {
+  mostre "Importar arquivo que nao existe: " + mensagem_erro
+}
+mostre "Fim"

@@ -1,0 +1,26 @@
+OK boot 2: shell abriu (componentes aplicados)
+OK (ii/iii) ajuda nova: midia HTTPS 8443 + FTPS
+OK (ii) discos lista particoes (sda)
+OK (ii) backup concluiu com 'feito'
+OK (ii) vpn respondeu (estado tailscale)
+OK (ii) conectar iniciou o fluxo
+OK boot 2: root confirmado por sonda
+OK ota.log: 3 componentes aplicados
+OK (ii) backup-*.tar.gz criado em dados/
+OK (ii) conectar gravou tailscale-login.txt
+OK (iii) certificado tls.pem gerado no disco de dados
+OK versoes ativas 9.0.1/9.0.2/9.0.1 no disco
+OK (ii) grep sistema( no shell ativo = 0
+OK (iii) 8443 (stunnel) ouvindo
+OK (iii) 8081 so em 127.0.0.1
+OK (iii) FTPS 21 ouvindo
+OK (iii) HTTPS 8443 serve a midia (200 + leia-me)
+OK (iii) FTPS login+LIST ok
+OK (iii) FTP puro recusado
+OK (i) painel: login admin ok
+OK (i) painel raiz NAO contem .config
+OK (i) painel raiz NAO contem segredos (passdb/chaves)
+OK (i) painel raiz expoe midia/downloads (links)
+OK (iii) 8081 NAO responde pela interface externa
+OK (iii) HTTPS 8443 responde pela LAN (hostfwd)
+RESULTADO OTA91: 25/25

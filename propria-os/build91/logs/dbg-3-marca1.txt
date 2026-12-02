@@ -1,0 +1,14 @@
+[H[J==============================================
+   Propria OS 9.0
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6necho MARCA-ROOT-1; echo; echo FIMMARCA1
+MARCA-ROOT-1
+
+FIMMARCA1
+propriaos:/opt/propria# [6n

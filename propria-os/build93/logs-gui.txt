@@ -1,0 +1,6 @@
+boot: True
+root: True
+127.0.0.1 - - [29/Nov/2026 11:10:20] "GET /clicar.py HTTP/1.1" 200 -
+libXtst+clicar: True True
+TELA2: True
+TELA3 capturada

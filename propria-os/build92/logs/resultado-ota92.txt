@@ -1,0 +1,28 @@
+OK boot 1: shell abriu (imagem combinada de teste)
+OK boot 1: caiu para o root de teste
+OK boot 1: hook aplicar-senha (senha dos servicos)
+OK fixture: foto-exemplo.png plantada em dados/midia
+OK boot 1: shell reabriu apos o hook
+OK boot 1: root confirmado por sonda antes do conf
+OK atualizar.conf gravado
+OK boot 1: shell reabriu para o atualizar
+OK atualizar: baixou e avisou aplicacao no proximo boot
+OK atualizar: assinatura verificada
+OK atualizar: motor 9.2 -> 9.3
+OK atualizar: apps 9.0 -> 9.1
+OK atualizar: desktop 9.0 -> 9.1
+OK atualizar: servicos 9.0 -> 9.0.1 (cumulativo)
+OK atualizar: shell 9.0.1 -> 9.0.2 (cumulativo)
+OK boot 2: shell abriu (componentes aplicados)
+OK regressao: shell 'versao' responde
+OK regressao: shell 'ajuda' responde
+OK regressao: shell 'discos' responde (sda)
+OK boot 2: root confirmado por sonda
+OK ota.log: 5 componentes aplicados
+OK versoes ativas: motor=9.3 apps=9.1 desktop=9.1 servicos=9.0.1 shell=9.0.2
+OK motor sombreado responde Propria 9.3
+OK regressao Etapa 2: painel login admin ok
+OK regressao Etapa 2: painel raiz sem .config
+OK sessao: screendump do app Fotos capturado
+OK sessao: screendump do app VPN capturado
+RESULTADO OTA92: 27/27

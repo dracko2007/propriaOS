@@ -1,0 +1,16 @@
+[H[J==============================================
+   Propria OS 9.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=livre\nconfirmar_destruicao=INST
+ALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senha93.txt\nstatus=/tmp/instalador-st
+atus.txt\n' > /tmp/plano93.ini; printf 'senhaTeste93\n' > /tmp/senha93.txt; chmo
+d 600 /tmp/senha93.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# [6npython3 /opt/propria/sistema/instalador/instalar.py /tmp
+/plano93.ini; echo INSTALOU=$?

@@ -1,0 +1,35 @@
+OK: rec: boot live
+OK: rec: root
+OK: rec: plano
+OK: rec: instalacao exit 0
+OK: rec: B boota (pre-corrupcao)
+OK: rec: root em B
+FALHOU: rec: marca plantada e md5 do shadow registrado
+MD5-ANTES: a326a1e403817d7e4d24bb3f6e502d1a
+OK: rec: boot live p/ corromper
+OK: rec: root
+OK: rec: estrago aplicado (kernel+grub.cfg+shell)
+OK: rec: boot live p/ recuperar
+OK: rec: root
+OK: rec: plano de recuperacao
+OK: rec: recuperacao exit 0
+OK: rec: status CONCLUIDO de recuperacao
+RECLOG: tail -6 /tmp/rec.log; echo FIMREC
+FASE: reparando o bootloader (GRUB)
+ Installing for i386-pc platform.
+Installation finished. No error reported.
+
++ sync
+CONCLUIDO: recuperacao terminada em sdb - dados e senhas nao foram tocados; remova a midia e reinicie pelo disco
+FIMREC
+propriaos:/opt/propria# [6n
+OK: rec: B VOLTA A BOOTAR pelo disco
+OK: rec: assistente nao rodou na volta
+OK: rec: shell responde 9.1
+OK: rec: root em B
+OK: rec: MARCA-DADOS intacta
+OK: rec: marca senha-definida presente
+OK: rec: usuarios.shadow INALTERADO (senha nao refeita)
+OK: rec: Debian falso integro
+FALHOU: rec: SMB aceita a senha ORIGINAL da instalacao
+RESULTADO-RECUPERACAO: 22/24

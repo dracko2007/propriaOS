@@ -1,0 +1,24 @@
+OK: boot pela imagem unica (disco, sem CD)
+OK: aplicar-senha (gancho de teste) definiu a senha dos servicos
+OK: particao PROPRIA_DADOS montada do mesmo pendrive
+OK: conteudo do disco de dados presente
+OK: particao de dados gravavel
+OK: SMB 445 ouvindo
+OK: painel web 8082 ouvindo
+OK: SSH 22 ouvindo
+OK: SMB com login leu arquivo
+OK: passdb.tdb criado na particao de dados
+OK: qBittorrent WebUI aceita admin/propria123 (cliente Propria)
+OK: etc/apk/repositories com os repos de internet
+OK: resolv.conf com DNS do DHCP + reservas 1.1.1.1/8.8.8.8
+OK: apk update alcanca main+community (milhares de pacotes)
+APKSEG: apk update 2>&1 | tail -8; echo FIMAPK
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/main/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/main: temporary error (try again later)
+fetch https://dl-cdn.alpinelinux.org/alpine/v3.21/community/x86_64/APKINDEX.tar.gz
+WARNING: updating and opening https://dl-cdn.alpinelinux.org/alpine/v3.21/community: temporary error (try again later)
+3.21.9 [/media/sda/apks]
+4 unavailable, 0 stale; 100 distinct packages available
+FIMAPK
+propriaos:/opt/propria# [6n
+RESULTADO: 14/14

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Propria OS: qBittorrent (downloads e config no disco de dados)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+mkdir -p /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile/qBittorrent/config
+if [ ! -f /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf ]; then
+  # Primeira vez: a senha do WebUI nasce ALEATORIA (hash gerado na
+  # hora de uma senha sorteada) - nao ha senha de fabrica; o
+  # assistente de primeira inicializacao define a senha de verdade.
+  HASH=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]' | python3 /opt/propria/sistema/qbit-hash.py)
+  printf '[Preferences]\nDownloads\\SavePath=/opt/propria/dados/downloads/\nWebUI\\Port=8080\nWebUI\\Username=admin\nWebUI\\Password_PBKDF2=%s\n' "$HASH" > /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf
+fi
+chown -R qbit /opt/propria/dados/downloads /opt/propria/dados/.qbit-profile 2>/dev/null
+su qbit -c '/usr/bin/qbittorrent-nox --profile=/opt/propria/dados/.qbit-profile --webui-port=8080 >/opt/propria/dados/.qbit-profile/qbit.log 2>&1' &
+echo "Propria OS: qBittorrent iniciado (WebUI na porta 8080, usuario admin; senha definida no assistente de primeira inicializacao)"
