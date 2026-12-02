@@ -1,0 +1,32 @@
+{
+ "total_mib": 16384,
+ "fat_ok": true,
+ "marca_debian": "DEBIAN-MARCA-911 conteudo conhecido da particao do meio\n",
+ "marca_dados": "DADOS-MARCA-911 armazenamento INTOCAVEL do aceite\n",
+ "hash_aleatorio": "33d671c24cb0f43ff7a2ec9440e54ef220c6ffa119b422c187f3188d9d2b669b",
+ "particoes": [
+  {
+   "nome": "EFI",
+   "first": 2048,
+   "last": 1050623,
+   "sha256": "e5c3e3b4e238da43a405c95197579dc947d6579aef70c93dcd02154b0bbe2af7"
+  },
+  {
+   "nome": "DEBIAN",
+   "first": 1050624,
+   "last": 17827839
+  },
+  {
+   "nome": "SWAP",
+   "first": 17827840,
+   "last": 19924991,
+   "sha256": "edc1134a2983e7c01bc1cc869da85937bef334f42236599d448327a93fdd40c6"
+  },
+  {
+   "nome": "DADOS",
+   "first": 19924992,
+   "last": 33552383,
+   "sha256": "bf59d583e1f6b128c0a5d4f226c4091ca16a8ca4a37c5da930c2ed91a7a7c0ee"
+  }
+ ]
+}

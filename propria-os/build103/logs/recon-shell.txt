@@ -1,0 +1,18 @@
+grep -m2 -i 'versao\|9\.[0-9]' /opt/propria/sistema/prop
+ria_os.propria | head -5; echo ---; ls /opt/propria/sistema/ota/ 2>/dev/null; gr
+ep -rn 'componentes' /opt/propria/sistema/ota/*.py 2>/dev/null | head -5; echo R
+ECONFIM; echo; echo RECONFIM2
+# serial). Comandos: ajuda, versao, ola, torrents, webui,
+  mostre "Propria OS 9.1.1 - ajuda"
+---
+[1;34m__pycache__[m     [0;0mcomponentes.py[m  [0;0mota_comum.py[m
+[0;0maplicar.py[m      [0;0mexpandir.py[m
+/opt/propria/sistema/ota/aplicar.py:10:#      dados/.sistema/componentes/<nome>/, limpa os pendentes e marca
+/opt/propria/sistema/ota/aplicar.py:51:    log("ROLLBACK executado: componentes restaurados: %s"
+/opt/propria/sistema/ota/aplicar.py:59:    comps = plano.get("componentes", {})
+/opt/propria/sistema/ota/componentes.py:1:# componentes.py - sombreamento de componentes do Propria OS 9.0.
+/opt/propria/sistema/ota/componentes.py:2:# Roda no boot via 02-componentes.start, DEPOIS do aplicador OTA e
+RECONFIM
+
+RECONFIM2
+propriaos:/opt/propria# [6n

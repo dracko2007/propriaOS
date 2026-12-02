@@ -1,0 +1,112 @@
+# VPN - frente do Tailscale (motor v9.x).
+#
+# Mostra o estado real (de `tailscale status` e `tailscale ip -4`),
+# com botoes Conectar (dispara `tailscale up` destacado, gravando a
+# saida em dados/.config/tailscale-login.txt - se aparecer uma URL
+# de login, ela aparece nesta tela para copiar) e Desconectar
+# (`tailscale down`), e a lista dos aparelhos da rede (nome + IP de
+# cada linha do `tailscale status`). A janela e recriada a cada
+# acao para reler o estado (fechar + mostrar de novo).
+
+funcao campos(linha) {
+    # dividir por " " gera vazios nos espacos repetidos; filtra.
+    seja r = []
+    para p em dividir(linha, " ") {
+        se aparar(p) != "" {
+            adicionar(r, aparar(p))
+        }
+    }
+    retorne r
+}
+
+funcao url_login() {
+    seja txt = carregar("dados/.config/tailscale-login.txt")
+    para l em dividir(txt, "\n") {
+        seja t = aparar(l)
+        se comeca_com(t, "https://") {
+            retorne t
+        }
+    }
+    retorne ""
+}
+
+funcao ao_conectar() {
+    acao = "conectar"
+    fechar(tela)
+}
+
+funcao ao_desconectar() {
+    acao = "desconectar"
+    fechar(tela)
+}
+
+funcao ao_atualizar() {
+    acao = ""
+    fechar(tela)
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao ao_escolher(item) {
+    mostre "aparelho: " + item
+}
+
+funcao montar() {
+    seja estado = aparar(executar_cmd(["tailscale", "status"]))
+    seja ip = aparar(executar_cmd(["tailscale", "ip", "-4"]))
+    # Conectado de verdade = tem IP da VPN e o status nao e o de
+    # deslogado/parado. (So o texto do status engana: versoes
+    # diferentes do tailscale relatam o estado de jeitos varios.)
+    seja conectado = ip != "" e nao comeca_com(estado, "Logged out") e nao comeca_com(estado, "Tailscale is stopped")
+    tela = janela("VPN - Tailscale", 720, 540)
+    rotulo(tela, "VPN (Tailscale) - acesso seguro de fora de casa", 16, 12)
+    se conectado {
+        rotulo(tela, "Estado: CONECTADO", 16, 40)
+        rotulo(tela, "IP desta maquina na VPN: " + ip, 16, 64)
+    } senao {
+        rotulo(tela, "Estado: DESCONECTADO", 16, 40)
+        rotulo(tela, "Detalhe: " + estado, 16, 64)
+    }
+    seja url = url_login()
+    se url != "" {
+        rotulo(tela, "URL de login (copie para o navegador):", 16, 92)
+        rotulo(tela, url, 16, 114)
+    } senao {
+        rotulo(tela, "Sem URL de login pendente.", 16, 92)
+    }
+    botao(tela, "Conectar", 16, 146, ao_conectar)
+    botao(tela, "Desconectar", 130, 146, ao_desconectar)
+    botao(tela, "Atualizar", 262, 146, ao_atualizar)
+    rotulo(tela, "Aparelhos na rede:", 16, 196)
+    seja aparelhos = []
+    se conectado {
+        para l em dividir(estado, "\n") {
+            seja cs = campos(l)
+            se tamanho(cs) >= 2 {
+                adicionar(aparelhos, cs[1] + " - " + cs[0])
+            }
+        }
+    }
+    lista(tela, aparelhos, 16, 220, 688, 240, ao_escolher)
+    botao(tela, "Fechar", 16, 492, ao_fechar)
+}
+
+seja tela = 0
+seja acao = ""
+seja sair = falso
+enquanto nao sair {
+    se acao == "conectar" {
+        executar_cmd(["/bin/sh", "-c", "nohup tailscale up > dados/.config/tailscale-login.txt 2>&1 &"])
+        acao = ""
+    }
+    se acao == "desconectar" {
+        executar_cmd(["tailscale", "down"])
+        acao = ""
+    }
+    montar()
+    mostrar(tela)
+}
+mostre "vpn encerrado"

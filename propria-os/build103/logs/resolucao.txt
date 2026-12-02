@@ -1,0 +1,17 @@
+export DISPLAY=:0; SAIDA=$(xrandr | grep ' connected' | 
+cut -d' ' -f1 | head -1); echo saida=$SAIDA; xrandr -s 1920x1080 2>/dev/null; xr
+andr | grep -q '1920x1080.*\*' || { xrandr --newmode '1920x1080' 173.00 1920 204
+8 2248 2576 1080 1083 1088 1120 -hsync +vsync; xrandr --addmode $SAIDA '1920x108
+0'; xrandr --output $SAIDA --mode '1920x1080'; }; xrandr | grep '\*'; echo RESFI
+M; echo; echo RESFIM2
+/bin/sh: xrandr: not found
+saida=
+/bin/sh: xrandr: not found
+/bin/sh: xrandr: not found
+/bin/sh: xrandr: not found
+/bin/sh: xrandr: not found
+/bin/sh: xrandr: not found
+RESFIM
+
+RESFIM2
+propriaos:/opt/propria# [6n

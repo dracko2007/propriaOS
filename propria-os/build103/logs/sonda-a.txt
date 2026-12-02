@@ -1,0 +1,43 @@
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6necho ===VERSOES; for c in motor shell desktop servicos a
+pps; do printf '%s=' $c; cat /opt/propria/dados/.sistema/componentes/$c/versao.t
+xt 2>/dev/null || echo '(sem)'; done; echo ===SISTEMA; ls /opt/propria/dados/.si
+stema/; echo ===MANIFESTOS; ls /opt/propria/dados/.sistema/manifestos/ 2>/dev/nu
+ll; cat /opt/propria/dados/.sistema/manifestos/indice.txt 2>/dev/null; echo ===R
+EDECONF; ls -l /opt/propria/dados/.config/ 2>/dev/null; echo ===MIDIA; ls /opt/p
+ropria/dados/midia/; echo FIMESTADO; echo; echo FIMESTADO2
+===VERSOES
+motor=(sem)
+shell=(sem)
+desktop=(sem)
+servicos=(sem)
+apps=(sem)
+===SISTEMA
+[0;0mboots-falhos[m  [0;0mota.log[m
+===MANIFESTOS
+===REDECONF
+total 708
+drwx------    3 root     root          4096 Nov 30 16:30 [1;34mcores[m
+drwxr-xr-x    2 root     root          4096 Nov 30 16:30 [1;34mdropbear[m
+-rw-------    1 root     root         65536 Dec  1 05:45 [0;0mfilebrowser.db[m
+-rw-------    1 root     root        421888 Nov 30 16:30 [0;0mpassdb.tdb[m
+-rw-r--r--    1 root     root          1440 Dec  1 05:45 [0;0msamba.log[m
+-rw-r--r--    1 root     root        232077 Dec  1 05:45 [0;0mtailscale.log[m
+-rw-------    1 root     root             2 Nov 30 16:30 [0;0mtailscaled.state[m
+-rw-r--r--    1 root     root           130 Nov 30 18:18 [0;0musuarios.shadow[m
+-rw-r--r--    1 root     root          2012 Dec  1 05:45 [0;0mwebui.log[m
+===MIDIA
+[0;0mfoto-exemplo.png[m  [0;0mleia-me.txt[m
+FIMESTADO
+
+FIMESTADO2
+propriaos:/opt/propria# [6npoweroff
+propriaos:/opt/propria# [6n

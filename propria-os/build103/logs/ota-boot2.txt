@@ -1,0 +1,30 @@
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nfor c in motor shell desktop servicos apps; do printf '%
+s=' $c; cat /opt/propria/dados/.sistema/componentes/$c/versao.txt; done; echo FI
+MVER; echo; echo FIMVER2
+motor=cat: can't open '/opt/propria/dados/.sistema/componentes/motor/versao.txt': No such file or directory
+shell=cat: can't open '/opt/propria/dados/.sistema/componentes/shell/versao.txt': No such file or directory
+desktop=cat: can't open '/opt/propria/dados/.sistema/componentes/desktop/versao.txt': No such file or directory
+servicos=cat: can't open '/opt/propria/dados/.sistema/componentes/servicos/versao.txt': No such file or directory
+apps=cat: can't open '/opt/propria/dados/.sistema/componentes/apps/versao.txt': No such file or directory
+FIMVER
+
+FIMVER2
+propriaos:/opt/propria# [6ncd /opt/propria && ./propria-c sistema/propria_os.propri
+a
+==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> atualizar historico
+Comando desconhecido: atualizar historico (digite 'ajuda')
+propria> 

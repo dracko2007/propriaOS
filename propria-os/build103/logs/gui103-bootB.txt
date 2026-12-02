@@ -1,0 +1,93 @@
+[H[J==============================================
+   Propria OS 9.1
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; echo BUSCAOK; echo; echo BUSCAOK2
+BUSCAOK
+
+BUSCAOK2
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o; echo XFIM
+XSIM
+
+XFIM
+propriaos:/opt/propria# [6nchvt 7; echo CHVTFIM; echo; echo CHVTFIM2
+CHVTFIM
+
+CHVTFIM2
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 380 1023
+clique em 380 1023
+propriaos:/opt/propria# [6nps | grep -c '[X]org'; echo XFIM; echo; echo XFIM2
+0
+XFIM
+
+XFIM2
+propriaos:/opt/propria# [6nreboot
+propriaos:/opt/propria# [6n[H[J==============================================
+   Propria OS 9.1
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py; echo BUSCAOK; echo; echo BUSAte logo!
+CAOK2
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; echo BUSCAOK; echo; echo BUSCAOK2
+BUSCAOK
+
+BUSCAOK2
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o; echo XFIM
+XSIM
+
+XFIM
+propriaos:/opt/propria# [6nchvt 7; echo CHVTFIM; echo; echo CHVTFIM2
+CHVTFIM
+
+CHVTFIM2
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 165 1023
+clique em 165 1023
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 840 576
+clique em 840 576
+propriaos:/opt/propria# [6n[H[J==============================================
+   Propria OS 9.1
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py; echo BUSCAOK; echo; echo BUSCAOK2
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; echo BUSCAOK; echo; echo BUSCAOK2
+BUSCAOK
+
+BUSCAOK2
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o; echo XFIM
+XSIM
+
+XFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 58 1023
+clique em 58 1023
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 840 576
+clique em 840 576
+propriaos:/opt/propria# [6n

@@ -1,0 +1,56 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8898/clicar.py
+; wget -q -O /tmp/ap-teste.sh http://10.0.2.2:8898/ap-teste.sh; wget -q -O /tmp/
+dhcp-teste.py http://10.0.2.2:8898/dhcp-teste.py; ls /tmp/clicar.py /tmp/ap-test
+e.sh /tmp/dhcp-teste.py; echo FETCHOK
+[0;0m/tmp/ap-teste.sh[m    [0;0m/tmp/clicar.py[m      [0;0m/tmp/dhcp-teste.py[m
+FETCHOK
+propriaos:/opt/propria# [6necho '-- swaps:'; cat /proc/swaps; echo '-- mounts do sd
+b:'; grep '^/dev/sdb' /proc/mounts; echo '-- fim'; echo DIAGOK
+-- swaps:
+Filename				Type		Size		Used		Priority
+-- mounts do sdb:
+-- fim
+DIAGOK
+propriaos:/opt/propria# [6nsh /tmp/ap-teste.sh; echo FIMAP
+AP-SETUP-FIM
+wpa_state=SCANNING
+FIMAP
+propriaos:/opt/propria# [6nwpa_cli -i wlan1 status | grep wpa_state; echo STAP
+wpa_state=COMPLETED
+STAP
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 333
+clique em 100 333
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 82
+clique em 120 82
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 360
+clique em 80 360
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 245 168
+clique em 245 168
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 62
+clique em 120 62
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 150 238
+clique em 150 238
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 430 234
+clique em 430 234
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 398
+clique em 80 398
+propriaos:/opt/propria# [6npgrep -f instalador.propria | head -1; grep -c 'elemento
+ invalido' /tmp/gui.log; tail -2 /tmp/gui.log; echo PROCST
+1
+cat: can't open '/tmp/rede-conectar.out': No such file or directory
+Erro: linha 251: mudar_texto(): elemento invalido ou de janela ja fechada
+PROCST
+propriaos:/opt/propria# [6n

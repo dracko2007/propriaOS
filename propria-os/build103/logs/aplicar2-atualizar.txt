@@ -1,0 +1,13 @@
+atualizar
+Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Componente apps: 9.0 -> 9.3.2 (baixando)
+Componente desktop: 9.2.2 -> 9.3.0 (baixando)
+Componente motor: 9.4 -> 9.5 (baixando)
+Componente shell: 9.1 -> 9.5.2 (baixando)
+Atualizacao baixada; sera aplicada no proximo boot:
+  - apps 9.3.2
+  - desktop 9.3.0
+  - motor 9.5
+  - shell 9.5.2
+propria> 

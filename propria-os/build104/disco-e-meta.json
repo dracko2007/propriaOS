@@ -1,0 +1,30 @@
+{
+ "total_mib": 457728,
+ "marca_debian": "DEBIAN-MARCA-REAL-E conteudo conhecido da particao do meio\n",
+ "particoes": [
+  {
+   "nome": "EFI",
+   "first": 2048,
+   "last": 2000895,
+   "sha256": "47f9c1faaa0ff57f1015a16f8b7a61cee9116f7498f9fc5057719f9042f3ac86"
+  },
+  {
+   "nome": "DEBIAN",
+   "first": 2000896,
+   "last": 494831615,
+   "mib": 240640
+  },
+  {
+   "nome": "SWAP",
+   "first": 494831616,
+   "last": 511399935,
+   "sha256": "cbdcdbdcca08bd4a23639fe2ac753a2cb04e4cb9b60a86da6e06256a548ce250"
+  },
+  {
+   "nome": "DADOS",
+   "first": 511399936,
+   "last": 937424895,
+   "mib": 208020
+  }
+ ]
+}

@@ -1,0 +1,93 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nswapon /dev/sdb3; mkdir -p /tmp/h1 /tmp/h2; mount -o ro 
+/dev/sdb2 /tmp/h1; sleep 1; grep '^/dev/sdb' /proc/mounts; grep sdb3 /proc/swaps
+; echo HOSTIL-OK
+printf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb2\nencolher_para_mib=3072\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senhaeb.txt\nstatus=/tmp/instalador-status.txt\n' > /tmp/planoeb.ini; printf 'SenhaEBUSY104\n' > /tmp/senhaeb.txt; chmod 600 /tmp/senhaeb.txt; echo PLANO-OK
+python3 /opt/propria/sistema/instalador/instalar.py /tmp/planoeb.ini > /tmp/inst-eb.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-status.txt
+/dev/sdb2 /tmp/h1 ext4 ro,relatime 0 0
+/dev/sdb3                               partition	1048572		0		-2
+HOSTIL-OK
+propriaos:/opt/propria# printf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb2
+\nencolher_para_mib=3072\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirm
+acao=sdb\narquivo_senha=/tmp/senhaeb.txt\nstatus=/tmp/instalador-status.txt\n' >
+ /tmp/planoeb.ini; printf 'SenhaEBUSY104\n' > /tmp/senhaeb.txt; chmod 600 /tmp/s
+enhaeb.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# python3 /opt/propria/sistema/instalador/instalar.py /tmp
+/planoeb.ini > /tmp/inst-eb.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-stat
+us.txt
+INSTALOU=0
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+propriaos:/opt/propria# [6ncat /tmp/inst-eb.log; echo FIMLOG
+FASE: desligando o swap /dev/sdb3
+FASE: desmontando /dev/sdb2
+FASE: particionando sdb (modo encolher)
+FASE: encolhendo sdb2 para 3072 MiB
++ resize2fs /dev/sdb2 3072M
+Resizing the filesystem on /dev/sdb2 to 786432 (4k) blocks.
+The filesystem on /dev/sdb2 is now 786432 (4k) blocks long.
+
+
++ partprobe /dev/sdb
++ sync
+FASE: formatando (raiz 3839 MiB, dados 1024 MiB)
++ mkfs.ext4 -q -F -L PROPRIA_RAIZ /dev/sdb7
++ mkfs.ext4 -q -F -L PROPRIA_DADOS /dev/sdb8
++ mkfs.vfat -F 32 -n ESP /dev/sdb5
+FASE: copiando o sistema (pode demorar)
++ mount /dev/sdb7 /mnt/propria-alvo
++ mount /dev/sdb8 /mnt/propria-alvo-dados
++ cp -a /.ash_history /mnt/propria-alvo/
++ cp -a /bin /mnt/propria-alvo/
++ cp -a /etc /mnt/propria-alvo/
++ cp -a /home /mnt/propria-alvo/
++ cp -a /lib /mnt/propria-alvo/
++ cp -a /opt /mnt/propria-alvo/
++ cp -a /root /mnt/propria-alvo/
++ cp -a /sbin /mnt/propria-alvo/
++ cp -a /srv /mnt/propria-alvo/
++ cp -a /usr /mnt/propria-alvo/
++ cp -a /var /mnt/propria-alvo/
++ cp -aL /lib/modules /mnt/propria-alvo/lib/
++ cp -aL /lib/firmware /mnt/propria-alvo/lib/
++ cp -a /opt/propria/instalador/payload/vmlinuz-lts /mnt/propria-alvo/boot/vmlinuz-lts
++ cp -a /opt/propria/instalador/payload/initramfs-lts /mnt/propria-alvo/boot/initramfs-lts
+FASE: preparando a particao de dados
++ cp -a /opt/propria/dados/midia/leia-me.txt /mnt/propria-alvo-dados/midia/
+FASE: instalando o bootloader (GRUB)
+dual boot: outro sistema no menu do GRUB: Debian 12 falso (aceite 9.1.1) (uuid e6fe1b4b-3e21-4111-bad0-e3f8913c2256, kernel /boot/vmlinuz-6.1.0-falso)
+ Installing for i386-pc platform.
+Installation finished. No error reported.
+
++ mount -t vfat /dev/sdb5 /mnt/propria-alvo-esp
+ Installing for x86_64-efi platform.
+Installation finished. No error reported.
+
+FASE: aplicando a senha no sistema instalado
+aplicar-senha: usuario do sistema 'nas' gravado no alvo
+Added user nas.
+aplicar-senha: Samba gravado no alvo
+aplicar-senha: qBittorrent gravado no alvo
+aplicar-senha: painel web gravado no alvo
+aplicar-senha: concluido (modo alvo)
+
++ sync
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+FIMLOG
+propriaos:/opt/propria# [6ncat /sys/class/block/sdb2/size; e2fsck -n /dev/sdb2 2>&1
+ | tail -1; mkdir -p /tmp/chk; mount -o ro,noload /dev/sdb2 /tmp/chk; cat /tmp/c
+hk/DEBIAN-MARCA.txt; umount /tmp/chk; echo FIMDISCO
+6291456
+DEBIAN: clean, 18/196608 files, 34887/786432 blocks
+DEBIAN-MARCA-911 conteudo conhecido da particao do meio
+FIMDISCO
+propriaos:/opt/propria# [6n

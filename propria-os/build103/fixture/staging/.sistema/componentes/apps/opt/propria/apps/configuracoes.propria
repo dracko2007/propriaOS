@@ -1,0 +1,125 @@
+# Configurações - Propria UX (motor v9.4).
+#
+# Tema (presets da paleta), relogio (segundos/data) e cor de fundo
+# do desktop. Tudo persiste em dados/.config/ux.conf (chave=valor),
+# lido pela sessao (apps/desktop_sessao.propria) a cada inicio e
+# pelo xinitrc (fundo do PCManFM). Ao salvar, este app encerra a
+# sessao do desktop de proposito: o laco do xinitrc a relanca em
+# ~2 s ja com a configuracao nova. Vale tambem no proximo boot.
+
+seja ARQ = "dados/.config/ux.conf"
+seja NOMES = ["oceano", "grafite", "verde", "vinho", "claro"]
+seja FUNDOS = ["#1e3a4c", "#26282b", "#1d3320", "#3a1d26", "#cfd8dc"]
+seja BOTOES = ["#2f5d75", "#3a3f44", "#2e5d3a", "#5d2e3e", "#90a4ae"]
+seja TEXTOS = ["#e8f1f5", "#e8e8e8", "#e6f2e6", "#f5e6ec", "#102027"]
+
+funcao ler_conf() {
+    seja conf = {"tema": "oceano", "segundos": "sim", "data": "sim", "fundo_desktop": "#1e3a4c"}
+    seja bruto = carregar(ARQ)
+    para linha em dividir(bruto, "\n") {
+        seja par = dividir(linha, "=")
+        se tamanho(par) == 2 {
+            conf[aparar(par[0])] = aparar(par[1])
+        }
+    }
+    retorne conf
+}
+
+funcao indice_tema(nome) {
+    seja i = 0
+    enquanto i < tamanho(NOMES) {
+        se NOMES[i] == nome {
+            retorne i
+        }
+        i = i + 1
+    }
+    retorne 0
+}
+
+funcao mostrar_escolha() {
+    mudar_texto(rot_escolha, "Tema escolhido: " + NOMES[tema_idx] + "  (fundo " + FUNDOS[tema_idx] + ", botoes " + BOTOES[tema_idx] + ", texto " + TEXTOS[tema_idx] + ")")
+}
+
+funcao ao_oceano() {
+    tema_idx = 0
+    mostrar_escolha()
+}
+funcao ao_grafite() {
+    tema_idx = 1
+    mostrar_escolha()
+}
+funcao ao_verde() {
+    tema_idx = 2
+    mostrar_escolha()
+}
+funcao ao_vinho() {
+    tema_idx = 3
+    mostrar_escolha()
+}
+funcao ao_claro() {
+    tema_idx = 4
+    mostrar_escolha()
+}
+
+funcao mostrar_relogio() {
+    seja s = "nao"
+    se com_segundos { s = "sim" }
+    seja d = "nao"
+    se com_data { d = "sim" }
+    mudar_texto(rot_relogio, "Relogio: segundos=" + s + "  data=" + d)
+}
+
+funcao ao_segundos() {
+    com_segundos = nao com_segundos
+    mostrar_relogio()
+}
+
+funcao ao_data() {
+    com_data = nao com_data
+    mostrar_relogio()
+}
+
+funcao ao_salvar() {
+    seja s = "nao"
+    se com_segundos { s = "sim" }
+    seja d = "nao"
+    se com_data { d = "sim" }
+    seja txt = "tema=" + NOMES[tema_idx] + "\nsegundos=" + s + "\ndata=" + d + "\nfundo_desktop=" + FUNDOS[tema_idx] + "\n"
+    salvar(ARQ, txt)
+    mudar_texto(rot_estado, "Salvo em " + ARQ + " - a sessao vai reiniciar para aplicar...")
+    # Encerra a sessao do desktop de proposito: o xinitrc a relanca
+    # ja lendo a configuracao nova (tema, relogio e fundo).
+    executar_cmd(["/bin/sh", "-c", "sleep 1; pkill -f desktop_sessao.propria >/dev/null 2>&1 &"])
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja conf0 = ler_conf()
+seja tema_idx = indice_tema(conf0["tema"])
+seja com_segundos = conf0["segundos"] != "nao"
+seja com_data = conf0["data"] != "nao"
+
+seja t = tela()
+seja tela = janela("Configurações - Propria UX", 620, 470)
+posicao(tela, (t["largura"] - 620) / 2, (t["altura"] - 470) / 2)
+rotulo(tela, "Configurações do Propria UX", 20, 16)
+rotulo(tela, "Tema (paleta da sessao):", 20, 52)
+botao(tela, "Oceano", 20, 78, ao_oceano)
+botao(tela, "Grafite", 130, 78, ao_grafite)
+botao(tela, "Verde", 240, 78, ao_verde)
+botao(tela, "Vinho", 350, 78, ao_vinho)
+botao(tela, "Claro", 460, 78, ao_claro)
+seja rot_escolha = rotulo(tela, "", 20, 122)
+rotulo(tela, "A cor de fundo do desktop acompanha o tema.", 20, 148)
+rotulo(tela, "Relógio da barra:", 20, 196)
+botao(tela, "Alternar segundos", 20, 222, ao_segundos)
+botao(tela, "Alternar data", 240, 222, ao_data)
+seja rot_relogio = rotulo(tela, "", 20, 266)
+seja rot_estado = rotulo(tela, "Mudancas valem ao salvar (a sessao reinicia) e ficam apos reboot.", 20, 330)
+botao(tela, "Salvar e aplicar", 20, 366, ao_salvar)
+botao(tela, "Fechar", 240, 366, ao_fechar)
+mostrar_escolha()
+mostrar_relogio()
+mostrar(tela)

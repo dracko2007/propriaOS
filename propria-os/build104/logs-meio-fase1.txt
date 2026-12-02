@@ -1,0 +1,89 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+Propria OS 9.1.2 - motor Propria 9.4.1 (nativo em C) sobre kernel Linux
+Ambiente: Propria UX
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nfor f in /usr/sbin/wpa_supplicant /usr/sbin/wpa_cli /usr
+/sbin/ip /sbin/ip; do [ -e $f ] && echo "TEM $f" || echo "FALTA $f"; done; comma
+nd -v ifconfig; wpa_supplicant -v 2>&1 | head -1; echo FIMPROBE
+TEM /usr/sbin/wpa_supplicant
+TEM /usr/sbin/wpa_cli
+FALTA /usr/sbin/ip
+TEM /sbin/ip
+/sbin/ifconfig
+wpa_supplicant v2.10
+FIMPROBE
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb1
+\nencolher_para_mib=512\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo
+_senha=/tmp/senha911.txt\nstatus=/tmp/st-recusa.txt\n' > /tmp/plano-recusa.ini; 
+printf 'senhaTeste911\n' > /tmp/senha911.txt; chmod 600 /tmp/senha911.txt; pytho
+n3 /opt/propria/sistema/instalador/instalar.py /tmp/plano-recusa.ini > /tmp/recu
+sa.log 2>&1; echo RC=$?; cat /tmp/st-recusa.txt; echo FIMRECUSA
+RC=1
+ERRO: sdb1 nao e ext2/3/4 (encolher nao suportado neste tipo de particao)
+FIMRECUSA
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb3
+\nencolher_para_mib=512\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo
+_senha=/tmp/senha911.txt\nstatus=/tmp/st-recusa.txt\n' > /tmp/plano-recusa.ini; 
+printf 'senhaTeste911\n' > /tmp/senha911.txt; chmod 600 /tmp/senha911.txt; pytho
+n3 /opt/propria/sistema/instalador/instalar.py /tmp/plano-recusa.ini > /tmp/recu
+sa.log 2>&1; echo RC=$?; cat /tmp/st-recusa.txt; echo FIMRECUSA
+RC=1
+ERRO: sdb3 nao e ext2/3/4 (encolher nao suportado neste tipo de particao)
+FIMRECUSA
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb4
+\nencolher_para_mib=6000\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquiv
+o_senha=/tmp/senha911.txt\nstatus=/tmp/st-recusa.txt\n' > /tmp/plano-recusa.ini;
+ printf 'senhaTeste911\n' > /tmp/senha911.txt; chmod 600 /tmp/senha911.txt; pyth
+on3 /opt/propria/sistema/instalador/instalar.py /tmp/plano-recusa.ini > /tmp/rec
+usa.log 2>&1; echo RC=$?; cat /tmp/st-recusa.txt; echo FIMRECUSA
+RC=1
+ERRO: encolher sdb4 para 6000 MiB libera so 654 MiB - insuficiente para o sistema
+FIMRECUSA
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb2
+\nencolher_para_mib=3072\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirm
+acao=sdb\narquivo_senha=/tmp/senha911.txt\nrede=wifi\nwifi_ssid=RedeTeste\narqui
+vo_wifi=/tmp/wifi911.txt\nstatus=/tmp/instalador-status.txt\n' > /tmp/plano911.i
+ni; printf 'senhaTeste911\n' > /tmp/senha911.txt; printf 'senhaWifi123\n' > /tmp
+/wifi911.txt; chmod 600 /tmp/senha911.txt /tmp/wifi911.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# [6npython3 /opt/propria/sistema/instalador/instalar.py /tmp
+/plano911.ini > /tmp/inst.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-status
+.txt
+INSTALOU=1
+ERRO: encolher sdb2 para 3072 MiB libera so 0 MiB - insuficiente para o sistema
+propriaos:/opt/propria# [6ntail -40 /tmp/inst.log; echo FIMLOG
+FASE: particionando sdb (modo encolher)
+FASE: sdb2 ja esta encolhida para 3072 MiB (tentativa anterior) - continuando
+ERRO: encolher sdb2 para 3072 MiB libera so 0 MiB - insuficiente para o sistema
+FIMLOG
+propriaos:/opt/propria# [6nmkdir -p /mnt/raiz /mnt/dd; mount -o ro /dev/sdb7 /mnt/r
+aiz; cat /mnt/raiz/boot/grub/grub.cfg; echo FIMGRUB
+set timeout=3
+set default=0
+menuentry "Propria OS 9.1.2" {
+  search --no-floppy --fs-uuid --set=root fed0d223-ad58-4c54-b177-8942a1f0be76
+  linux /boot/vmlinuz-lts root=UUID=fed0d223-ad58-4c54-b177-8942a1f0be76 rootfstype=ext4 rootflags=rw quiet console=tty1 console=ttyS0,115200
+  initrd /boot/initramfs-lts
+}
+menuentry "Debian 12 falso (aceite 9.1.1) (dual boot)" {
+  search --no-floppy --fs-uuid --set=root e6fe1b4b-3e21-4111-bad0-e3f8913c2256
+  linux /boot/vmlinuz-6.1.0-falso root=UUID=e6fe1b4b-3e21-4111-bad0-e3f8913c2256 ro quiet
+  initrd /boot/initrd.img-6.1.0-falso
+}
+FIMGRUB
+propriaos:/opt/propria# [6nmount -o ro /dev/sdb8 /mnt/dd; cat /mnt/dd/.config/rede.
+conf; stat -c 'MODO=%a' /mnt/dd/.config/rede.conf; echo FIMREDE
+mount: mounting /dev/sdb8 on /mnt/dd failed: Resource busy
+cat: can't open '/mnt/dd/.config/rede.conf': No such file or directory
+stat: can't stat '/mnt/dd/.config/rede.conf': No such file or directory
+FIMREDE
+propriaos:/opt/propria# [6n

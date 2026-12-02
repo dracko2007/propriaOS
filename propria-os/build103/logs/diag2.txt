@@ -1,0 +1,41 @@
+=== INFO ===
+echo vt=$(fgconsole 2>/dev/null); cat /sys/class/graphic
+s/fb0/virtual_size 2>/dev/null; grep -E 'Virtual size|initial mode|modeset.*:.*[
+0-9]+x[0-9]+' /var/log/Xorg.0.log | tail -6; echo INFOFIM; echo; echo INFOFIM2
+vt=
+1920,1080
+[   325.834] (II) modeset(0): Modeline "1920x1200"x0.0  193.25  1920 2056 2256 2592  1200 1203 1209 1245 -hsync +vsync (74.6 kHz e)
+[   325.834] (II) modeset(0): Modeline "1600x1200"x0.0  162.00  1600 1664 1856 2160  1200 1201 1204 1250 +hsync +vsync (75.0 kHz e)
+[   325.835] (II) modeset(0): Modeline "1680x1050"x0.0  146.25  1680 1784 1960 2240  1050 1053 1059 1089 -hsync +vsync (65.3 kHz e)
+[   325.835] (II) modeset(0): Modeline "1440x900"x0.0  106.50  1440 1520 1672 1904  900 903 909 934 -hsync +vsync (55.9 kHz e)
+[   325.835] (II) modeset(0): Modeline "1280x1024"x0.0  108.00  1280 1328 1440 1688  1024 1025 1028 1066 +hsync +vsync (64.0 kHz e)
+[   325.835] (II) modeset(0): Modeline "1280x960"x0.0  108.00  1280 1376 1488 1800  960 961 964 1000 +hsync +vsync (60.0 kHz e)
+INFOFIM
+
+INFOFIM2
+propriaos:/opt/propria# [6n
+=== CHVT ===
+chvt 7; sleep 2; echo vt=$(fgconsole); echo CHVTFIM; ech
+o; echo CHVTFIM2
+/bin/sh: fgconsole: not found
+vt=
+CHVTFIM
+
+CHVTFIM2
+propriaos:/opt/propria# [6n
+=== WGET ===
+wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; ls /tmp/clicar.py; echo WGETFIM; echo; echo WGETFIM2
+[0;0m/tmp/clicar.py[m
+WGETFIM
+
+WGETFIM2
+propriaos:/opt/propria# [6n
+=== MINI ===
+wget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; ls /tmp/clicar.py; echo WGETFIM; echo; echo WGETFIM2
+[0;0m/tmp/clicar.py[m
+WGETFIM
+
+WGETFIM2
+propriaos:/opt/propria# [6n

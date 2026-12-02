@@ -1,0 +1,9 @@
+funcao cb(c) { mostre "cb" }
+seja j = janela("Teste", 300, 200)
+tentar {
+    imagem(j, "dados/midia/zz-ruim.jpg", 10, 10, 100, 80, cb)
+    mostre "SEM-ERRO (inesperado)"
+} erro {
+    mostre "CAPTURADO: " + mensagem_erro
+}
+mostre "PROGRAMA VIVO"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Propria OS 9.0: aplicador OTA - roda logo apos o 00-dados montar o
+# disco. Aplica atualizacoes pendentes e faz rollback automatico se
+# um ciclo aplicado nao alcancar o shell (ver sistema/ota/aplicar.py).
+python3 /opt/propria/sistema/ota/aplicar.py 2>&1

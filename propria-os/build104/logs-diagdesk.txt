@@ -1,0 +1,30 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o XFIM
+XSIM
+XFIM
+propriaos:/opt/propria# [6nps aux | grep -E 'Xorg|icewm|propria-c|pcmanfm' | grep -
+v grep; echo PSFIM
+ 2620 root      0:00 xinit /etc/propria/xinitrc -- /usr/bin/Xorg :0 vt7
+ 2623 root      0:04 /usr/libexec/Xorg :0 vt7
+ 2633 root      0:00 ./propria-c sistema/propria_os.propria
+ 2672 root      0:06 pcmanfm --desktop
+ 2673 root      0:04 icewm
+ 2674 root      0:05 ./propria-c apps/desktop_sessao.propria
+PSFIM
+propriaos:/opt/propria# [6nls /root/.xsession-errors /tmp/*.log 2>/dev/null; tail -
+5 /root/.xsession-errors 2>/dev/null; echo LOGFIM
+LOGFIM
+propriaos:/opt/propria# [6nchvt 7; echo CHVTOK
+CHVTOK
+propriaos:/opt/propria# [6npoweroff
+propriaos:/opt/propria# [6n

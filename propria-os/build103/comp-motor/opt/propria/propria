@@ -1,0 +1,12 @@
+#!/bin/sh
+# Atalho: ./propria exemplos/ola.propria  (na pasta linguagem-propria)
+# Motor padrao: Python (VM de bytecode). Motor nativo em C (v6.0):
+#   PROPRIA_MOTOR=c ./propria exemplos/ola.propria
+DIR=$(dirname "$0")
+if [ "$PROPRIA_MOTOR" = "c" ]; then
+  if [ ! -x "$DIR/motor-c/propria-c" ]; then
+    (cd "$DIR/motor-c" && gcc -O2 -std=gnu11 -o propria-c propria.c -lm -lssl -lcrypto) || exit 1
+  fi
+  exec "$DIR/motor-c/propria-c" "$@"
+fi
+exec python3 "$DIR/propria.py" "$@"

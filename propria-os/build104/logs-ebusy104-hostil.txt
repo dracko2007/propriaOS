@@ -1,0 +1,70 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nswapon /dev/sdb3; mkdir -p /tmp/h1 /tmp/h2; mount -o ro 
+/dev/sdb2 /tmp/h1; mount -o ro /dev/sdb1 /tmp/h2; sh -c 'cd /tmp/h2 && sleep 900
+' & sleep 1; grep '^/dev/sdb' /proc/mounts; grep sdb3 /proc/swaps; echo HOSTIL-O
+K
+/dev/sdb2 /tmp/h1 ext4 ro,relatime 0 0
+/dev/sdb1 /tmp/h2 vfat ro,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=utf8,shortname=mixed,errors=remount-ro 0 0
+/dev/sdb3                               partition	1048572		0		-2
+HOSTIL-OK
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb2
+\nencolher_para_mib=3072\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirm
+acao=sdb\narquivo_senha=/tmp/senhaeb.txt\nstatus=/tmp/instalador-status.txt\n' >
+ /tmp/planoeb.ini; printf 'SenhaEBUSY104\n' > /tmp/senhaeb.txt; chmod 600 /tmp/s
+enhaeb.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# [6npython3 /opt/propria/sistema/instalador/instalar.py /tmp
+/planoeb.ini > /tmp/inst-eb.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-stat
+us.txt
+INSTALOU=1
+ERRO: o kernel nao aceitou a nova tabela de particoes (sdb2: [Errno 25] Not a tty; sdb5: [Errno 25] Not a tty; sdb6: [Errno 25] Not a tty; sdb7: [Errno 25] Not a tty; sdb8: [Errno 25] Not a tty). A tabela NO DISCO ja esta gravada e o filesystem ja esta no tamanho final: reinicie pelo pendrive e rode o instalador de novo com as mesmas escolhas - ele reconhece o encolhimento pronto e continua daqui.
+propriaos:/opt/propria# [6ncat /tmp/inst-eb.log; echo FIMLOG
+FASE: desligando o swap /dev/sdb3
+FASE: desmontando /dev/sdb2
+FASE: desmontando /dev/sdb1
+FASE: particionando sdb (modo encolher)
+FASE: encolhendo sdb2 para 3072 MiB
++ resize2fs /dev/sdb2 3072M
+Resizing the filesystem on /dev/sdb2 to 786432 (4k) blocks.
+The filesystem on /dev/sdb2 is now 786432 (4k) blocks long.
+
+
++ partprobe /dev/sdb
+FASE: partprobe ocupado - liberando o disco e tentando de novo
++ partprobe /dev/sdb
+FASE: partprobe ainda ocupado - aplicando a tabela particao por particao (BLKPG)
+ERRO: o kernel nao aceitou a nova tabela de particoes (sdb2: [Errno 25] Not a tty; sdb5: [Errno 25] Not a tty; sdb6: [Errno 25] Not a tty; sdb7: [Errno 25] Not a tty; sdb8: [Errno 25] Not a tty). A tabela NO DISCO ja esta gravada e o filesystem ja esta no tamanho final: reinicie pelo pendrive e rode o instalador de novo com as mesmas escolhas - ele reconhece o encolhimento pronto e continua daqui.
+FIMLOG
+[1]+  Done                       sh -c "cd /tmp/h2 && sleep 900"
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=encolher\nparticao_encolher=sdb2
+\nencolher_para_mib=3072\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirm
+acao=sdb\narquivo_senha=/tmp/senhaeb.txt\nstatus=/tmp/instalador-status.txt\n' >
+ /tmp/planoeb2.ini; printf 'SenhaEBUSY104\n' > /tmp/senhaeb.txt; chmod 600 /tmp/
+senhaeb.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# [6npython3 /opt/propria/sistema/instalador/instalar.py /tmp
+/planoeb2.ini > /tmp/inst-eb.log 2>&1; echo REINSTALOU=$?; cat /tmp/instalador-s
+tatus.txt
+REINSTALOU=1
+ERRO: encolher sdb2 para 3072 MiB libera so 0 MiB - insuficiente para o sistema
+propriaos:/opt/propria# [6ngrep -E 'ja esta encolhida|ja existe' /tmp/inst-eb.log; 
+echo FIMRET
+FASE: sdb2 ja esta encolhida para 3072 MiB (tentativa anterior) - continuando
+FIMRET
+propriaos:/opt/propria# [6ncat /sys/class/block/sdb2/size; e2fsck -n /dev/sdb2 2>&1
+ | tail -1; mkdir -p /tmp/chk; mount -o ro,noload /dev/sdb2 /tmp/chk; cat /tmp/c
+hk/DEBIAN-MARCA.txt; umount /tmp/chk; echo FIMDISCO
+16777216
+DEBIAN: clean, 18/196608 files, 34887/786432 blocks
+DEBIAN-MARCA-911 conteudo conhecido da particao do meio
+FIMDISCO
+propriaos:/opt/propria# [6n

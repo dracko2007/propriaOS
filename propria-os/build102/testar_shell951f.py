@@ -1,0 +1,249 @@
+# Aceite build102 (final): shell 9.5.1 via OTA v8, na imagem combinada
+# 9.1 (layout instalado, sombreamento em disco - o layout do usuario).
+# A copia de trabalho e' refeita da combinada-teste pristine.
+# ISOLINUX fica no prompt 'boot:' nesta celula: o driver digita 'lts'.
+# Boot A: root de teste grava atualizar.conf (repo v7); shell da
+#   imagem baixa os 5 componentes do v7.
+# Boot B: v7 aplicado; shell 9.5.0 (re-exec via root) ancora a
+#   corrente local no v7 (atualizar sem baixar nada), historico
+#   integro; repo vira v8; atualizar confere assinatura + encadeamento
+#   (anterior = sha do v7 guardado), baixa SO o shell 9.5.1 e grava o
+#   8.json; historico 7+8 integro.
+# Boot C: shell 9.5.1: ajuda lista desligar+reiniciar; regressoes;
+#   'reiniciar' reinicia a VM de verdade (prompt volta, QEMU vivo,
+#   sem -no-reboot); 'desligar' encerra o processo QEMU.
+import os, shutil, socket, subprocess, threading, time
+
+BASE = "/home/hatch/workspace/propria-os/build102"
+ORIG = "/home/hatch/workspace/propria-os/propria-os-9.1-combinada-teste.img"
+IMG = os.path.join(BASE, "combinada-951.img")
+SER = os.path.join(BASE, "ser-102f.sock")
+MON = os.path.join(BASE, "mon-102f.sock")
+PORTA_HTTP = 8903
+RES = os.path.join(BASE, "logs", "aceite102f.log")
+
+resultados = []
+def nota(nome, ok):
+    resultados.append((nome, bool(ok)))
+    linha = ("OK: " if ok else "FALHOU: ") + nome
+    print(linha, flush=True)
+    with open(RES, "a") as f: f.write(linha + "\n")
+
+def mon_cmd(cmd, espera=0.4):
+    try:
+        m = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        m.connect(MON); m.settimeout(3)
+        m.sendall((cmd + "\n").encode()); time.sleep(espera); m.close()
+    except OSError: pass
+
+class Guest:
+    def __init__(self):
+        for pth in (SER, MON):
+            if os.path.exists(pth): os.unlink(pth)
+        self.qemu = subprocess.Popen([
+            "/home/hatch/workspace/tools/qemu", "-m", "2048",
+            "-hda", IMG, "-boot", "order=c", "-display", "none",
+            "-serial", f"unix:{SER},server,nowait",
+            "-monitor", f"unix:{MON},server,nowait",
+            "-netdev", "user,id=n0",
+            "-device", "e1000,netdev=n0",
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.sock = None
+        for _ in range(100):
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(SER); s.settimeout(2); self.sock = s; break
+            except OSError: time.sleep(0.2)
+        if self.sock is None: raise RuntimeError("serial nao conectou")
+        self.buf = []; self.lock = threading.Lock(); self.vivo = True
+        threading.Thread(target=self._leitor, daemon=True).start()
+        threading.Thread(target=self._digitador, daemon=True).start()
+    def _leitor(self):
+        while self.vivo:
+            try:
+                b = self.sock.recv(4096)
+                if not b: break
+                with self.lock: self.buf.append(b.decode("utf-8", "replace"))
+            except (socket.timeout, TimeoutError): continue
+            except OSError: break
+    def _digitador(self):
+        time.sleep(20)
+        while self.vivo and self.qemu.poll() is None:
+            if "propria> " in self.texto(): return
+            for k in ("l", "t", "s"):
+                mon_cmd("sendkey " + k, 0.25)
+            mon_cmd("sendkey ret", 0.5)
+            for _ in range(90):
+                if not self.vivo or "propria> " in self.texto(): return
+                time.sleep(1)
+    def texto(self):
+        with self.lock: return "".join(self.buf)
+    def esperar(self, trecho, timeout):
+        ini = time.time()
+        while time.time() - ini < timeout:
+            if trecho in self.texto(): return True
+            if self.qemu.poll() is not None: return False
+            time.sleep(0.5)
+        return False
+    def esperar_delta(self, trecho, timeout, desde):
+        ini = time.time()
+        while time.time() - ini < timeout:
+            if trecho in self.texto()[desde:]: return True
+            if self.qemu.poll() is not None: return False
+            time.sleep(0.5)
+        return False
+    def enviar(self, s):
+        try: self.sock.sendall((s + "\n").encode()); return True
+        except OSError: return False
+    def aguardar_saida(self, timeout):
+        ini = time.time()
+        while self.qemu.poll() is None and time.time() - ini < timeout: time.sleep(1)
+        return self.qemu.poll() is not None
+    def poweroff_root(self):
+        self.enviar("poweroff")
+        if self.aguardar_saida(180): self.vivo = False; return
+        mon_cmd("system_powerdown", 1)
+        if self.aguardar_saida(120): self.vivo = False; return
+        self.vivo = False; self.qemu.kill()
+
+def root_cmd(g, cmd, marcador, timeout=90):
+    antes = len(g.texto())
+    g.enviar(cmd + "; echo; echo " + marcador)
+    ok = g.esperar_delta("\n" + marcador, timeout, antes)
+    return ok, g.texto()[antes:].replace("\r\n", "\n")
+
+def sonda_root(g, tentativas=4):
+    for _ in range(tentativas):
+        ok, _seg = root_cmd(g, "echo SONDA", "FIMSONDA", 30)
+        if ok: return True
+        time.sleep(3)
+    return False
+
+def ir_root(g, rotulo):
+    g.enviar("sair")
+    ok = g.esperar("MODO TESTE", 120)
+    nota(rotulo + ": root de teste", ok)
+    if ok: nota(rotulo + ": sonda root", sonda_root(g))
+    return ok
+
+def relancar_shell(g, rotulo, timeout=300):
+    antes = len(g.texto())
+    g.enviar("cd /opt/propria && ./propria-c sistema/propria_os.propria")
+    ok = g.esperar_delta("propria> ", timeout, antes)
+    nota(rotulo + ": shell relancado", ok)
+    return ok
+
+def shell_cmd(g, cmd, trecho, timeout=120):
+    antes = len(g.texto())
+    if not g.enviar(cmd): return False, ""
+    ok = g.esperar_delta(trecho, timeout, antes)
+    return ok, g.texto()[antes:].replace("\r\n", "\n")
+
+if os.path.exists(RES): os.remove(RES)
+if os.path.exists(IMG): os.remove(IMG)
+shutil.copyfile(ORIG, IMG)
+# repo comeca em v7
+repo = os.path.join(BASE, "srv2", "repo")
+if os.path.isdir(repo): shutil.rmtree(repo)
+shutil.copytree(os.path.join("/home/hatch/workspace/propria-os/build100", "repo"), repo)
+httpd = subprocess.Popen(["python3", "-m", "http.server", str(PORTA_HTTP),
+                          "--bind", "0.0.0.0"],
+                         cwd=os.path.join(BASE, "srv2"),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+try:
+    print("=== BOOT A: combinada 9.1 -> atualizar v7 ===", flush=True)
+    g = Guest()
+    try:
+        nota("bootA: shell abriu", g.esperar("propria> ", 1500))
+        if ir_root(g, "bootA"):
+            ok, seg = root_cmd(g, "printf 'repositorio=http://10.0.2.2:%d/repo\\n' > "
+                "/opt/propria/dados/.config/atualizar.conf" % PORTA_HTTP, "FIMCONF")
+            nota("bootA: atualizar.conf gravado", ok)
+            relancar_shell(g, "bootA")
+            ok, seg = shell_cmd(g, "atualizar", "sera aplicada no proximo boot", 1500)
+            nota("atualizar v7: baixou e avisou", ok)
+            nota("atualizar v7: assinatura verificada", "Assinatura do manifesto verificada" in seg)
+            nota("atualizar v7: shell -> 9.5.0", "-> 9.5.0" in seg)
+            nota("atualizar v7: servicos -> 9.4.0", "-> 9.4.0" in seg)
+            print("SEG-ATU-V7:", seg[-500:], flush=True)
+            ir_root(g, "bootA-fim")
+    finally:
+        g.poweroff_root()
+    nota("bootA: VM desligou", g.qemu.poll() is not None)
+
+    print("=== BOOT B: ancora v7, atualizar v8 (so shell) ===", flush=True)
+    g = Guest()
+    try:
+        nota("bootB: shell abriu (v7 aplicado, boot-ok)", g.esperar("propria> ", 1500))
+        if ir_root(g, "bootB"):
+            relancar_shell(g, "bootB")
+            ok, seg = shell_cmd(g, "atualizar", "Sistema atualizado: nenhum componente novo", 600)
+            nota("ancora: atualizar @v7 sem baixar nada", ok)
+            nota("ancora: v7 ancora o historico local",
+                 "este manifesto ancora o historico local" in seg)
+            print("SEG-ANCORA:", seg[-400:], flush=True)
+            ok, seg = shell_cmd(g, "atualizar historico", "corrente integra (OK)", 180)
+            nota("historico: ancora v7 integra", ok and "manifesto 7" in seg)
+            print("SEG-HIST7:", seg[-350:], flush=True)
+            # troca o repo para v8 AGORA (o guest busca o manifesto a cada atualizar)
+            shutil.copyfile(os.path.join(BASE, "repo", "manifesto.json"), os.path.join(repo, "manifesto.json"))
+            shutil.copyfile(os.path.join(BASE, "repo", "manifesto.json.sig"), os.path.join(repo, "manifesto.json.sig"))
+            shutil.copyfile(os.path.join(BASE, "repo", "shell-9.5.1.tar.gz"), os.path.join(repo, "shell-9.5.1.tar.gz"))
+            _antigo = os.path.join(repo, "shell-9.5.0.tar.gz")
+            if os.path.exists(_antigo): os.remove(_antigo)
+            print("=== repo trocado para v8 (dentro do boot B) ===", flush=True)
+            ok, seg = shell_cmd(g, "atualizar", "sera aplicada no proximo boot", 900)
+            nota("atualizar v8: baixou e avisou", ok)
+            nota("atualizar v8: assinatura verificada", "Assinatura do manifesto verificada" in seg)
+            nota("atualizar v8: corrente conferida (anterior=v7)",
+                 "Corrente de manifestos: encadeamento conferido." in seg)
+            nota("atualizar v8: SO o shell mudou (9.5.0 -> 9.5.1)",
+                 "shell: 9.5.0 -> 9.5.1" in seg and "-> 9.4.0" not in seg
+                 and "-> 9.3.1" not in seg and "-> 9.2.2" not in seg)
+            print("SEG-ATU-V8:", seg[-500:], flush=True)
+            ok, seg = shell_cmd(g, "atualizar historico", "corrente integra (OK)", 180)
+            nota("historico: 7+8 integro", ok and "manifesto 7" in seg and "manifesto 8" in seg)
+            print("SEG-HIST8:", seg[-350:], flush=True)
+            ir_root(g, "bootB-fim")
+    finally:
+        g.poweroff_root()
+    nota("bootB: VM desligou", g.qemu.poll() is not None)
+
+    print("=== BOOT C: shell 9.5.1 - ajuda, reiniciar, desligar ===", flush=True)
+    g = Guest()
+    try:
+        nota("bootC: shell abriu (9.5.1 aplicado, boot-ok)", g.esperar("propria> ", 1500))
+        if ir_root(g, "bootC"):
+            relancar_shell(g, "bootC")
+        ok, seg = shell_cmd(g, "ajuda", "desligar  - desliga a maquina", 120)
+        nota("ajuda: lista desligar", ok)
+        nota("ajuda: lista reiniciar", "reiniciar - reinicia a maquina" in seg)
+        ok, seg = shell_cmd(g, "agora", "20", 120)
+        nota("regressao: agora responde", ok)
+        ok, seg = shell_cmd(g, "versao", "Propria OS 9.1", 120)
+        nota("regressao: versao responde", ok)
+        antes = len(g.texto())
+        g.enviar("reiniciar")
+        okmsg = g.esperar_delta("Reiniciando o Propria OS...", 120, antes)
+        nota("reiniciar: mensagem do shell 9.5.1", okmsg)
+        okboot = g.esperar_delta("propria> ", 1500, antes)
+        nota("reiniciar: a VM reiniciou de verdade (prompt voltou)", okboot and okmsg)
+        nota("reiniciar: processo QEMU segue vivo", g.qemu.poll() is None)
+        ok, seg = shell_cmd(g, "versao", "Propria OS 9.1", 120)
+        nota("pos-reiniciar: shell responde (versao)", ok)
+        antes = len(g.texto())
+        g.enviar("desligar")
+        okmsg = g.esperar_delta("Desligando o Propria OS...", 120, antes)
+        nota("desligar: mensagem do shell 9.5.1", okmsg)
+        nota("desligar: a VM desligou de verdade (QEMU encerrou)", g.aguardar_saida(240))
+        g.vivo = False
+    finally:
+        if g.qemu.poll() is None:
+            g.vivo = False; g.qemu.kill()
+finally:
+    httpd.terminate()
+    ok = sum(1 for _n, o in resultados if o)
+    linha = "=== RESULTADO: %d/%d ===" % (ok, len(resultados))
+    print(linha, flush=True)
+    with open(RES, "a") as f: f.write(linha + "\n")

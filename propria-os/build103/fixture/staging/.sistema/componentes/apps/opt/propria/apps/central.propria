@@ -1,0 +1,128 @@
+# Central de apps - Propria UX (motor v9.4).
+#
+# Catalogo CURADO de pacotes do Alpine 3.21 (nome + descricao em
+# pt + se esta no repositorio LOCAL /media/sda/apks da midia de
+# boot, instalavel sem internet). O estado "instalado" vem de
+# `apk info -e`. Instalar/remover pede CONFIRMACAO antes e roda
+# `apk add` / `apk del`; o resultado aparece na tela. A janela e
+# recriada apos cada operacao (mesmo padrao do app Arquivos).
+
+seja NOMES = ["htop", "nano", "mc", "tmux", "git", "curl", "rsync", "jq", "tree", "wget", "bridge", "vlan", "usb-modeswitch", "scanelf", "file"]
+seja DESCS = ["monitor de processos interativo", "editor de texto simples", "gerenciador de arquivos em texto", "multiplexador de terminais", "controle de versao", "cliente HTTP de linha de comando", "sincronizacao de arquivos", "consulta JSON na linha de comando", "lista pastas em arvore", "baixar arquivos (HTTP/FTP)", "ponte de rede (bridge-utils)", "VLAN (802.1q)", "modo USB de modens 3G/4G", "inspeciona binarios ELF", "identifica tipos de arquivo"]
+seja LOCAL = [falso, falso, falso, falso, falso, falso, falso, falso, falso, verdadeiro, verdadeiro, verdadeiro, verdadeiro, verdadeiro, falso]
+
+funcao instalado(nome) {
+    retorne aparar(executar_cmd(["apk", "info", "-e", nome])) != ""
+}
+
+funcao linha_item(i) {
+    seja s = NOMES[i] + " - " + DESCS[i]
+    se instalado(NOMES[i]) {
+        s = s + "  [instalado]"
+    } senao {
+        se LOCAL[i] {
+            s = s + "  [repo local]"
+        } senao {
+            s = s + "  [repo remoto]"
+        }
+    }
+    retorne s
+}
+
+funcao ao_escolher(item) {
+    selecionado = dividir(item, " - ")[0]
+    mudar_texto(rot_sel, "Selecionado: " + selecionado)
+    pendente = ""
+    mudar_texto(rot_estado, "")
+}
+
+funcao ao_instalar() {
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um pacote na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            mudar_texto(rot_estado, selecionado + " ja esta instalado.")
+        } senao {
+            pendente = "instalar"
+            mudar_texto(rot_estado, "Confirmar instalacao de " + selecionado + "? Clique em Confirmar.")
+        }
+    }
+}
+
+funcao ao_remover() {
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um pacote na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            pendente = "remover"
+            mudar_texto(rot_estado, "Confirmar remocao de " + selecionado + "? Clique em Confirmar.")
+        } senao {
+            mudar_texto(rot_estado, selecionado + " nao esta instalado.")
+        }
+    }
+}
+
+funcao ao_confirmar() {
+    se pendente == "" ou selecionado == "" {
+        mudar_texto(rot_estado, "Nada para confirmar - use Instalar ou Remover antes.")
+    } senao {
+        seja nome = selecionado
+        seja acao = pendente
+        pendente = ""
+        se acao == "instalar" {
+            executar_cmd(["apk", "add", nome])
+            se instalado(nome) {
+                mensagem = "OK: " + nome + " instalado."
+            } senao {
+                mensagem = "ERRO: " + nome + " nao instalou (rede/repos?)."
+            }
+        } senao {
+            executar_cmd(["apk", "del", nome])
+            se nao instalado(nome) {
+                mensagem = "OK: " + nome + " removido."
+            } senao {
+                mensagem = "ERRO: " + nome + " nao removeu."
+            }
+        }
+        selecionado = ""
+        fechar(tela)
+    }
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao montar() {
+    seja itens = []
+    seja i = 0
+    enquanto i < tamanho(NOMES) {
+        adicionar(itens, linha_item(i))
+        i = i + 1
+    }
+    seja t = tela()
+    tela = janela("Central de apps - Propria UX", 700, 545)
+    posicao(tela, (t["largura"] - 700) / 2, (t["altura"] - 545) / 2)
+    rotulo(tela, "Central de apps - catalogo curado (Alpine 3.21)", 20, 14)
+    lista(tela, itens, 20, 44, 660, 348, ao_escolher)
+    rot_sel = rotulo(tela, "Selecionado: " + selecionado, 20, 404)
+    rot_estado = rotulo(tela, mensagem, 20, 430)
+    botao(tela, "Instalar", 20, 470, ao_instalar)
+    botao(tela, "Remover", 150, 470, ao_remover)
+    botao(tela, "Confirmar", 280, 470, ao_confirmar)
+    botao(tela, "Fechar", 430, 470, ao_fechar)
+}
+
+seja selecionado = ""
+seja pendente = ""
+seja mensagem = ""
+seja tela = 0
+seja rot_sel = 0
+seja rot_estado = 0
+seja sair = falso
+enquanto nao sair {
+    montar()
+    mostrar(tela)
+}
+mostre "central encerrada"

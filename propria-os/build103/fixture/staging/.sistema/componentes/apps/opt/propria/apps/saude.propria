@@ -1,0 +1,73 @@
+# Saude do NAS - Propria UX (Etapa 6, B).
+#
+# Mostra, por disco: modelo, SMART (smartctl -H: PASSED/FAILED) e
+# temperatura quando houver; o espaco livre/usado do disco de
+# dados; e o estado da corrente de eventos (D2). Os dados vem de
+# sistema/saude.py (o mesmo do comando `discos` do shell). Disco
+# que NAO passou no SMART ganha uma linha de ALERTA em destaque.
+# Sem SMART de verdade (disco virtual), mostra "indisponivel" -
+# nunca inventa. Botao Atualizar rele tudo (remonta a janela).
+
+funcao ao_atualizar() {
+    fechar(jan)
+    montar()
+}
+
+funcao ao_fechar() {
+    fechar(jan)
+}
+
+funcao montar() {
+    seja t = tela()
+    jan = janela("Saúde do NAS", 700, 540)
+    posicao(jan, (t["largura"] - 700) / 2, (t["altura"] - 540) / 2)
+    rotulo(jan, "Saúde do NAS - discos, espaço e eventos", 20, 14)
+    seja saida = executar_cmd(["python3", "sistema/saude.py"])
+    seja y = 52
+    para l em dividir(saida, "\n") {
+        seja p = dividir(aparar(l), "|")
+        se tamanho(p) == 5 {
+            se p[0] == "DISCO" {
+                seja linha = p[1] + ": " + p[3]
+                se p[4] != "--" {
+                    linha = linha + ", " + p[4]
+                }
+                se p[2] != "desconhecido" {
+                    linha = linha + "  (" + p[2] + ")"
+                }
+                rotulo(jan, linha, 20, y)
+                y = y + 26
+                se p[3] == "SMART FAILED" {
+                    rotulo(jan, "ALERTA: disco " + p[1] + " nao passou no SMART", 20, y)
+                    y = y + 26
+                }
+            }
+        }
+        se tamanho(p) == 4 {
+            se p[0] == "DADOS" {
+                rotulo(jan, "Disco de dados: livre " + dividir(p[1], "=")[1] + " | usado " + dividir(p[2], "=")[1] + " | total " + dividir(p[3], "=")[1], 20, y)
+                y = y + 26
+            }
+        }
+        se tamanho(p) == 3 {
+            se p[0] == "EVENTOS" {
+                se p[1] == "integra" {
+                    rotulo(jan, "Eventos: corrente integra (" + p[2] + " eventos)", 20, y)
+                } senao {
+                    se p[1] == "quebrada" {
+                        rotulo(jan, "Eventos: CORRENTE QUEBRADA na seq " + p[2], 20, y)
+                    } senao {
+                        rotulo(jan, "Eventos: indisponivel", 20, y)
+                    }
+                }
+                y = y + 26
+            }
+        }
+    }
+    botao(jan, "Atualizar", 20, y + 14, ao_atualizar)
+    botao(jan, "Fechar", 200, y + 14, ao_fechar)
+    mostrar(jan)
+}
+
+seja jan = 0
+montar()

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Propria OS 9.1.2: reconexao de rede no boot. Se o aparelho foi
+# instalado escolhendo Wi-Fi (rede.conf na particao de dados), o
+# rede.sh reconecta sozinho; com cabo ligado, fica no cabo. Sem
+# rede nenhuma, registra "semrede" e o boot segue offline.
+/opt/propria/sistema/rede.sh aplicar

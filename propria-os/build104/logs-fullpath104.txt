@@ -1,0 +1,86 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8898/clicar.py
+; ls /tmp/clicar.py; echo FETCHOK
+[0;0m/tmp/clicar.py[m
+FETCHOK
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 115 345
+clique em 115 345
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 88
+clique em 120 88
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 75 363
+clique em 75 363
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 75 363
+clique em 75 363
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 120 172
+clique em 120 172
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 312 314
+clique em 312 314
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 80 404
+clique em 80 404
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+cat: can't open '/tmp/instalador-status.txt': No such file or directory
+STX
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 150 94
+clique em 150 94
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 150 164
+clique em 150 164
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 125 309
+clique em 125 309
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 104 399
+clique em 104 399
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: encolhendo sdb2 para 228352 MiB
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: copiando o sistema (pode demorar)
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+FASE: aplicando a senha no sistema instalado
+STX
+propriaos:/opt/propria# [6ncat /tmp/instalador-status.txt; echo STX
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+STX
+propriaos:/opt/propria# [6npgrep -f instalador.propria | head -1; grep -c 'elemento
+ invalido' /tmp/gui.log; echo VIVO-OK
+1
+VIVO-OK
+propriaos:/opt/propria# [6ncat /sys/class/block/sdb2/size; e2fsck -n /dev/sdb2 2>&1
+ | tail -1; mkdir -p /tmp/chk; mount -o ro,noload /dev/sdb2 /tmp/chk; cat /tmp/c
+hk/DEBIAN-MARCA.txt; umount /tmp/chk; blkid | grep -E 'PROPRIA'; echo FIMDISCO
+467664896
+DEBIAN: clean, 18/1912448 files, 155292/58458112 blocks
+DEBIAN-MARCA-REAL-E conteudo conhecido da particao do meio
+/dev/sdb7: LABEL="PROPRIA_DADOS" UUID="499bd681-67c1-4627-90e2-4aad878c0ce6" TYPE="ext4"
+/dev/sdb6: LABEL="PROPRIA_RAIZ" UUID="fe4c81f2-2f0f-4cea-9d3d-8dc23aa8767b" TYPE="ext4"
+/dev/loop/7: LABEL="PROPRIA_DADOS" UUID="34032bde-6aa9-42f1-82e6-1c06e84e2f68" TYPE="ext4"
+/dev/sda2: LABEL="PROPRIA_DADOS" UUID="34032bde-6aa9-42f1-82e6-1c06e84e2f68" TYPE="ext4"
+/dev/loop7: LABEL="PROPRIA_DADOS" UUID="34032bde-6aa9-42f1-82e6-1c06e84e2f68" TYPE="ext4"
+FIMDISCO
+propriaos:/opt/propria# [6n

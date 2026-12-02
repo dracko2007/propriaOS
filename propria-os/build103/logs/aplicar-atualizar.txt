@@ -1,0 +1,7 @@
+atualizar
+Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Componente apps: 9.0 -> 9.3.2 (baixando)
+Componente desktop: 9.2.2 -> 9.3.0 (baixando)
+Componente motor: 9.4 -> 9.5 (baixando)
+Componente servicos: 9.0 -> 9.4.0 (baixando)

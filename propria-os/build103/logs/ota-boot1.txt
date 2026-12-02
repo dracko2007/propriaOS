@@ -1,0 +1,37 @@
+[H[J==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nprintf 'propria123\n' | sh /opt/propria/sistema/aplicar-
+senha.sh; echo; echo FIMHOOK
+chpasswd: password for 'nas' changed
+aplicar-senha: usuario do sistema 'nas' atualizado
+aplicar-senha: Samba atualizado
+aplicar-senha: qBittorrent atualizado
+aplicar-senha: painel web atualizado
+aplicar-senha: concluido
+
+FIMHOOK
+propriaos:/opt/propria# [6nprintf 'repositorio=http://10.0.2.2:8899/repo-novo\n' > 
+/opt/propria/dados/.config/atualizar.conf; echo; echo FIMCONF
+
+FIMCONF
+propriaos:/opt/propria# [6ncd /opt/propria && ./propria-c sistema/propria_os.propri
+a
+==============================================
+   Propria OS 9.1.1
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> atualizar
+Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Componente apps: 9.0 -> 9.3.2 (baixando)
+Componente desktop: 9.2.2 -> 9.3.0 (baixando)
+Componente motor: 9.4 -> 9.5 (baixando)
+Componente servicos: 9.0 -> 9.4.0 (baixando)

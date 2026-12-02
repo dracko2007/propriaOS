@@ -1,0 +1,29 @@
+[H[J==============================================
+   Propria OS 9.1.2
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8898/clicar.py
+; ls /tmp/clicar.py; echo FETCHOK
+[0;0m/tmp/clicar.py[m
+FETCHOK
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o XFIM
+XSIM
+XFIM
+propriaos:/opt/propria# [6nchvt 7; echo CHVTOK
+CHVTOK
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 718
+clique em 100 718
+propriaos:/opt/propria# [6nchvt 7; echo CHVTOK2
+CHVTOK2
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 146 1060
+clique em 146 1060
+propriaos:/opt/propria# [6n

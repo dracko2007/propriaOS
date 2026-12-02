@@ -1,0 +1,129 @@
+[H[J==============================================
+   Propria OS 9.1
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nwget -q -O /tmp/clicar.py http://10.0.2.2:8899/clicar.py
+; wget -q -O /tmp/ap-teste.sh http://10.0.2.2:8899/ap-teste.sh; wget -q -O /tmp/
+dhcp-teste.py http://10.0.2.2:8899/dhcp-teste.py; ls /tmp/clicar.py; echo BUSCAO
+K; echo; echo BUSCAOK2
+[0;0m/tmp/clicar.py[m
+BUSCAOK
+
+BUSCAOK2
+propriaos:/opt/propria# [6ncp /opt/propria/icones/fotos.png /opt/propria/dados/midi
+a/foto-boa.png; printf 'texto puro, nao e imagem' > /opt/propria/dados/midia/zz-
+ruim.jpg; ls /opt/propria/dados/midia/; echo MIDIASOK; echo; echo MIDIASOK2
+[0;0mfoto-boa.png[m      [0;0mfoto-exemplo.png[m  [0;0mleia-me.txt[m       [0;0mzz-ruim.jpg[m
+MIDIASOK
+
+MIDIASOK2
+propriaos:/opt/propria# [6ntest -S /tmp/.X11-unix/X0 && echo XSIM || echo XNAO; ech
+o; echo XFIM
+XSIM
+
+XFIM
+propriaos:/opt/propria# [6nchvt 7; echo CHVTFIM; echo; echo CHVTFIM2
+CHVTFIM
+
+CHVTFIM2
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 100 718
+clique em 100 718
+propriaos:/opt/propria# [6nps | grep -c '[x]term'; echo; echo PSFIM
+1
+
+PSFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 300 878
+clique em 300 878
+propriaos:/opt/propria# [6nps | grep -c '[p]cmanfm'; echo; echo PSFIM
+0
+
+PSFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 438 13
+clique em 438 13
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 146 1060
+clique em 146 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 92 1014
+clique em 92 1014
+propriaos:/opt/propria# [6nps | grep -c '[x]term'; echo; echo PSFIM
+1
+
+PSFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 300 758
+clique em 300 758
+propriaos:/opt/propria# [6nps | grep -c '[f]otos.propria'; echo; echo PSFIM
+1
+
+PSFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 1220 810
+clique em 1220 810
+propriaos:/opt/propria# [6nps | grep -c '[f]otos.propria'; echo; echo PSFIM
+1
+
+PSFIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 300 958
+clique em 300 958
+propriaos:/opt/propria# [6nps | grep -c '[s]aude.propria'; echo; echo PSFIM
+1
+
+PSFIM
+propriaos:/opt/propria# [6nsh /tmp/ap-teste.sh; echo; echo AP-SETUP-FIM
+AP-SETUP-FIM
+wpa_state=SCANNING
+
+AP-SETUP-FIM
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 60 918
+clique em 60 918
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 740 542
+clique em 740 542
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 950 579
+clique em 950 579
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 820 781
+clique em 820 781
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 716 820
+clique em 716 820
+propriaos:/opt/propria# [6ncat /opt/propria/rede-estado.tmp; echo ---; ls -l /opt/p
+ropria/dados/.config/rede.conf; cat /opt/propria/dados/.config/rede.conf; echo R
+EDEFIM; echo; echo REDEFIM2
+wifi|RedeTeste|192.168.77.10
+---
+-rw-------    1 root     root            44 Dec  1 07:53 [0;0m/opt/propria/dados/.config/rede.conf[m
+wifi_ssid=RedeTeste
+wifi_senha=senhaWifi123
+REDEFIM
+
+REDEFIM2
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 50 1060
+clique em 50 1060
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 281 1023
+clique em 281 1023
+propriaos:/opt/propria# [6necho ACORDADO; echo; echo ACORDADO2
+ACORDADO
+
+ACORDADO2
+propriaos:/opt/propria# [6ncd /opt/propria && ./propria-c sistema/propria_os.propri
+a
+==============================================
+   Propria OS 9.1
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> wifi
+Rede: Wi-Fi RedeTeste (IP 192.168.77.10)
+propria> 
