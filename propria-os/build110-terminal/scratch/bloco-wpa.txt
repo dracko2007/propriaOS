@@ -1,0 +1,47 @@
+  # Prepara SSID/PSK em hex ANTES de tocar em qualquer
+  # arquivo ou processo (validacao pura, sem efeitos).
+  SSID_HEX=$(ssid_hex "$SSID")
+  PSK_HEX=""
+  if [ -n "$SENHA" ]; then
+    NB=$(printf '%s' "$SENHA" | wc -c | tr -d ' ')
+    if [ "$NB" -eq 64 ]; then
+      case "$SENHA" in
+        *[!0-9a-fA-F]*) NB=0 ;;
+        *) PSK_HEX=$(printf '%s' "$SENHA" | tr 'A-F' 'a-f') ;;
+      esac
+    fi
+    if [ -z "$PSK_HEX" ]; then
+      if [ "$NB" -lt 8 ] || [ "$NB" -gt 63 ]; then
+        gravar_estado wifi "$SSID" "erro:senha fora do padrao WPA2 (8 a 63, ou a chave crua de 64 hex)"
+        echo "WIFIERR:senha-invalida"
+        return 0
+      fi
+      PSK_HEX=$(printf '%s\n' "$SENHA" | wpa_passphrase "$SSID" 2>/dev/null | \
+        sed -n 's/^[[:space:]]*psk=\([0-9a-f]\{64\}\)[[:space:]]*$/\1/p')
+      if [ -z "$PSK_HEX" ]; then
+        gravar_estado wifi "$SSID" "erro:falha ao preparar a senha da rede"
+        echo "WIFIERR:falha-senha"
+        return 0
+      fi
+    fi
+  fi
+  # (re)gera a configuracao do wpa_supplicant na RAM. O
+  # arquivo NASCE 0600 (install antes do conteudo): o
+  # salvar com chmod depois deixava uma janela em que a
+  # senha (hoje o PSK) ficava legivel - mesmo padrao das
+  # builds 107-109 no NAS. O redirecionamento trunca o
+  # arquivo pre-criado MANTENDO o modo dele.
+  install -m 600 /dev/null "$WPACONF"
+  {
+    echo "ctrl_interface=/var/run/wpa_supplicant"
+    echo "network={"
+    printf '    ssid=%s\n' "$SSID_HEX"
+    if [ -n "$SENHA" ]; then
+      printf '    psk=%s\n' "$PSK_HEX"
+      echo "    key_mgmt=WPA-PSK"
+    else
+      echo "    key_mgmt=NONE"
+    fi
+    echo "}"
+  } > "$WPACONF"
+  chmod 600 "$WPACONF"

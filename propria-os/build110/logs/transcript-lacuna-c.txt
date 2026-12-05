@@ -1,0 +1,24 @@
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nfor c in motor desktop apps shell servicos; do printf '%
+s=' $c; cat /opt/propria/componentes/$c/versao.txt; done; echo FIMVERC
+motor=9.6
+desktop=9.4.1
+apps=9.3.6
+shell=9.5.7
+servicos=9.4.6
+FIMVERC
+propriaos:/opt/propria# [6ndf -m /opt/propria/dados | tail -1; grep ' /opt/propria/
+dados ' /proc/mounts; which sgdisk gdisk parted; echo FIMC
+/dev/loop7                4858         1      4624   0% /opt/propria/dados
+/dev/loop7 /opt/propria/dados ext4 rw,relatime,mb_optimize_scan=0 0 0
+FIMC
+propriaos:/opt/propria# [6n

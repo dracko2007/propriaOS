@@ -1,0 +1,10 @@
+motor 9.6: registro=9 entradas, identidade OK ate aqui
+desktop 9.4.1: registro=30 entradas, identidade OK ate aqui
+apps 9.3.5: registro=13 entradas, identidade OK ate aqui
+shell 9.5.7: registro=24 entradas, identidade OK ate aqui
+servicos 9.4.6: registro=872 entradas, identidade OK ate aqui
+fundacao: 5 arquivos conferidos contra o servicos 9.4.6
+BLKPG: 0x1269 nas duas copias; constante errada ausente
+pristino x editado: diferem so em ['desktop/opt/propria/apps/desktop_sessao.propria', 'desktop/versao.txt', 'apps/opt/propria/apps/instalador.propria', 'shell/opt/propria/sistema/propria_os.propria', 'servicos/opt/propria/sistema/instalador/instalar.py', 'servicos/opt/propria/sistema/server/nextcloud-setup.sh', 'servicos/versao.txt']
+
+PORTA B: PASSOU - identidade componente x overlay total

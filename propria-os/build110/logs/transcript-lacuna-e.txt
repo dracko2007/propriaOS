@@ -1,0 +1,25 @@
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6ngrep ' /opt/propria/dados ' /proc/mounts; ls /opt/propri
+a/dados/MARCA-INTERNO.txt 2>&1; losetup -a 2>/dev/null | head -3; cat /sys/class
+/block/loop0/loop/backing_file 2>/dev/null; blkid | grep PROPRIA_DADOS; echo FIM
+E
+/dev/loop7 /opt/propria/dados ext4 rw,relatime 0 0
+ls: /opt/propria/dados/MARCA-INTERNO.txt: No such file or directory
+/dev/loop0: 0 /media/sda/boot/modloop-lts
+/dev/loop7: 1225785344 /dev/sda
+/media/sda/boot/modloop-lts
+/dev/loop/7: LABEL="PROPRIA_DADOS" UUID="5ee617cf-438a-4197-bcd9-c0e861cfad57" TYPE="ext4"
+/dev/sdb3: LABEL="PROPRIA_DADOS" UUID="c3eb5e6a-469d-4ba6-ac70-8b5eda3f426c" TYPE="ext4"
+/dev/sda2: LABEL="PROPRIA_DADOS" UUID="5ee617cf-438a-4197-bcd9-c0e861cfad57" TYPE="ext4"
+/dev/loop7: LABEL="PROPRIA_DADOS" UUID="5ee617cf-438a-4197-bcd9-c0e861cfad57" TYPE="ext4"
+FIME
+propriaos:/opt/propria# [6n

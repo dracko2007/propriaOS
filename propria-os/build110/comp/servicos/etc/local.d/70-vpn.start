@@ -1,0 +1,8 @@
+#!/bin/sh
+# Propria OS: Tailscale (VPN) - acesso seguro ao NAS de qualquer lugar.
+# O estado da VPN (identidade do aparelho) fica no disco de dados.
+mountpoint -q /opt/propria/dados || { echo "vpn: disco de dados NAO montado; nao iniciado"; exit 1; }
+modprobe tun 2>/dev/null
+mkdir -p /var/run/tailscale /opt/propria/dados/.config
+tailscaled --state=/opt/propria/dados/.config/tailscaled.state --socket=/var/run/tailscale/tailscaled.sock >>/opt/propria/dados/.config/tailscale.log 2>&1 &
+echo "tailscaled iniciado (use o comando 'conectar' no shell para vincular a conta)"

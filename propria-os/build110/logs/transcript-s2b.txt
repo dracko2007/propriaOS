@@ -1,0 +1,122 @@
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6necho IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwojIENsaXF1ZSBYMTEgdml
+hIGN0eXBlcyAobGliWHRzdC9saWJYMTEgZG8gcHJvcHJpbyBndWVzdCkuCiMgVXNvOiBjbGljYXIucHk
+gPHg+IDx5PiBbZXNwZXJhX3NdCmltcG9ydCBjdHlwZXMKaW1wb3J0IG9zCmltcG9ydCBzeXMKaW1wb3J
+0IHRpbWUKCngxMSA9IGN0eXBlcy5DRExMKCJsaWJYMTEuc28uNiIpCnh0c3QgPSBjdHlwZXMuQ0RMTCg
+ibGliWHRzdC5zby42IikKeDExLlhPcGVuRGlzcGxheS5yZXN0eXBlID0gY3R5cGVzLmNfdm9pZF9wCmR
+weSA9IHgxMS5YT3BlbkRpc3BsYXkob3MuZW52aXJvbi5nZXQoIkRJU1BMQVkiLCAiOjAiKS5lbmNvZGU
+oKSkKaWYgbm90IGRweToKICAgIHByaW50KCJzZW0gZGlzcGxheSIpCiAgICBzeXMuZXhpdCgxKQp4ID0
+gaW50KHN5cy5hcmd2WzFdKQp5ID0gaW50KHN5cy5hcmd2WzJdKQp4dHN0LlhUZXN0RmFrZU1vdGlvbkV
+2ZW50KGN0eXBlcy5jX3ZvaWRfcChkcHkpLCAwLCB4LCB5LCAwKQp4MTEuWEZsdXNoKGN0eXBlcy5jX3Z
+vaWRfcChkcHkpKQp0aW1lLnNsZWVwKDAuNCkKeHRzdC5YVGVzdEZha2VCdXR0b25FdmVudChjdHlwZXM
+uY192b2lkX3AoZHB5KSwgMSwgMSwgMCkKeDExLlhGbHVzaChjdHlwZXMuY192b2lkX3AoZHB5KSkKdGl
+tZS5zbGVlcCgwLjMpCnh0c3QuWFRlc3RGYWtlQnV0dG9uRXZlbnQoY3R5cGVzLmNfdm9pZF9wKGRweSk
+sIDEsIDAsIDApCngxMS5YRmx1c2goY3R5cGVzLmNfdm9pZF9wKGRweSkpCnByaW50KCJjbGlxdWUgZW0
+iLCB4LCB5KQo= | base64 -d > /tmp/clicar.py; echo CLICAR-OK
+CLICAR-OK
+propriaos:/opt/propria# [6necho IyEvYmluL3NoCiMgQVAgZmFsc28gcGFyYSBvIGFjZWl0ZSBXaS1
+GaSAodGVzdGUpOiBtYWM4MDIxMV9od3NpbSBjb20gMgojIHJhZGlvczsgd2xhbjEgdmlyYSBBUCBXUEE
+yICJSZWRlVGVzdGUiIGNvbSBESENQOyB3bGFuMCBmaWNhCiMgbGl2cmUgcGFyYSBvIGNsaWVudGUgKG8
+gcmVkZS5zaCBkbyBpbnN0YWxhZG9yKS4KbW9kcHJvYmUgbWFjODAyMTFfaHdzaW0gcmFkaW9zPTIKc2x
+lZXAgMwppcCBsaW5rIHNldCB3bGFuMCBhZGRyZXNzIDAyOjAwOjAwOjAwOjAwOjAxIDI+L2Rldi9udWx
+sCmlwIGxpbmsgc2V0IHdsYW4xIGFkZHJlc3MgMDI6MDA6MDA6MDA6MDA6MDIgMj4vZGV2L251bGwKY2F
+0ID4gL3RtcC9hcC5jb25mIDw8J0VPRicKY3RybF9pbnRlcmZhY2U9L3Zhci9ydW4vd3BhX3N1cHBsaWN
+hbnQKbmV0d29yaz17CiAgc3NpZD0iUmVkZVRlc3RlIgogIHBzaz0ic2VuaGFXaWZpMTIzIgogIG1vZGU
+9MgogIGZyZXF1ZW5jeT0yNDM3CiAga2V5X21nbXQ9V1BBLVBTSwp9CkVPRgpjaG1vZCA2MDAgL3RtcC9
+hcC5jb25mCndwYV9zdXBwbGljYW50IC1CIC1pIHdsYW4xIC1jIC90bXAvYXAuY29uZiA+Pi90bXAvYXA
+ubG9nIDI+JjEKc2xlZXAgMgppcCBhZGRyIGFkZCAxOTIuMTY4Ljc3LjEvMjQgZGV2IHdsYW4xCiMgU08
+gTk8gVEVTVEU6IG8gZmlyZXdhbGwgZG8gUHJvcHJpYSBPUyBkZXJydWJhIFVEUC82NyBuYW8KIyBzb2x
+pY2l0YWRvIHF1ZSBjaGVnYSBhIHVtIHNvY2tldCBjb211bSAtIG8gQVAgZmFsc28gbW9yYQojIGRlbnR
+ybyBkbyBwcm9wcmlvIGd1ZXN0LCBlbnRhbyBvIHRlc3RlIGxpbXBhIGFzIHJlZ3Jhcy4KIyAoTm8gdXN
+vIHJlYWwgbyBESENQIGUgZG8gcm90ZWFkb3IgZSBvIHJlZGUuc2ggZSBzbyBjbGllbnRlLAojIHZpYSB
+1ZGhjcGMvc29ja2V0IGRlIHBhY290ZSwgcXVlIG5hbyBwYXNzYSBwb3IgZXNzYSByZWdyYS4pCm5mdCB
+mbHVzaCBydWxlc2V0IDI+L2Rldi9udWxsCiMgbyBsaXZlIG5hbyB0ZW0gdWRoY3BkOiBvIERIQ1AgZG8
+gdGVzdGUgZSB1bSBzY3JpcHQgcHl0aG9uCiMgbWluaW1vIChubyBtdW5kbyByZWFsLCBvIHJvdGVhZG9
+yIGRvIHVzdWFyaW8gZmF6IGVzc2UgcGFwZWwpCm5vaHVwIHB5dGhvbjMgL3RtcC9kaGNwLXRlc3RlLnB
+5ID4gL3Rt > /tmp/up.b64
+propriaos:/opt/propria# [6necho cC9kaGNwLmxvZyAyPiYxICYKc2xlZXAgMQplY2hvIEFQLVNFVFV
+QLUZJTQp3cGFfY2xpIC1pIHdsYW4xIHN0YXR1cyAyPi9kZXYvbnVsbCB8IGdyZXAgLUUgJ3dwYV9zdGF
+0ZXxzc2lkfG1vZGUnCg== >> /tmp/up.b64
+propriaos:/opt/propria# [6nbase64 -d /tmp/up.b64 > /tmp/ap-teste.sh; echo UPOK
+UPOK
+propriaos:/opt/propria# [6necho IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwojIFNlcnZpZG9yIERIQ1A
+gbWluaW1vIFNPIFBBUkEgTyBURVNURSBkbyBXaS1GaSAobyBsaXZlIG5hbyB0ZW0KIyB1ZGhjcGQgLSB
+udW0gdXNvIHJlYWwsIHF1ZW0gZGEgREhDUCBlIG8gcm90ZWFkb3IgZG8gdXN1YXJpbykuCiMgRXNjdXR
+hIERJU0NPVkVSL1JFUVVFU1QgZW0gd2xhbjEgKG8gQVAgZmFsc28pIGUgb2ZlcmVjZSBzZW1wcmUKIyA
+xOTIuMTY4Ljc3LjEwIGNvbSBnYXRld2F5L0ROUyAxOTIuMTY4Ljc3LjEuCmltcG9ydCBzb2NrZXQKaW1
+wb3J0IHN0cnVjdAoKSUZBQ0UgPSAid2xhbjEiClNSViA9ICIxOTIuMTY4Ljc3LjEiCk9GRVJUQSA9ICI
+xOTIuMTY4Ljc3LjEwIgoKcyA9IHNvY2tldC5zb2NrZXQoc29ja2V0LkFGX0lORVQsIHNvY2tldC5TT0N
+LX0RHUkFNKQpzLnNldHNvY2tvcHQoc29ja2V0LlNPTF9TT0NLRVQsIHNvY2tldC5TT19SRVVTRUFERFI
+sIDEpCnMuc2V0c29ja29wdChzb2NrZXQuU09MX1NPQ0tFVCwgc29ja2V0LlNPX0JST0FEQ0FTVCwgMSk
+Kcy5zZXRzb2Nrb3B0KHNvY2tldC5TT0xfU09DS0VULCAyNSwgSUZBQ0UuZW5jb2RlKCkgKyBiIlwwIik
+Kcy5iaW5kKCgiMC4wLjAuMCIsIDY3KSkKcHJpbnQoImRoY3AtdGVzdGUgb3V2aW5kbyBlbSIsIElGQUN
+FLCBmbHVzaD1UcnVlKQp3aGlsZSBUcnVlOgogICAgZGF0YSwgX2FkZHIgPSBzLnJlY3Zmcm9tKDIwNDg
+pCiAgICBpZiBsZW4oZGF0YSkgPCAyNDA6CiAgICAgICAgY29udGludWUKICAgIF9vcCwgaHR5cGUsIGh
+sZW4sIF9ob3BzLCB4aWQgPSBzdHJ1Y3QudW5wYWNrKCIhQkJCQkkiLCBkYXRhWzo4XSkKICAgIGNoYWR
+kciA9IGRhdGFbMjg6NDRdCiAgICBjb29raWUgPSBkYXRhWzIzNjoyNDBdCiAgICBvcHRzID0gZGF0YVs
+yNDA6XQogICAgbXR5cGUgPSBOb25lCiAgICBpID0gMAogICAgd2hpbGUgaSArIDEgPCBsZW4ob3B0cyk
+6CiAgICAgICAgaWYgb3B0c1tpXSA9PSAyNTU6CiAgICAgICAgICAgIGJyZWFrCiAgICAgICAgaWYgb3B
+0c1tpXSA9PSAwOgogICAgICAgICAgICBpICs9IDEKICAgICAgICAgICAgY29udGludWUKICAgICAgICB
+pZiBvcHRzW2ldID09IDUzOgogICAgICAgICAgICBtdHlwZSA9IG9wdHNbaSArIDJdCiAgICAgICAgaSA
+rPSAyICsg > /tmp/up.b64
+propriaos:/opt/propria# [6necho b3B0c1tpICsgMV0KICAgIGlmIG10eXBlID09IDE6CiAgICAgICA
+gcmVzcCA9IDIgICMgT0ZGRVIKICAgIGVsaWYgbXR5cGUgPT0gMzoKICAgICAgICByZXNwID0gNSAgIyB
+BQ0sKICAgIGVsc2U6CiAgICAgICAgY29udGludWUKICAgIHBrdCA9IHN0cnVjdC5wYWNrKCIhQkJCQkl
+ISCIsIDIsIGh0eXBlLCBobGVuLCAwLCB4aWQsIDAsIDApCiAgICBwa3QgKz0gc29ja2V0LmluZXRfYXR
+vbigiMC4wLjAuMCIpCiAgICBwa3QgKz0gc29ja2V0LmluZXRfYXRvbihPRkVSVEEpCiAgICBwa3QgKz0
+gc29ja2V0LmluZXRfYXRvbihTUlYpCiAgICBwa3QgKz0gc29ja2V0LmluZXRfYXRvbigiMC4wLjAuMCI
+pCiAgICBwa3QgKz0gY2hhZGRyCiAgICBwa3QgKz0gYiJcMCIgKiA2NAogICAgcGt0ICs9IGIiXDAiICo
+gMTI4CiAgICBwa3QgKz0gY29va2llCiAgICBvID0gYnl0ZXMoWzUzLCAxLCByZXNwXSkKICAgIG8gKz0
+gYnl0ZXMoWzU0LCA0XSkgKyBzb2NrZXQuaW5ldF9hdG9uKFNSVikKICAgIG8gKz0gYnl0ZXMoWzUxLCA
+0XSkgKyBzdHJ1Y3QucGFjaygiIUkiLCAzNjAwKQogICAgbyArPSBieXRlcyhbMSwgNF0pICsgc29ja2V
+0LmluZXRfYXRvbigiMjU1LjI1NS4yNTUuMCIpCiAgICBvICs9IGJ5dGVzKFszLCA0XSkgKyBzb2NrZXQ
+uaW5ldF9hdG9uKFNSVikKICAgIG8gKz0gYnl0ZXMoWzYsIDRdKSArIHNvY2tldC5pbmV0X2F0b24oU1J
+WKQogICAgbyArPSBieXRlcyhbMjgsIDRdKSArIHNvY2tldC5pbmV0X2F0b24oIjE5Mi4xNjguNzcuMjU
+1IikKICAgIG8gKz0gYiJceGZmIgogICAgcy5zZW5kdG8ocGt0ICsgbywgKCIyNTUuMjU1LjI1NS4yNTU
+iLCA2OCkpCiAgICBwcmludCgicmVzcG9uZGkgdGlwbyIsIHJlc3AsIGZsdXNoPVRydWUpCg== >> /tm
+p/up.b64
+propriaos:/opt/propria# [6nbase64 -d /tmp/up.b64 > /tmp/dhcp-teste.py; echo UPOK
+UPOK
+propriaos:/opt/propria# [6nsh /tmp/ap-teste.sh; echo APFIM
+AP-SETUP-FIM
+wpa_state=SCANNING
+APFIM
+propriaos:/opt/propria# [6nchvt 7; echo VT7
+VT7
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui-inst.log 2>&1 &'; echo INSTLANCADO
+INSTLANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/configuracoes.propria >/tmp/gui-conf4.log 2>&1 &'
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 742 543
+clique em 742 543
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 713 577
+clique em 713 577
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 820 785
+clique em 820 785
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 718 820
+clique em 718 820
+propriaos:/opt/propria# [6nchvt 1; echo VT1
+VT1
+propriaos:/opt/propria# [6nls /opt/propria/*.tmp /tmp/instalador-*.tmp 2>/dev/null;
+ find /opt/propria/dados -name '*.tmp' 2>/dev/null; ls /opt/propria/dados/.siste
+ma/ 2>/dev/null; echo FIMVAR-B
+[0;0m/opt/propria/rede-estado.tmp[m
+[0;0matualizacao-disponivel.txt[m  [1;34mia[m
+[0;0mbackup-estado.txt[m           [0;0mota.log[m
+[0;0mbackup-loop.log[m             [0;0mpublicar-loop.log[m
+[0;0mbackup.log[m                  [0;0mserver.log[m
+[0;0mboots-falhos[m                [1;34mtorrents[m
+[0;0meventos-ota.offset[m          [0;0mverificacao.log[m
+[0;0meventos.log[m
+FIMVAR-B
+propriaos:/opt/propria# [6n

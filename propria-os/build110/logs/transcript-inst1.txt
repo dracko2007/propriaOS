@@ -1,0 +1,38 @@
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nprintf 'disco=sdb\nmodo=livre\nconfirmar_destruicao=INST
+ALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senha913.txt\nstatus=/tmp/instalador-s
+tatus.txt\n' > /tmp/plano913.ini; printf 'senhaTeste913\n' > /tmp/senha913.txt; 
+chmod 600 /tmp/senha913.txt; echo PLANO-OK
+PLANO-OK
+propriaos:/opt/propria# [6npython3 /opt/propria/sistema/instalador/instalar.py /tmp
+/plano913.ini > /tmp/inst.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-status
+.txt
+INSTALOU=0
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+propriaos:/opt/propria# [6ntail -15 /tmp/inst.log; echo FIMLOG
++ cp -a /opt/propria/dados/midia/leia-me.txt /mnt/propria-alvo-dados/midia/
+FASE: instalando o bootloader (GRUB)
+ Installing for i386-pc platform.
+Installation finished. No error reported.
+
+FASE: aplicando a senha no sistema instalado
+aplicar-senha: usuario do sistema 'nas' gravado no alvo
+Added user nas.
+aplicar-senha: Samba gravado no alvo
+aplicar-senha: qBittorrent gravado no alvo
+aplicar-senha: painel web gravado no alvo
+aplicar-senha: concluido (modo alvo)
+
++ sync
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+FIMLOG
+propriaos:/opt/propria# [6n

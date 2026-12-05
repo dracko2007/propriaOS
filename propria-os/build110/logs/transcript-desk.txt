@@ -1,0 +1,41 @@
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+Propria OS 9.1.3 - motor Propria 9.6 (nativo em C) sobre kernel Linux
+Ambiente: Propria UX
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6necho IyEvdXNyL2Jpbi9lbnYgcHl0aG9uMwojIENsaXF1ZSBYMTEgdml
+hIGN0eXBlcyAobGliWHRzdC9saWJYMTEgZG8gcHJvcHJpbyBndWVzdCkuCiMgVXNvOiBjbGljYXIucHk
+gPHg+IDx5PiBbZXNwZXJhX3NdCmltcG9ydCBjdHlwZXMKaW1wb3J0IG9zCmltcG9ydCBzeXMKaW1wb3J
+0IHRpbWUKCngxMSA9IGN0eXBlcy5DRExMKCJsaWJYMTEuc28uNiIpCnh0c3QgPSBjdHlwZXMuQ0RMTCg
+ibGliWHRzdC5zby42IikKeDExLlhPcGVuRGlzcGxheS5yZXN0eXBlID0gY3R5cGVzLmNfdm9pZF9wCmR
+weSA9IHgxMS5YT3BlbkRpc3BsYXkob3MuZW52aXJvbi5nZXQoIkRJU1BMQVkiLCAiOjAiKS5lbmNvZGU
+oKSkKaWYgbm90IGRweToKICAgIHByaW50KCJzZW0gZGlzcGxheSIpCiAgICBzeXMuZXhpdCgxKQp4ID0
+gaW50KHN5cy5hcmd2WzFdKQp5ID0gaW50KHN5cy5hcmd2WzJdKQp4dHN0LlhUZXN0RmFrZU1vdGlvbkV
+2ZW50KGN0eXBlcy5jX3ZvaWRfcChkcHkpLCAwLCB4LCB5LCAwKQp4MTEuWEZsdXNoKGN0eXBlcy5jX3Z
+vaWRfcChkcHkpKQp0aW1lLnNsZWVwKDAuNCkKeHRzdC5YVGVzdEZha2VCdXR0b25FdmVudChjdHlwZXM
+uY192b2lkX3AoZHB5KSwgMSwgMSwgMCkKeDExLlhGbHVzaChjdHlwZXMuY192b2lkX3AoZHB5KSkKdGl
+tZS5zbGVlcCgwLjMpCnh0c3QuWFRlc3RGYWtlQnV0dG9uRXZlbnQoY3R5cGVzLmNfdm9pZF9wKGRweSk
+sIDEsIDAsIDApCngxMS5YRmx1c2goY3R5cGVzLmNfdm9pZF9wKGRweSkpCnByaW50KCJjbGlxdWUgZW0
+iLCB4LCB5KQo= | base64 -d > /tmp/clicar.py; echo CLICAR-OK
+CLICAR-OK
+propriaos:/opt/propria# [6nchvt 7; echo VT7
+VT7
+propriaos:/opt/propria# [6nDISPLAY=:0 sh -c 'cd /opt/propria && nohup ./propria-c a
+pps/instalador.propria >/tmp/gui.log 2>&1 &'; echo GUILANCADO
+GUILANCADO
+propriaos:/opt/propria# [6nDISPLAY=:0 python3 /tmp/clicar.py 115 346
+clique em 115 346
+propriaos:/opt/propria# [6npgrep -f instalador.propria; echo VIVO=$?; cat /tmp/gui.
+log; echo FIMVIVO
+2942
+VIVO=0
+FIMVIVO
+propriaos:/opt/propria# [6n

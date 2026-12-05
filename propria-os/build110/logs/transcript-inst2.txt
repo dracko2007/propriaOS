@@ -1,0 +1,84 @@
+
+   OpenRC 0.55.1 is starting up Linux 6.12.114-0-lts (x86_64)
+
+ * /proc is already mounted
+ * Mounting /run ... [ ok ]
+ * /run/openrc: creating directory
+ * /run/lock: creating directory
+ * /run/lock: correcting owner
+ * Caching service dependencies ... [ ok ]
+ * Remounting devtmpfs on /dev ... [ ok ]
+ * Mounting /dev/mqueue ... [ ok ]
+ * Mounting security filesystem ... [ ok ]
+ * Mounting debug filesystem ... [ ok ]
+ * Mounting persistent storage (pstore) filesystem ... [ ok ]
+ * Starting busybox mdev ... [ ok ]
+ * Scanning hardware for mdev ... [ ok ]
+ * Loading hardware drivers ... [ ok ]
+ * Loading modules ... [ ok ]
+ * Setting system clock using the hardware clock [UTC] ... [ ok ]
+ * Checking local filesystems  ... [ ok ]
+ * Remounting filesystems ... [ ok ]
+ * Mounting local filesystems ... [ ok ]
+ * Configuring kernel parameters ... [ ok ]
+ * Creating user login records ... [ ok ]
+ * Cleaning /tmp directory ... [ ok ]
+ * Setting hostname ... [ ok ]
+ * Aplicando o firewall do Propria OS ... [ ok ]
+ * Starting networking ... *   lo ... [ ok ]
+ *   eth0 ...udhcpc: started, v1.37.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 10.0.2.15, server 10.0.2.2
+udhcpc: lease of 10.0.2.15 obtained from 10.0.2.2, lease time 86400
+ [ ok ]
+ * Starting busybox syslog ... [ ok ]
+ * Starting local ... [ ok ]
+[H[J==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> versao
+Propria OS 9.1.3 - motor Propria 9.6 (nativo em C) sobre kernel Linux
+Ambiente: Propria UX
+propria> auditoria
+Auditoria da Muse: DESLIGADA (padrao)
+  Ninguem entra pela rede privada: chave removida e
+  TODAS as portas de servico fechadas para a rede
+  Tailscale (SSH, sessao remota, paineis, arquivos,
+  midia, torrent). Na rede local nada muda.
+  Tailscale: aguardando o SEU login - abra o arquivo
+  tailscale-login.txt (pelo painel web ou FTP) e autorize
+  este aparelho na sua conta Tailscale.
+  Chave da Muse: nao instalada.
+  Para a verificacao como Terminal, crie um usuario de
+  teste com senha sua: usuarios adicionar muse-teste
+  Sessao remota (RDP 3389): indisponivel neste aparelho.
+Comandos: 'auditoria ligar' / 'auditoria desligar'.
+Ligar, desligar e cada login SSH ficam em 'eventos'.
+propria> sair
+Ate logo!
+
+MODO TESTE - shell root para diagnostico
+propriaos:/opt/propria# [6nfor c in motor desktop apps shell servicos; do printf '%
+s=' $c; cat /opt/propria/componentes/$c/versao.txt; done; echo FIMVER
+motor=9.6
+desktop=9.4.1
+apps=9.3.5
+shell=9.5.7
+servicos=9.4.6
+FIMVER
+propriaos:/opt/propria# [6nls /opt/propria/dados/.config/; echo FIMCFG
+[0;0mbackup.conf[m       [0;0minstalacao.log[m    [0;0msenha-definida[m    [0;0mtls.pem[m
+[1;34mdropbear[m          [0;0mpassdb.tdb[m        [0;0mtailscale.log[m     [0;0musuarios.shadow[m
+[0;0mfilebrowser.db[m    [0;0msamba.log[m         [0;0mtailscaled.state[m  [0;0mwebui.log[m
+FIMCFG
+propriaos:/opt/propria# [6ngrep -r senhaTeste913 /opt/propria/dados/.config/ /opt/p
+ropria/dados/.qbit-profile/ 2>/dev/null; echo FIMSEC
+FIMSEC
+propriaos:/opt/propria# [6ngrep -h 'menuentry' /boot/grub/grub.cfg 2>/dev/null | he
+ad -3; echo FIMGRUB
+menuentry "Propria OS 9.1.3" {
+FIMGRUB
+propriaos:/opt/propria# [6n
