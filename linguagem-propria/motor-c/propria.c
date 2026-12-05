@@ -1,4 +1,4 @@
-// Propria v9.5 - motor nativo em C (interpretador de arvore).
+// Propria v9.10 - motor nativo em C (interpretador de arvore).
 // Implementa a mesma linguagem do motor Python (ESPECIFICACAO.md),
 // sem depender do Python. Memoria: contagem de referencias (v7.1);
 // limites conhecidos no ROADMAP. Primitivas graficas via Xlib, so
@@ -23,6 +23,79 @@
 // a barra listar as janelas da sessao: janelas_abertas() devolve
 // [{id, titulo, minimizada}] do _NET_CLIENT_LIST da raiz e
 // ativar_janela(id) pede a ativacao via _NET_ACTIVE_WINDOW.
+// v9.7 (build112, user-space em Propria): a PONTE MINIMA com o
+// kernel - abrir/fechar_fd/ler_bytes/escrever_bytes, ioctl e
+// ioctl_ref (buffers de tamanho fixo validados, errno tratavel,
+// nenhum ponteiro cru exposto), empacotar/desempacotar estilo
+// struct, poll e soquete (netlink). NENHUMA logica de hardware
+// mora aqui: ela vive nas bibliotecas .propria (sis, disco,
+// entrada, rede2, barramento), corrigiveis por OTA de texto.
+// Para os textos binarios da ponte, o cabecalho do texto passa
+// a guardar tambem o comprimento em bytes (antes so o rc).
+// v9.8 (build118, rodada de UX parte 2): o visual Fluent do fork
+// do dono (propria-ui-fluent.c, base 9.5) PORTADO para cima desta
+// linha - nunca uma linha paralela de motor. Entram: cartao()
+// (painel arredondado com fundo/borda proprios, desenhado atras
+// dos rotulos), barra_progresso() + mudar_progresso() (barra
+// arredondada com % 0..100 guardado no elemento) e o PNG com
+// alfa de verdade: o decodificador mantem o canal alfa e mistura
+// cada pixel contra o RGB do fundo do tema corrente (antes o
+// alfa era simplesmente descartado com png_set_strip_alpha).
+// O numero 9.8 ficou com este porte; a rodada que o dono
+// chamava de "ponte 9.8" (buscar/lseek + abrir privado) NAO
+// esta aqui - continua rodada separada e pegara o proximo
+// numero livre quando acontecer (ver NOTAS-118).
+// v9.9 (build119, rodada do dono): clique_botao() - o despacho de
+// ButtonPress guarda o botao do mouse (1/2/3) e o builtin o expoe
+// aos callbacks de clique, SEM mudar o contrato deles. E a peca
+// que faltava para o clique DIREITO da sessao (relogio da barra
+// -> secao Data e Hora das Configuracoes; icone USB da bandeja
+// -> menu de remover com seguranca). E a LISTA ganha rolagem:
+// roda do mouse (botoes 4/5) desloca a janela visivel e a barra
+// de rolagem classica e desenhada quando os itens excedem a
+// altura (antes o excedente simplesmente nao aparecia). A
+// "ponte" (buscar/lseek + abrir privado) continua fora e
+// pegara o proximo numero livre.
+// v9.10 (build125, rodada do dono - a tela da conversa da IA):
+// a area_clique aprende o ARRASTAR - a janela dela passa a
+// escutar ButtonRelease e Button1Motion, e o despacho chama o
+// MESMO callback nesses eventos (com estrangulamento de ~3px
+// no arrastar, para nao inundar o interpretador). Tres
+// builtins novos expoem o ultimo evento de ponteiro numa
+// area_clique: clique_x()/clique_y() (coordenadas relativas a
+// area) e clique_tipo() (1 = pressionar, 2 = arrastar,
+// 3 = soltar). E medir_texto(texto) devolve a largura REAL em
+// pixels do texto na fonte da GUI (a mesma medicao Xft que o
+// motor usa para desenhar) - os apps pararam de chutar
+// 8 px/caractere para quebrar linhas e mapear cliques. A
+// "ponte" foi renumerada de novo: pega o proximo numero livre
+// (9.11), como ja aconteceu no 9.8/9.9.
+// v9.11 (build125, achado do aceite): temporizador() passa a
+// REAPROVEITAR a vaga de um temporizador cancelado (janela
+// fechada) antes de consumir vaga nova - registrar a cada
+// remontagem de tela, o padrao certo desde a v9.6, nao
+// esgota mais as 8 vagas. A "ponte" pega o 9.12.
+// v9.12 (build125, segundo achado do aceite): janela() ganha
+// o MESMO reaproveitamento - a vaga de uma janela ja fechada
+// e reutilizada antes de consumir vaga nova. Sem isto, um
+// app que remonta a tela a cada estado morria com
+// "janela(): limite de janelas atingido" depois de 32
+// remontagens (a conversa da IA morreu assim no aceite,
+// linha 1492 do app). O erro so ocorre com 32 janelas VIVAS
+// ao mesmo tempo. A "ponte" pega o proximo numero livre.
+// v9.13 (build126, rodada dos defeitos do hardware real):
+// (Frente 1) COLAR nos campos de texto - Ctrl+V/Shift+Insert
+// pedem a CLIPBOARD e o clique do meio pede a PRIMARY, pelo
+// protocolo de selecoes do X11 dentro do motor (a resposta
+// chega por SelectionNotify e e anexada ao fim do campo,
+// saneada para uma linha, teto de 8000 bytes). Bump de motor
+// justificado: so o motor ve as teclas/cliques do campo e e
+// dono do conteudo dele - o ajudante X que a build125 provou
+// para COPIAR nao tem como injetar texto no estado interno
+// do campo. (Frente 9) builtin selecionar_lista(lista,
+// indice) restaura a selecao apos remontagens e rola ate o
+// item; a linha selecionada da lista ganha contorno de 2 px
+// na cor de destaque (#e95420) - selecionado VISIVEL.
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE 1
 #include <stdio.h>
@@ -35,12 +108,26 @@
 #include <errno.h>
 #include <unistd.h>
 #include <limits.h>
+#include <stdint.h>
+#include <fcntl.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <sys/select.h>
 #include <sys/wait.h>
 #include <sys/socket.h>
+#include <sys/ioctl.h>
 #include <sys/types.h>
 #include <netdb.h>
+// Sem <linux/*.h>: a ponte define localmente o que usa do netlink
+// (o layout do sockaddr_nl e estavel e pequeno) - um cabecalho a
+// menos para auditar e nenhum pacote de headers do kernel exigido.
+#ifndef AF_NETLINK
+#define AF_NETLINK 16
+#endif
+#ifndef AF_PACKET
+#define AF_PACKET 17
+#endif
+struct ponte_nl_addr { unsigned short familia; unsigned short reserva; unsigned int pid; unsigned int grupos; };
 #include <openssl/ssl.h>
 #include <openssl/sha.h>
 #include <openssl/err.h>
@@ -55,19 +142,24 @@
 
 static void *xmalloc(size_t n) { void *p = malloc(n ? n : 1); if (!p) { fprintf(stderr, "sem memoria\n"); exit(1); } return p; }
 static void *xrealloc(void *p, size_t n) { void *q = realloc(p, n ? n : 1); if (!q) { fprintf(stderr, "sem memoria\n"); exit(1); } return q; }
-// Textos tem um int de contagem de referencias logo antes dos dados.
-static char *str_base(char *s) { return s - sizeof(int); }
-static int *str_rc(char *s) { return (int *)(s - sizeof(int)); }
-static char *str_alloc(size_t len) { char *base = xmalloc(sizeof(int) + len + 1); *(int *)base = 1; char *s = base + sizeof(int); s[len] = 0; return s; }
+// Textos tem um cabecalho {rc, tam} logo antes dos dados: rc e a
+// contagem de referencias; tam e o comprimento EM BYTES (v9.7 -
+// textos binarios com NUL, vindos da ponte, precisam dele).
+typedef struct { int rc; int tam; } StrHdr;
+static char *str_base(char *s) { return s - sizeof(StrHdr); }
+static int *str_rc(char *s) { return &((StrHdr *)(s - sizeof(StrHdr)))->rc; }
+static int str_tam(const char *s) { return ((const StrHdr *)(s - sizeof(StrHdr)))->tam; }
+static void str_definir_tam(char *s, int tam) { ((StrHdr *)(s - sizeof(StrHdr)))->tam = tam; }
+static char *str_alloc(size_t len) { char *base = xmalloc(sizeof(StrHdr) + len + 1); StrHdr *h = (StrHdr *)base; h->rc = 1; h->tam = (int)len; char *s = base + sizeof(StrHdr); s[len] = 0; return s; }
 static char *xstrndup(const char *s, size_t n) { char *p = str_alloc(n); memcpy(p, s, n); return p; }
 static char *xstrdup(const char *s) { return xstrndup(s, strlen(s)); }
 
 // ---------- string builder ----------
 typedef struct { char *buf; size_t n, cap; } SB;
-static void sb_init(SB *sb) { sb->cap = 64; sb->n = 0; sb->buf = str_alloc(sb->cap - 1); sb->buf[0] = 0; }
+static void sb_init(SB *sb) { sb->cap = 64; sb->n = 0; sb->buf = str_alloc(sb->cap - 1); sb->buf[0] = 0; str_definir_tam(sb->buf, 0); }
 static void sb_addn(SB *sb, const char *s, size_t len) {
-    if (sb->n + len + 1 > sb->cap) { while (sb->n + len + 1 > sb->cap) sb->cap *= 2; char *nb = xrealloc(str_base(sb->buf), sizeof(int) + sb->cap); sb->buf = nb + sizeof(int); }
-    memcpy(sb->buf + sb->n, s, len); sb->n += len; sb->buf[sb->n] = 0;
+    if (sb->n + len + 1 > sb->cap) { while (sb->n + len + 1 > sb->cap) sb->cap *= 2; char *nb = xrealloc(str_base(sb->buf), sizeof(StrHdr) + sb->cap); sb->buf = nb + sizeof(StrHdr); }
+    memcpy(sb->buf + sb->n, s, len); sb->n += len; sb->buf[sb->n] = 0; str_definir_tam(sb->buf, (int)sb->n);
 }
 static void sb_add(SB *sb, const char *s) { sb_addn(sb, s, strlen(s)); }
 static void sb_addc(SB *sb, char c) { sb_addn(sb, &c, 1); }
@@ -200,7 +292,7 @@ static int valor_igual(Valor a, Valor b) {
     switch (a.t) {
         case V_NULO: return 1;
         case V_BOOL: return a.b == b.b;
-        case V_STR: return strcmp(a.s, b.s) == 0;
+        case V_STR: return str_tam(a.s) == str_tam(b.s) && memcmp(a.s, b.s, (size_t)str_tam(a.s)) == 0;
         case V_LIST:
             if (a.lista->n != b.lista->n) return 0;
             for (int i = 0; i < a.lista->n; i++) if (!valor_igual(a.lista->itens[i], b.lista->itens[i])) return 0;
@@ -733,6 +825,15 @@ static Valor aplicar_indice(Valor base, Valor idx, int linha) {
 }
 static Valor aplicar_bin(const char *op, Valor x, Valor y, int linha) {
     if (strcmp(op, "+") == 0 && (x.t == V_STR || y.t == V_STR)) {
+        // v9.7: texto + texto concatena pelos COMPRIMENTOS guardados
+        // (binario-seguro: buffers da ponte com NUL nao truncam).
+        // Para texto comum o resultado e identico ao de sempre.
+        if (x.t == V_STR && y.t == V_STR) {
+            SB sb; sb_init(&sb);
+            sb_addn(&sb, x.s, (size_t)str_tam(x.s));
+            sb_addn(&sb, y.s, (size_t)str_tam(y.s));
+            return v_str(sb.buf);
+        }
         char *a = fmt(x), *b = fmt(y);
         SB sb; sb_init(&sb); sb_add(&sb, a); sb_add(&sb, b);
         valor_decref(v_str(a)); valor_decref(v_str(b));
@@ -1153,6 +1254,7 @@ static char *rodar_comando(const char *cmd, int linha) {
     while ((r = fread(buf, 1, sizeof buf, p)) > 0) sb_addn(&sb, buf, r);
     pclose(p);
     while (sb.n > 0 && sb.buf[sb.n - 1] == '\n') sb.buf[--sb.n] = 0;
+    str_definir_tam(sb.buf, (int)sb.n);
     return sb.buf;
 }
 
@@ -1173,7 +1275,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
 #define GUI_MAX_JANELAS 32
 #define GUI_MAX_WIDGETS 128
 typedef struct {
-    int tipo;              // 1 = rotulo, 2 = botao, 3 = campo, 4 = lista, 5 = imagem, 6 = area de clique (v9.5)
+    int tipo;              // 1 = rotulo, 2 = botao, 3 = campo, 4 = lista, 5 = imagem, 6 = area de clique (v9.5), 7 = cartao (v9.8), 8 = barra_progresso (v9.8)
     int id;                // id global do elemento (v9.1)
     Window xwin;           // elemento filho: janela filha; rotulo: 0 (desenha no pai)
     int x, y, larg, alt;   // geometria; rotulo: posicao e tamanho do texto
@@ -1184,6 +1286,9 @@ typedef struct {
     char **itens;          // lista: textos dos itens (str_alloc cada um)
     int n_itens, cap_itens;
     int selecionado;       // lista: indice selecionado ou -1
+    int rolagem;           // lista: primeiro item visivel (v9.9: rolagem com a roda do mouse + barra de rolagem desenhada)
+    unsigned long cor_fundo, cor_borda; // cartao (tipo 7) e barra (tipo 8) - v9.8
+    int valor_pct;         // barra_progresso (tipo 8): 0..100 - v9.8
 } GuiWidget;
 typedef struct {
     int ativa, mostrada, fechar_pedido;
@@ -1202,8 +1307,50 @@ static char gui_tema_texto[32] = "#e8f1f5";  // hex atual do texto (para o Xft)
 static GC gui_gc = NULL;
 static Atom gui_wm_delete = None;
 static unsigned long gui_cor_fundo, gui_cor_texto, gui_cor_botao, gui_cor_borda;
+static unsigned long gui_cor_destaque;   // v9.13: contorno do item selecionado (lista)
+// v9.13 (build126, Frente 1): COLAR nos campos de texto. O
+// motor nunca implementou colar - o dono nao conseguiu colar
+// um prompt no campo da conversa da IA. O desenho e o do
+// protocolo X11 de selecoes, dentro do proprio motor (so ele
+// ve as teclas/cliques do campo e e dono do conteudo):
+// Ctrl+V ou Shift+Insert pede a CLIPBOARD; o clique do MEIO
+// num campo pede a PRIMARY; a resposta chega como
+// SelectionNotify no laco de eventos e o texto e anexado ao
+// fim do campo (o campo nao tem posicao de cursor - anexar
+// ao fim e o mesmo contrato de digitar). Quebras de linha e
+// controles viram espaco (campo e de UMA linha); o pedaco
+// colado e limitado a 8000 bytes uteis.
+static Atom gui_at_clipboard = None, gui_at_utf8 = None, gui_at_prop_colar = None;
+static GuiWidget *gui_colar_alvo = NULL;   // campo esperando a resposta da selecao
+static Atom gui_colar_sel = None;          // selecao pedida (CLIPBOARD ou PRIMARY)
+static int gui_colar_utf8 = 1;             // 1 = pedimos UTF8_STRING; 0 = STRING (Latin-1)
+static int gui_fundo_r = 30, gui_fundo_g = 58, gui_fundo_b = 76; // RGB do fundo p/ alpha blending de PNG (v9.8; padrao = fundo oceano #1e3a4c)
 static GuiJanela gui_janelas[GUI_MAX_JANELAS];
 static int gui_n_janelas = 0;
+// v9.9 (build119): botao do mouse do ULTIMO clique despachado
+// (1 = esquerdo, 2 = meio, 3 = direito - os numeros do X11).
+// O despacho de ButtonPress grava aqui ANTES de chamar o
+// callback, e o builtin clique_botao() expoe o valor ao
+// programa: e assim que a sessao distingue o clique DIREITO
+// (relogio -> Data e Hora; icone USB -> remover com seguranca)
+// do esquerdo, sem mudar o contrato de 1 argumento dos
+// callbacks de clique.
+static int gui_ultimo_botao = 1;
+// v9.10 (build125): o ultimo evento de ponteiro numa
+// area_clique - coordenadas RELATIVAS a janela da area (e
+// assim que o app mapeia o clique/arrasto para o que desenhou
+// por baixo dela) e o tipo do evento (1 = pressionar,
+// 2 = arrastar, 3 = soltar; 0 = nenhum ainda). O despacho
+// grava os tres ANTES de chamar o callback da area, e os
+// builtins clique_x()/clique_y()/clique_tipo() expoem ao
+// programa, sem mudar o contrato de 1 argumento do callback.
+// gui_arr_* e a ancora do estrangulamento do arrastar: um
+// MotionNotify so vira callback quando o ponteiro andou
+// ~3 px desde o ultimo despachado (arrastar gera dezenas de
+// eventos por segundo; o app so precisa da trajetoria grossa
+// e da posicao final, que o soltar sempre entrega).
+static int gui_ultimo_x = 0, gui_ultimo_y = 0, gui_ultimo_tipo = 0;
+static int gui_arr_x = -9999, gui_arr_y = -9999;
 static int gui_prox_id = 1;              // proximo id global de elemento
 static GuiWidget *gui_foco = NULL;       // campo com o foco de teclado
 // Temporizadores do temporizador(): disparam dentro do laco do mostrar().
@@ -1262,6 +1409,10 @@ static void gui_abrir(int linha) {
     gui_gc = XCreateGC(gui_dpy, DefaultRootWindow(gui_dpy), 0, NULL);
     if (gui_fonte) XSetFont(gui_dpy, gui_gc, gui_fonte->fid);
     gui_wm_delete = XInternAtom(gui_dpy, "WM_DELETE_WINDOW", False);
+    gui_at_clipboard = XInternAtom(gui_dpy, "CLIPBOARD", False);
+    gui_at_utf8 = XInternAtom(gui_dpy, "UTF8_STRING", False);
+    gui_at_prop_colar = XInternAtom(gui_dpy, "PROPRIA_COLAR", False);
+    gui_cor_destaque = gui_cor("#e95420", WhitePixel(gui_dpy, DefaultScreen(gui_dpy)));
     gui_cor_fundo = gui_cor("#1e3a4c", BlackPixel(gui_dpy, DefaultScreen(gui_dpy)));
     gui_cor_texto = gui_cor("#e8f1f5", WhitePixel(gui_dpy, DefaultScreen(gui_dpy)));
     gui_cor_botao = gui_cor("#2f5d75", BlackPixel(gui_dpy, DefaultScreen(gui_dpy)));
@@ -1397,7 +1548,56 @@ static GuiWidget *gui_pegar_widget(Valor v, int linha, const char *quem, GuiJane
     die(linha, b);
     return NULL;
 }
+// v9.8 (porte Fluent): retangulos de cantos arredondados - a
+// assinatura visual dos cartoes e da barra de progresso.
+static void gui_fill_round_rect(Drawable d, int x, int y, int w, int h, int r) {
+    if (r < 1 || w < 2 * r || h < 2 * r) { XFillRectangle(gui_dpy, d, gui_gc, x, y, w, h); return; }
+    int dia = r * 2;
+    XFillRectangle(gui_dpy, d, gui_gc, x + r, y, w - dia, h);
+    XFillRectangle(gui_dpy, d, gui_gc, x, y + r, w, h - dia);
+    XFillArc(gui_dpy, d, gui_gc, x, y, dia, dia, 90 * 64, 90 * 64);
+    XFillArc(gui_dpy, d, gui_gc, x + w - dia - 1, y, dia, dia, 0, 90 * 64);
+    XFillArc(gui_dpy, d, gui_gc, x, y + h - dia - 1, dia, dia, 180 * 64, 90 * 64);
+    XFillArc(gui_dpy, d, gui_gc, x + w - dia - 1, y + h - dia - 1, dia, dia, 270 * 64, 90 * 64);
+}
+static void gui_draw_round_rect(Drawable d, int x, int y, int w, int h, int r) {
+    if (r < 1 || w < 2 * r || h < 2 * r) { XDrawRectangle(gui_dpy, d, gui_gc, x, y, w - 1, h - 1); return; }
+    int dia = r * 2;
+    XDrawLine(gui_dpy, d, gui_gc, x + r, y, x + w - r - 1, y);
+    XDrawLine(gui_dpy, d, gui_gc, x + r, y + h - 1, x + w - r - 1, y + h - 1);
+    XDrawLine(gui_dpy, d, gui_gc, x, y + r, x, y + h - r - 1);
+    XDrawLine(gui_dpy, d, gui_gc, x + w - 1, y + r, x + w - 1, y + h - r - 1);
+    XDrawArc(gui_dpy, d, gui_gc, x, y, dia, dia, 90 * 64, 90 * 64);
+    XDrawArc(gui_dpy, d, gui_gc, x + w - dia - 1, y, dia, dia, 0, 90 * 64);
+    XDrawArc(gui_dpy, d, gui_gc, x, y + h - dia - 1, dia, dia, 180 * 64, 90 * 64);
+    XDrawArc(gui_dpy, d, gui_gc, x + w - dia - 1, y + h - dia - 1, dia, dia, 270 * 64, 90 * 64);
+}
+static void gui_desenhar_barra(Drawable d, GuiWidget *w) {
+    XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
+    gui_fill_round_rect(d, w->x, w->y, w->larg, w->alt, 4);
+    int pct = w->valor_pct; if (pct < 0) pct = 0; if (pct > 100) pct = 100;
+    int pw = (w->larg * pct) / 100;
+    if (pw > 2) {
+        XSetForeground(gui_dpy, gui_gc, w->cor_fundo ? w->cor_fundo : gui_cor_borda);
+        gui_fill_round_rect(d, w->x, w->y, pw, w->alt, 4);
+    }
+    XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
+    gui_draw_round_rect(d, w->x, w->y, w->larg, w->alt, 4);
+}
 static void gui_desenhar_rotulos(GuiJanela *j) {
+    // 1) v9.8: cartoes (tipo 7) e barras (tipo 8) atras dos rotulos
+    for (int i = 0; i < j->n_widgets; i++) {
+        GuiWidget *w = &j->widgets[i];
+        if (w->tipo == 7) {
+            XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
+            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 8);
+            XSetForeground(gui_dpy, gui_gc, w->cor_borda);
+            gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 8);
+        } else if (w->tipo == 8) {
+            gui_desenhar_barra(j->xwin, w);
+        }
+    }
+    // 2) Rotulos (tipo 1)
     XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
     for (int i = 0; i < j->n_widgets; i++) {
         GuiWidget *w = &j->widgets[i];
@@ -1433,17 +1633,50 @@ static void gui_desenhar_campo(GuiWidget *w) {
     }
 }
 static void gui_desenhar_lista(GuiWidget *w) {
+    // v9.9 (build119, adendo do dono): ROLAGEM de verdade - a
+    // lista mostra a janela [rolagem, rolagem+vis) dos itens e,
+    // quando ha mais itens do que cabem, desenha a BARRA DE
+    // ROLAGEM na borda direita (trilho + polegar proporcional,
+    // o visual classico tipo XP). A roda do mouse rola (o
+    // despacho esta em gui_despachar); o clique continua
+    // selecionando pelo indice real (rolagem + linha).
     int fh = gui_linha_alt();
     XSetForeground(gui_dpy, gui_gc, gui_cor_fundo);
     XFillRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg, w->alt);
     int vis = w->alt / fh; if (vis < 1) vis = 1;
-    for (int i = 0; i < w->n_itens && i < vis; i++) {
-        if (i == w->selecionado) {
+    int maxrol = w->n_itens - vis; if (maxrol < 0) maxrol = 0;
+    if (w->rolagem > maxrol) w->rolagem = maxrol;
+    if (w->rolagem < 0) w->rolagem = 0;
+    int tem_barra = w->n_itens > vis;
+    int larg_util = tem_barra ? w->larg - 15 : w->larg;
+    for (int i = 0; i < vis; i++) {
+        int idx = w->rolagem + i;
+        if (idx >= w->n_itens) break;
+        if (idx == w->selecionado) {
             XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
-            XFillRectangle(gui_dpy, w->xwin, gui_gc, 1, i * fh + 1, w->larg - 2, fh - 1);
+            XFillRectangle(gui_dpy, w->xwin, gui_gc, 1, i * fh + 1, larg_util - 2, fh - 1);
+            // v9.13 (build126, Frente 9): o selecionado CIRCULADO
+            // - o preenchimento sozinho era sutil demais e o
+            // dono nao via o que estava escolhido; agora a
+            // linha ganha um contorno de 2 px na cor de
+            // destaque por cima do preenchimento.
+            XSetForeground(gui_dpy, gui_gc, gui_cor_destaque);
+            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 1, i * fh + 1, larg_util - 3, fh - 2);
+            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 2, i * fh + 2, larg_util - 5, fh - 4);
         }
         XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
-        gui_texto(w->xwin, 6, i * fh + 3 + gui_ascent(), w->itens[i]);
+        gui_texto(w->xwin, 6, i * fh + 3 + gui_ascent(), w->itens[idx]);
+    }
+    if (tem_barra) {
+        int bx = w->larg - 13;
+        XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
+        XFillRectangle(gui_dpy, w->xwin, gui_gc, bx, 1, 11, w->alt - 2);
+        int polegar = (w->alt * vis) / w->n_itens; if (polegar < 18) polegar = 18;
+        if (polegar > w->alt - 2) polegar = w->alt - 2;
+        int py = 1;
+        if (maxrol > 0) py = 1 + ((w->alt - 2 - polegar) * w->rolagem) / maxrol;
+        XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
+        XFillRectangle(gui_dpy, w->xwin, gui_gc, bx + 1, py, 9, polegar);
     }
     XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
     XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
@@ -1479,17 +1712,27 @@ static int gui_png_decod(FILE *f, unsigned char **out, int *ow, int *oh) {
     if (w == 0 || h == 0 || w > 20000 || h > 20000) longjmp(png_jmpbuf(png), 1);
     png_set_expand(png);
     png_set_strip_16(png);
-    png_set_strip_alpha(png);
+    // v9.8 (porte Fluent): mantem o canal alfa (preenche 0xff onde
+    // o PNG nao tem) e mistura cada pixel contra o RGB do fundo
+    // do tema - antes o alfa era descartado (strip_alpha) e um
+    // icone com transparencia nascia com o fundo cru do arquivo.
     png_set_gray_to_rgb(png);
+    png_set_add_alpha(png, 0xff, PNG_FILLER_AFTER);
     png_read_update_info(png, info);
-    if (png_get_rowbytes(png, info) < w * 3) longjmp(png_jmpbuf(png), 1);
+    if (png_get_rowbytes(png, info) < w * 4) longjmp(png_jmpbuf(png), 1);
     buf = malloc((size_t)w * h * 3);
     linhas = malloc(sizeof(png_bytep) * h);
     if (!buf || !linhas) longjmp(png_jmpbuf(png), 1);
     for (png_uint_32 y = 0; y < h; y++) {
         png_bytep linha = png_malloc(png, png_get_rowbytes(png, info));
         png_read_row(png, linha, NULL);
-        memcpy(buf + (size_t)y * w * 3, linha, (size_t)w * 3);
+        for (png_uint_32 x = 0; x < w; x++) {
+            unsigned int a = linha[x * 4 + 3];
+            unsigned int inv = 255 - a;
+            buf[(size_t)y * w * 3 + x * 3 + 0] = (unsigned char)((linha[x * 4 + 0] * a + (unsigned int)gui_fundo_r * inv) / 255);
+            buf[(size_t)y * w * 3 + x * 3 + 1] = (unsigned char)((linha[x * 4 + 1] * a + (unsigned int)gui_fundo_g * inv) / 255);
+            buf[(size_t)y * w * 3 + x * 3 + 2] = (unsigned char)((linha[x * 4 + 2] * a + (unsigned int)gui_fundo_b * inv) / 255);
+        }
         png_free(png, linha);
     }
     free(linhas);
@@ -1578,12 +1821,93 @@ static void gui_focar(GuiWidget *w) {
     }
     XFlush(gui_dpy);
 }
+// v9.13: pede uma selecao (CLIPBOARD ou PRIMARY) ao dono dela,
+// em nome do campo alvo. A resposta volta como SelectionNotify
+// para a janela do campo (a janela requisitante) e o laco a
+// entrega a gui_receber_colar(). Pedimos UTF8_STRING primeiro;
+// se o dono nao tiver esse formato, a resposta vem com
+// property == None e tentamos STRING (Latin-1).
+static void gui_pedir_colar(GuiWidget *w, Atom selecao, int utf8) {
+    if (!w || !w->xwin) return;
+    gui_colar_alvo = w;
+    gui_colar_sel = selecao;
+    gui_colar_utf8 = utf8;
+    XConvertSelection(gui_dpy, selecao, utf8 ? gui_at_utf8 : XA_STRING,
+                      gui_at_prop_colar, w->xwin, CurrentTime);
+    XFlush(gui_dpy);
+}
+
+// v9.13: anexa o pedaco colado ao fim do campo, saneado para
+// um campo de UMA linha: quebras de linha, tab e demais
+// controles viram espaco; no caminho Latin-1 (STRING), os
+// bytes altos viram UTF-8 como na digitacao. Teto de 8000
+// bytes uteis por colagem, sem cortar uma sequencia UTF-8
+// no meio (a cauda parcial e descartada).
+static void gui_colar_anexar(GuiWidget *w, const unsigned char *dados, long n, int latin1) {
+    SB sb; sb_init(&sb);
+    sb_addn(&sb, w->texto, strlen(w->texto));
+    long uteis = 0;
+    for (long i = 0; i < n && uteis < 8000; i++) {
+        unsigned char c = dados[i];
+        if (c < 0x20 || c == 0x7f) { sb_addn(&sb, " ", 1); uteis++; continue; }
+        if (latin1) {
+            if (c < 0x80) { sb_addn(&sb, (const char *)&c, 1); uteis++; }
+            else {
+                char add[2] = { (char)(0xC0 | (c >> 6)), (char)(0x80 | (c & 0x3F)) };
+                sb_addn(&sb, add, 2); uteis += 2;
+            }
+            continue;
+        }
+        // UTF-8: copia a sequencia inteira (1-4 bytes), se
+        // ela couber no teto e existir nos dados.
+        int tam = (c < 0x80) ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 1;
+        if (i + tam > n || uteis + tam > 8000) break;
+        sb_addn(&sb, (const char *)(dados + i), tam);
+        uteis += tam;
+        i += tam - 1;
+    }
+    valor_decref(v_str(w->texto));
+    w->texto = sb.buf;
+    gui_desenhar_campo(w);
+    XFlush(gui_dpy);
+}
+
+// v9.13: a resposta do pedido de colar (SelectionNotify).
+static void gui_receber_colar(XSelectionEvent *sev) {
+    GuiWidget *w = gui_colar_alvo;
+    if (!w) return;
+    if (sev->property == None) {
+        // O dono nao tem a selecao ou nao no formato pedido:
+        // UTF8 falhou -> tenta STRING uma vez; STRING falhou
+        // -> desiste em silencio (nada a colar).
+        if (gui_colar_utf8) { gui_pedir_colar(w, gui_colar_sel, 0); return; }
+        gui_colar_alvo = NULL;
+        return;
+    }
+    Atom tipo = None; int formato = 0;
+    unsigned long n = 0, resto = 0; unsigned char *dados = NULL;
+    long r = XGetWindowProperty(gui_dpy, sev->requestor, sev->property, 0, 65536, True,
+                                AnyPropertyType, &tipo, &formato, &n, &resto, &dados);
+    gui_colar_alvo = NULL;
+    if (r == Success && dados && formato == 8 && n > 0)
+        gui_colar_anexar(w, dados, (long)n, tipo == XA_STRING);
+    if (dados) XFree(dados);
+}
+
 // Tecla dentro de um campo focado: Enter dispara ao_enviar; Backspace
 // apaga o ultimo caractere (UTF-8); os demais caracteres Latin-1 do
 // XLookupString sao anexados convertidos para UTF-8.
 static void gui_tecla(GuiWidget *w, XKeyEvent *ev, int linha) {
     char buf[32]; KeySym ks = 0;
     int n = XLookupString(ev, buf, (int)sizeof buf - 1, &ks, NULL);
+    // v9.13 (build126, Frente 1): COLAR - Ctrl+V (e Ctrl+Shift+V)
+    // pede a CLIPBOARD; Shift+Insert tambem. O texto chega
+    // depois, pelo SelectionNotify (gui_receber_colar).
+    if (((ev->state & ControlMask) && (ks == XK_v || ks == XK_V)) ||
+        (ks == XK_Insert && (ev->state & ShiftMask))) {
+        gui_pedir_colar(w, gui_at_clipboard, 1);
+        return;
+    }
     if (ks == XK_Return || ks == XK_KP_Enter) {
         if (w->callback) chamar(w->callback, NULL, 0, w->env_cb, linha);
         return;
@@ -1629,6 +1953,10 @@ static void gui_destruir(GuiJanela *j) {
     if (gui_foco) {
         for (int i = 0; i < j->n_widgets; i++)
             if (&j->widgets[i] == gui_foco) { gui_foco = NULL; break; }
+    }
+    if (gui_colar_alvo) {
+        for (int i = 0; i < j->n_widgets; i++)
+            if (&j->widgets[i] == gui_colar_alvo) { gui_colar_alvo = NULL; break; }
     }
     if (j->xwin) XDestroyWindow(gui_dpy, j->xwin);
     XFlush(gui_dpy);
@@ -1687,12 +2015,16 @@ static void gui_despachar(XEvent *ev, int linha) {
         else if (w->tipo == 4) gui_desenhar_lista(w);
         else if (w->tipo == 5) gui_desenhar_imagem(w);
     } else if (ev->type == ButtonPress) {
+        gui_ultimo_botao = (int)ev->xbutton.button;  // v9.9: clique_botao()
         GuiWidget *w = gui_widget_por_xwin(ev->xbutton.window);
         if (!w) return;
         if (w->tipo == 2) {
             if (w->callback) chamar(w->callback, NULL, 0, w->env_cb, linha);
         } else if (w->tipo == 3) {
             gui_focar(w);
+            // v9.13: clique do MEIO num campo = colar a PRIMARY
+            // (o gesto classico do X11).
+            if (ev->xbutton.button == 2) gui_pedir_colar(w, XA_PRIMARY, 1);
         } else if (w->tipo == 5) {
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
@@ -1702,6 +2034,15 @@ static void gui_despachar(XEvent *ev, int linha) {
         } else if (w->tipo == 6) {
             // Area de clique (v9.5): mesmo contrato da imagem - a
             // funcao recebe o texto guardado (o argumento pedido).
+            // v9.10: grava o pressionar (coordenadas + tipo)
+            // ANTES do callback - clique_x()/clique_y()/
+            // clique_tipo() leem dai, e a ancora do arrastar
+            // recomeca a cada pressionar.
+            gui_ultimo_x = ev->xbutton.x;
+            gui_ultimo_y = ev->xbutton.y;
+            gui_ultimo_tipo = 1;
+            gui_arr_x = ev->xbutton.x;
+            gui_arr_y = ev->xbutton.y;
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
                 chamar(w->callback, &arg, 1, w->env_cb, linha);
@@ -1709,14 +2050,71 @@ static void gui_despachar(XEvent *ev, int linha) {
             }
         } else if (w->tipo == 4) {
             int fh = gui_linha_alt();
-            int item = ev->xbutton.y / fh;
             int vis = w->alt / fh; if (vis < 1) vis = 1;
-            if (item >= 0 && item < w->n_itens && item < vis) {
-                w->selecionado = item;
-                gui_desenhar_lista(w);
-                XFlush(gui_dpy);
+            int maxrol = w->n_itens - vis; if (maxrol < 0) maxrol = 0;
+            // v9.9: roda do mouse (botoes 4/5) rola a lista -
+            // sem selecionar nada e sem disparar o callback.
+            if (ev->xbutton.button == 4 || ev->xbutton.button == 5) {
+                int novo = w->rolagem + (ev->xbutton.button == 4 ? -3 : 3);
+                if (novo < 0) novo = 0;
+                if (novo > maxrol) novo = maxrol;
+                if (novo != w->rolagem) {
+                    w->rolagem = novo;
+                    gui_desenhar_lista(w);
+                    XFlush(gui_dpy);
+                }
+            } else if (ev->xbutton.button == 1) {
+                int linha_vis = ev->xbutton.y / fh;
+                int item = w->rolagem + linha_vis;
+                if (linha_vis >= 0 && linha_vis < vis && item >= 0 && item < w->n_itens) {
+                    w->selecionado = item;
+                    gui_desenhar_lista(w);
+                    XFlush(gui_dpy);
+                    if (w->callback) {
+                        Valor arg = v_str(xstrdup(w->itens[item]));
+                        chamar(w->callback, &arg, 1, w->env_cb, linha);
+                        valor_decref(arg);
+                    }
+                }
+            }
+        }
+    } else if (ev->type == ButtonRelease) {
+        // v9.10: o SOLTAR so interessa a area_clique (o gesto de
+        // selecao termina nele). Os demais elementos nao
+        // escutam ButtonRelease - nem vao escutar: o contrato
+        // deles e o clique (pressionar) de sempre.
+        GuiWidget *w = gui_widget_por_xwin(ev->xbutton.window);
+        if (w && w->tipo == 6) {
+            gui_ultimo_botao = (int)ev->xbutton.button;
+            gui_ultimo_x = ev->xbutton.x;
+            gui_ultimo_y = ev->xbutton.y;
+            gui_ultimo_tipo = 3;
+            if (w->callback) {
+                Valor arg = v_str(xstrdup(w->texto));
+                chamar(w->callback, &arg, 1, w->env_cb, linha);
+                valor_decref(arg);
+            }
+        }
+    } else if (ev->type == MotionNotify) {
+        // v9.10: o ARRASTAR (movimento com o botao segurado) so
+        // e selecionado pela janela da area_clique. Despacho
+        // ESTRANGULADO: o callback so dispara quando o ponteiro
+        // andou ~3 px desde o ultimo arrastar despachado - o
+        // gesto continua fluido para o programa (ele recebe a
+        // trajetoria e, no soltar, a posicao exata) sem virar
+        // uma enxurrada de chamadas ao interpretador.
+        GuiWidget *w = gui_widget_por_xwin(ev->xmotion.window);
+        if (w && w->tipo == 6) {
+            int dx = ev->xmotion.x - gui_arr_x; if (dx < 0) dx = -dx;
+            int dy = ev->xmotion.y - gui_arr_y; if (dy < 0) dy = -dy;
+            if (dx + dy >= 3) {
+                gui_arr_x = ev->xmotion.x;
+                gui_arr_y = ev->xmotion.y;
+                gui_ultimo_x = ev->xmotion.x;
+                gui_ultimo_y = ev->xmotion.y;
+                gui_ultimo_tipo = 2;
                 if (w->callback) {
-                    Valor arg = v_str(xstrdup(w->itens[item]));
+                    Valor arg = v_str(xstrdup(w->texto));
                     chamar(w->callback, &arg, 1, w->env_cb, linha);
                     valor_decref(arg);
                 }
@@ -1725,6 +2123,9 @@ static void gui_despachar(XEvent *ev, int linha) {
     } else if (ev->type == KeyPress) {
         GuiWidget *w = gui_widget_por_xwin(ev->xkey.window);
         if (w && w->tipo == 3) gui_tecla(w, &ev->xkey, linha);
+    } else if (ev->type == SelectionNotify) {
+        // v9.13: a resposta de um pedido de colar (campo).
+        gui_receber_colar(&ev->xselection);
     } else if (ev->type == ClientMessage) {
         if ((Atom)ev->xclient.data.l[0] == gui_wm_delete) {
             GuiJanela *j = gui_janela_de(ev->xclient.window);
@@ -1820,6 +2221,140 @@ static void gui_mostrar(Valor v, int linha) {
         if (gui_janelas[i].ativa && !gui_janelas[i].mostrada && !gui_janelas[i].fechar_pedido)
             gui_exibir(&gui_janelas[i]);
     gui_laco(linha);
+}
+
+// ---------- ponte com o kernel (v9.7): helpers ----------
+// Desenho (SPEC-userspace-propria.md): a ponte e MINIMA e auditavel.
+// Invariantes:
+//  - Nenhum ponteiro cru chega ao codigo Propria: descritores sao
+//    indices de uma tabela interna; buffers sao textos binarios de
+//    tamanho fixo, conferidos ANTES de qualquer chamada ao kernel.
+//  - ioctl_ref e a unica concessao a structs com ponteiro (BLKPG,
+//    I2C_RDWR): o codigo Propria indica DESLOCAMENTOS dentro de um
+//    unico buffer; quem escreve o endereco e o C, nunca o programa.
+//  - Toda falha do kernel vira erro tratavel (tentar/erro), com o
+//    errno e o strerror em mensagem_erro - nunca die() fatal fora
+//    do mecanismo normal de erros da linguagem, nunca SIGSEGV por
+//    buffer malformado: tudo e validado antes.
+#define PONTE_MAX_FDS 64
+#define PONTE_MAX_BUF (1 << 20)       // 1 MiB por buffer de ioctl
+#define PONTE_MAX_LEITURA (16 << 20)  // 16 MiB por ler_bytes
+static int ponte_fds[PONTE_MAX_FDS];
+static int ponte_pronta = 0;
+
+static void ponte_init(void) {
+    if (!ponte_pronta) { for (int i = 0; i < PONTE_MAX_FDS; i++) ponte_fds[i] = -1; ponte_pronta = 1; }
+}
+static int ponte_registrar(int fd) {
+    ponte_init();
+    for (int i = 0; i < PONTE_MAX_FDS; i++)
+        if (ponte_fds[i] < 0) { ponte_fds[i] = fd; return i + 1; }
+    return 0;
+}
+static int ponte_fd(Valor v, int linha, const char *quem) {
+    ponte_init();
+    if (v.t != V_INT || v.i < 1 || v.i > PONTE_MAX_FDS || ponte_fds[v.i - 1] < 0) {
+        char b[128]; snprintf(b, sizeof b, "%s: descritor invalido", quem); die(linha, b);
+    }
+    return ponte_fds[v.i - 1];
+}
+static void ponte_erro(int linha, const char *quem, const char *alvo) {
+    int e = errno;
+    char b[512];
+    if (alvo) snprintf(b, sizeof b, "%s(%s): errno %d (%s)", quem, alvo, e, strerror(e));
+    else snprintf(b, sizeof b, "%s: errno %d (%s)", quem, e, strerror(e));
+    die(linha, b);
+}
+// Inteiro de 64 bits a partir de INT, FLOAT integral ou BIG que caiba.
+static long long ponte_int(Valor v, int linha, const char *quem) {
+    if (v.t == V_INT) return v.i;
+    if (v.t == V_FLOAT && v.f == floor(v.f) && fabs(v.f) < 9.3e18) return (long long)v.f;
+    if (v.t == V_BIG) {
+        Big *b = v.big;
+        if (b->n == 0) return 0;
+        if (b->n == 1) return (long long)((unsigned long long)b->d[0]) * b->sinal;
+        if (b->n == 2) {
+            unsigned long long u = b->d[0] | ((unsigned long long)b->d[1] << 32);
+            if (b->sinal > 0 && u <= 9223372036854775807ULL) return (long long)u;
+            if (b->sinal < 0 && u <= 9223372036854775808ULL) return (long long)(~u + 1);
+        }
+    }
+    char b[128]; snprintf(b, sizeof b, "%s: esperado um numero inteiro", quem); die(linha, b);
+    return 0;
+}
+// Inteiro SEM sinal de 64 bits (para o codigo 'Q' do empacotar:
+// aceita INT >= 0, FLOAT integral e BIG positivo de ate 64 bits).
+static unsigned long long ponte_u64(Valor v, int linha, const char *quem) {
+    if (v.t == V_INT && v.i >= 0) return (unsigned long long)v.i;
+    if (v.t == V_FLOAT && v.f >= 0 && v.f == floor(v.f) && v.f < 1.8e19) return (unsigned long long)v.f;
+    if (v.t == V_BIG && v.big->sinal > 0) {
+        Big *b = v.big;
+        if (b->n == 0) return 0;
+        if (b->n == 1) return b->d[0];
+        if (b->n == 2) return b->d[0] | ((unsigned long long)b->d[1] << 32);
+    }
+    char b[128]; snprintf(b, sizeof b, "%s: esperado um numero inteiro sem sinal de ate 64 bits", quem); die(linha, b);
+    return 0;
+}
+static Valor ponte_big_de_u64(unsigned long long u) {
+    if (u <= 9223372036854775807ULL) return v_int((long long)u);
+    Big *b = big_novo(2);
+    b->sinal = 1;
+    b->d[b->n++] = (unsigned int)(u & 0xffffffffULL);
+    b->d[b->n++] = (unsigned int)(u >> 32);
+    big_norm(b);
+    return v_big(b);
+}
+// Formato estilo struct: prefixo opcional '<' (padrao) ou '>';
+// itens [conta]codigo com codigo em b B h H i I q Q s x. Sem
+// alinhamento (como o '<' do struct do Python). 's' e campo de
+// bytes (conta = tamanho); 'x' e preenchimento (sem valor).
+typedef struct { char codigo; int conta; } FmtItem;
+static int ponte_fmt_tam_item(const FmtItem *it) {
+    switch (it->codigo) {
+        case 'b': case 'B': return it->conta;
+        case 'h': case 'H': return 2 * it->conta;
+        case 'i': case 'I': return 4 * it->conta;
+        case 'q': case 'Q': return 8 * it->conta;
+        case 's': case 'x': return it->conta;
+    }
+    return 0;
+}
+static int ponte_fmt_parse(const char *f, int linha, FmtItem *itens, int max_itens, int *big_endian, long *tam_total) {
+    int n = 0; long total = 0; *big_endian = 0;
+    const char *p = f;
+    if (*p == '<') p++;
+    else if (*p == '>') { *big_endian = 1; p++; }
+    while (*p) {
+        long conta = 0; int tem_conta = 0;
+        while (*p >= '0' && *p <= '9') { conta = conta * 10 + (*p - '0'); tem_conta = 1; p++; if (conta > 65536) die(linha, "empacotar/desempacotar: conta grande demais no formato"); }
+        if (!*p) die(linha, "empacotar/desempacotar: formato termina em numero, sem codigo");
+        char c = *p++;
+        if (!strchr("bBhHiIqQsx", c)) { char b[96]; snprintf(b, sizeof b, "empacotar/desempacotar: codigo de formato desconhecido: %c", c); die(linha, b); }
+        if (n >= max_itens) die(linha, "empacotar/desempacotar: formato longo demais");
+        itens[n].codigo = c;
+        itens[n].conta = tem_conta ? (int)conta : 1;
+        total += ponte_fmt_tam_item(&itens[n]);
+        if (total > PONTE_MAX_BUF) die(linha, "empacotar/desempacotar: estrutura maior que o limite (1 MiB)");
+        n++;
+    }
+    *tam_total = total;
+    return n;
+}
+static void ponte_gravar_num(unsigned char *dst, unsigned long long u, int bytes, int be) {
+    for (int i = 0; i < bytes; i++) {
+        int pos = be ? (bytes - 1 - i) : i;
+        dst[pos] = (unsigned char)(u & 0xff);
+        u >>= 8;
+    }
+}
+static unsigned long long ponte_ler_num(const unsigned char *src, int bytes, int be) {
+    unsigned long long u = 0;
+    for (int i = 0; i < bytes; i++) {
+        int pos = be ? i : (bytes - 1 - i);
+        u = (u << 8) | src[pos];
+    }
+    return u;
 }
 
 static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linha) {
@@ -2061,6 +2596,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         for (int i = 0; i < n; i++) valor_decref(v_str(argv[i]));
         free(argv);
         while (sb.n > 0 && sb.buf[sb.n - 1] == '\n') sb.buf[--sb.n] = 0;
+        str_definir_tam(sb.buf, (int)sb.n);
         return v_str(sb.buf);
     }
     if (strcmp(nome, "agora") == 0) {
@@ -2109,17 +2645,280 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         { Valor cabs = http_cabecalhos_dict(r.cabecalhos); dicio_set(d, "cabecalhos", cabs); valor_decref(cabs); }
         return d;
     }
+    // --- ponte com o kernel (v9.7, so no motor C): abrir/fechar_fd/
+    // ler_bytes/escrever_bytes/ioctl/ioctl_ref/empacotar/
+    // desempacotar/poll/soquete. O compilador 10.x recusa todos
+    // por nome, como faz com GUI/rede. ---
+    if (strcmp(nome, "abrir") == 0) {
+        if (nargs < 2 || nargs > 3) die(linha, "abrir() espera caminho, modo e opcoes opcionais (texto com '+': nb, cloexec, sync)");
+        if (args[0].t != V_STR) die(linha, "abrir(): o caminho precisa ser texto");
+        if (args[1].t != V_STR) die(linha, "abrir(): o modo precisa ser texto");
+        int flags;
+        if (strcmp(args[1].s, "leitura") == 0) flags = O_RDONLY;
+        else if (strcmp(args[1].s, "escrita") == 0) flags = O_WRONLY | O_CREAT | O_TRUNC;
+        else if (strcmp(args[1].s, "acrescentar") == 0) flags = O_WRONLY | O_CREAT | O_APPEND;
+        else if (strcmp(args[1].s, "leitura-escrita") == 0 || strcmp(args[1].s, "ambos") == 0) flags = O_RDWR;
+        else die_fmt(linha, "abrir(): modo desconhecido: %s (use leitura, escrita, acrescentar ou leitura-escrita)", args[1].s);
+        if (nargs == 3) {
+            if (args[2].t != V_STR) die(linha, "abrir(): as opcoes precisam ser texto");
+            char copia[128]; snprintf(copia, sizeof copia, "%s", args[2].s);
+            for (char *tok = strtok(copia, "+"); tok; tok = strtok(NULL, "+")) {
+                if (strcmp(tok, "nb") == 0) flags |= O_NONBLOCK;
+                else if (strcmp(tok, "cloexec") == 0) flags |= O_CLOEXEC;
+                else if (strcmp(tok, "sync") == 0) flags |= O_SYNC;
+                else die_fmt(linha, "abrir(): opcao desconhecida: %s", tok);
+            }
+        }
+        int fd = open(args[0].s, flags, 0644);
+        if (fd < 0) ponte_erro(linha, "abrir", args[0].s);
+        int h = ponte_registrar(fd);
+        if (h == 0) { close(fd); die(linha, "abrir(): tabela de descritores cheia (64 abertos)"); }
+        return v_int(h);
+    }
+    if (strcmp(nome, "fechar_fd") == 0) {
+        if (nargs != 1) die(linha, "fechar_fd() espera 1 argumento: o descritor");
+        int fd = ponte_fd(args[0], linha, "fechar_fd");
+        ponte_fds[args[0].i - 1] = -1;
+        if (close(fd) < 0) ponte_erro(linha, "fechar_fd", NULL);
+        return v_bool(1);
+    }
+    if (strcmp(nome, "ler_bytes") == 0) {
+        if (nargs != 2) die(linha, "ler_bytes() espera o descritor e a quantidade maxima de bytes");
+        int fd = ponte_fd(args[0], linha, "ler_bytes");
+        long long n = ponte_int(args[1], linha, "ler_bytes");
+        if (n < 0 || n > PONTE_MAX_LEITURA) { char b[128]; snprintf(b, sizeof b, "ler_bytes(): quantidade fora do limite (0 a %d)", PONTE_MAX_LEITURA); die(linha, b); }
+        char *buf = xmalloc(n > 0 ? (size_t)n : 1);
+        ssize_t r;
+        do { r = read(fd, buf, (size_t)n); } while (r < 0 && errno == EINTR);
+        if (r < 0) { int e = errno; free(buf); errno = e; ponte_erro(linha, "ler_bytes", NULL); }
+        char *s = str_alloc((size_t)r); memcpy(s, buf, (size_t)r); free(buf);
+        return v_str(s);
+    }
+    if (strcmp(nome, "escrever_bytes") == 0) {
+        if (nargs != 2) die(linha, "escrever_bytes() espera o descritor e os dados (texto binario)");
+        int fd = ponte_fd(args[0], linha, "escrever_bytes");
+        if (args[1].t != V_STR) die(linha, "escrever_bytes(): os dados precisam ser texto (binario ok, use empacotar)");
+        const char *dados = args[1].s;
+        int total = str_tam(dados), escrito = 0;
+        while (escrito < total) {
+            ssize_t w = write(fd, dados + escrito, (size_t)(total - escrito));
+            if (w < 0) { if (errno == EINTR) continue; ponte_erro(linha, "escrever_bytes", NULL); }
+            if (w == 0) break;
+            escrito += (int)w;
+        }
+        return v_int(escrito);
+    }
+    if (strcmp(nome, "ioctl") == 0) {
+        if (nargs != 3) die(linha, "ioctl() espera descritor, numero e buffer (texto binario) ou valor (inteiro)");
+        int fd = ponte_fd(args[0], linha, "ioctl");
+        unsigned long req = (unsigned long)ponte_int(args[1], linha, "ioctl");
+        if (args[2].t == V_INT || args[2].t == V_BIG || args[2].t == V_FLOAT) {
+            long long v = ponte_int(args[2], linha, "ioctl");
+            int r = ioctl(fd, req, (void *)(uintptr_t)v);
+            if (r < 0) ponte_erro(linha, "ioctl", NULL);
+            return v_int(r);
+        }
+        if (args[2].t != V_STR) die(linha, "ioctl(): o buffer precisa ser texto binario (ou um inteiro)");
+        int tam = str_tam(args[2].s);
+        if (tam < 1 || tam > PONTE_MAX_BUF) { char b[128]; snprintf(b, sizeof b, "ioctl(): tamanho do buffer fora do limite (1 a %d)", PONTE_MAX_BUF); die(linha, b); }
+        char *buf = xmalloc((size_t)tam); memcpy(buf, args[2].s, (size_t)tam);
+        int r = ioctl(fd, req, buf);
+        if (r < 0) { int e = errno; free(buf); errno = e; ponte_erro(linha, "ioctl", NULL); }
+        char *s = str_alloc((size_t)tam); memcpy(s, buf, (size_t)tam); free(buf);
+        return v_str(s);
+    }
+    if (strcmp(nome, "ioctl_ref") == 0) {
+        if (nargs != 4) die(linha, "ioctl_ref() espera descritor, numero, buffer e a lista de correcoes [[desloc_ptr, desloc_alvo], ...]");
+        int fd = ponte_fd(args[0], linha, "ioctl_ref");
+        unsigned long req = (unsigned long)ponte_int(args[1], linha, "ioctl_ref");
+        if (args[2].t != V_STR) die(linha, "ioctl_ref(): o buffer precisa ser texto binario");
+        if (args[3].t != V_LIST) die(linha, "ioctl_ref(): as correcoes sao uma lista de pares [desloc_ptr, desloc_alvo]");
+        int tam = str_tam(args[2].s);
+        if (tam < 1 || tam > PONTE_MAX_BUF) { char b[128]; snprintf(b, sizeof b, "ioctl_ref(): tamanho do buffer fora do limite (1 a %d)", PONTE_MAX_BUF); die(linha, b); }
+        char *buf = xmalloc((size_t)tam); memcpy(buf, args[2].s, (size_t)tam);
+        for (int i = 0; i < args[3].lista->n; i++) {
+            Valor par = args[3].lista->itens[i];
+            if (par.t != V_LIST || par.lista->n != 2) { free(buf); die(linha, "ioctl_ref(): cada correcao e um par [desloc_ptr, desloc_alvo]"); }
+            long long dp = ponte_int(par.lista->itens[0], linha, "ioctl_ref");
+            long long da = ponte_int(par.lista->itens[1], linha, "ioctl_ref");
+            if (dp < 0 || dp + 8 > tam || da < 0 || da > tam) {
+                char b[256]; snprintf(b, sizeof b, "ioctl_ref(): correcao fora do buffer (ptr=%lld, alvo=%lld, buffer=%d bytes)", dp, da, tam);
+                free(buf); die(linha, b);
+            }
+            uint64_t endereco = (uint64_t)(uintptr_t)(buf + da);
+            memcpy(buf + dp, &endereco, 8);
+        }
+        int r = ioctl(fd, req, buf);
+        if (r < 0) { int e = errno; free(buf); errno = e; ponte_erro(linha, "ioctl_ref", NULL); }
+        char *s = str_alloc((size_t)tam); memcpy(s, buf, (size_t)tam); free(buf);
+        return v_str(s);
+    }
+    if (strcmp(nome, "empacotar") == 0) {
+        if (nargs < 1) die(linha, "empacotar() espera o formato e os valores");
+        if (args[0].t != V_STR) die(linha, "empacotar(): o formato precisa ser texto");
+        FmtItem itens[64]; int be = 0; long total = 0;
+        int ni = ponte_fmt_parse(args[0].s, linha, itens, 64, &be, &total);
+        char *s = str_alloc((size_t)total);
+        unsigned char *dst = (unsigned char *)s;
+        int argi = 1;
+        for (int i = 0; i < ni; i++) {
+            FmtItem *it = &itens[i];
+            int tam_item = ponte_fmt_tam_item(it);
+            if (it->codigo == 'x') { memset(dst, 0, (size_t)tam_item); dst += tam_item; continue; }
+            if (it->codigo == 's') {
+                if (argi >= nargs) { valor_decref(v_str(s)); die(linha, "empacotar(): faltam valores para o formato"); }
+                Valor v = args[argi++];
+                if (v.t != V_STR) { valor_decref(v_str(s)); die(linha, "empacotar(): campo 's' espera texto"); }
+                int disp = str_tam(v.s);
+                if (disp > it->conta) { char b[128]; snprintf(b, sizeof b, "empacotar(): texto de %d bytes nao cabe no campo '%ds'", disp, it->conta); valor_decref(v_str(s)); die(linha, b); }
+                memcpy(dst, v.s, (size_t)disp);
+                memset(dst + disp, 0, (size_t)(it->conta - disp));
+                dst += tam_item;
+                continue;
+            }
+            int bytes = tam_item / it->conta;
+            for (int k = 0; k < it->conta; k++) {
+                if (argi >= nargs) { valor_decref(v_str(s)); die(linha, "empacotar(): faltam valores para o formato"); }
+                if (it->codigo == 'Q') {
+                    unsigned long long uq = ponte_u64(args[argi++], linha, "empacotar");
+                    ponte_gravar_num(dst, uq, bytes, be);
+                    dst += bytes;
+                    continue;
+                }
+                long long v = ponte_int(args[argi++], linha, "empacotar");
+                unsigned long long u;
+                switch (it->codigo) {
+                    case 'b': if (v < -128 || v > 127) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'b' (-128 a 127)"); } u = (unsigned long long)(signed char)v; break;
+                    case 'B': if (v < 0 || v > 255) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'B' (0 a 255)"); } u = (unsigned long long)v; break;
+                    case 'h': if (v < -32768 || v > 32767) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'h'"); } u = (unsigned long long)(short)v; break;
+                    case 'H': if (v < 0 || v > 65535) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'H' (0 a 65535)"); } u = (unsigned long long)v; break;
+                    case 'i': if (v < -2147483648LL || v > 2147483647LL) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'i'"); } u = (unsigned long long)(int)v; break;
+                    case 'I': if (v < 0 || v > 4294967295LL) { valor_decref(v_str(s)); die(linha, "empacotar(): valor fora da faixa de 'I'"); } u = (unsigned long long)v; break;
+                    case 'q': u = (unsigned long long)v; break;
+                    default:  u = (unsigned long long)v; break; // 'Q'
+                }
+                ponte_gravar_num(dst, u, bytes, be);
+                dst += bytes;
+            }
+        }
+        if (argi != nargs) { valor_decref(v_str(s)); die(linha, "empacotar(): valores demais para o formato"); }
+        return v_str(s);
+    }
+    if (strcmp(nome, "desempacotar") == 0) {
+        if (nargs < 2 || nargs > 3) die(linha, "desempacotar() espera formato, bytes e um deslocamento inicial opcional");
+        if (args[0].t != V_STR) die(linha, "desempacotar(): o formato precisa ser texto");
+        if (args[1].t != V_STR) die(linha, "desempacotar(): os bytes precisam ser texto binario");
+        FmtItem itens[64]; int be = 0; long total = 0;
+        int ni = ponte_fmt_parse(args[0].s, linha, itens, 64, &be, &total);
+        int disp = str_tam(args[1].s);
+        long inicio = nargs == 3 ? (long)ponte_int(args[2], linha, "desempacotar") : 0;
+        if (inicio < 0 || inicio > disp) die(linha, "desempacotar(): deslocamento inicial fora dos bytes");
+        if (inicio + total > disp) die(linha, "desempacotar(): bytes insuficientes para o formato");
+        const unsigned char *src = (const unsigned char *)args[1].s + inicio;
+        Valor out = v_lista();
+        for (int i = 0; i < ni; i++) {
+            FmtItem *it = &itens[i];
+            int tam_item = ponte_fmt_tam_item(it);
+            if (it->codigo == 'x') { src += tam_item; continue; }
+            if (it->codigo == 's') { lista_add_owned(out, v_str(xstrndup((const char *)src, (size_t)it->conta))); src += tam_item; continue; }
+            int bytes = tam_item / it->conta;
+            for (int k = 0; k < it->conta; k++) {
+                unsigned long long u = ponte_ler_num(src, bytes, be);
+                src += bytes;
+                switch (it->codigo) {
+                    case 'b': lista_add_owned(out, v_int((signed char)u)); break;
+                    case 'B': lista_add_owned(out, v_int((long long)u)); break;
+                    case 'h': lista_add_owned(out, v_int((short)u)); break;
+                    case 'H': lista_add_owned(out, v_int((long long)u)); break;
+                    case 'i': lista_add_owned(out, v_int((int)u)); break;
+                    case 'I': lista_add_owned(out, v_int((long long)u)); break;
+                    case 'q': lista_add_owned(out, v_int((long long)u)); break;
+                    default:  lista_add_owned(out, ponte_big_de_u64(u)); break; // 'Q'
+                }
+            }
+        }
+        return out;
+    }
+    if (strcmp(nome, "poll") == 0) {
+        if (nargs != 2) die(linha, "poll() espera a lista de descritores e o timeout em ms (-1 = sem pressa)");
+        if (args[0].t != V_LIST) die(linha, "poll(): o primeiro argumento e uma lista de descritores");
+        long long tmo = ponte_int(args[1], linha, "poll");
+        if (tmo < -1 || tmo > 3600000) die(linha, "poll(): timeout fora do limite (-1 a 3600000 ms)");
+        int n = args[0].lista->n;
+        if (n > PONTE_MAX_FDS) die(linha, "poll(): descritores demais");
+        struct pollfd pf[PONTE_MAX_FDS];
+        long long handles[PONTE_MAX_FDS];
+        for (int i = 0; i < n; i++) {
+            pf[i].fd = ponte_fd(args[0].lista->itens[i], linha, "poll");
+            pf[i].events = POLLIN | POLLPRI;
+            pf[i].revents = 0;
+            handles[i] = args[0].lista->itens[i].i;
+        }
+        int r;
+        do { r = poll(pf, (nfds_t)n, (int)tmo); } while (r < 0 && errno == EINTR);
+        if (r < 0) ponte_erro(linha, "poll", NULL);
+        Valor out = v_lista();
+        for (int i = 0; i < n; i++)
+            if (pf[i].revents & (POLLIN | POLLPRI | POLLHUP | POLLERR))
+                lista_add_owned(out, v_int(handles[i]));
+        return out;
+    }
+    if (strcmp(nome, "soquete") == 0) {
+        if (nargs < 3 || nargs > 4) die(linha, "soquete() espera dominio, tipo, protocolo e grupos opcionais (netlink)");
+        int familia, tipo;
+        if (args[0].t == V_STR) {
+            if (strcmp(args[0].s, "netlink") == 0) familia = AF_NETLINK;
+            else if (strcmp(args[0].s, "unix") == 0) familia = AF_UNIX;
+            else if (strcmp(args[0].s, "ipv4") == 0) familia = AF_INET;
+            else if (strcmp(args[0].s, "ipv6") == 0) familia = AF_INET6;
+            else if (strcmp(args[0].s, "pacote") == 0) familia = AF_PACKET;
+            else die_fmt(linha, "soquete(): dominio desconhecido: %s (use netlink, unix, ipv4, ipv6 ou pacote)", args[0].s);
+        } else familia = (int)ponte_int(args[0], linha, "soquete");
+        if (args[1].t == V_STR) {
+            if (strcmp(args[1].s, "datagrama") == 0) tipo = SOCK_DGRAM;
+            else if (strcmp(args[1].s, "fluxo") == 0) tipo = SOCK_STREAM;
+            else if (strcmp(args[1].s, "bruto") == 0) tipo = SOCK_RAW;
+            else die_fmt(linha, "soquete(): tipo desconhecido: %s (use datagrama, fluxo ou bruto)", args[1].s);
+        } else tipo = (int)ponte_int(args[1], linha, "soquete");
+        int proto = (int)ponte_int(args[2], linha, "soquete");
+        int fd = socket(familia, tipo, proto);
+        if (fd < 0) ponte_erro(linha, "soquete", NULL);
+        if (nargs == 4) {
+            long long grupos = ponte_int(args[3], linha, "soquete");
+            if (familia != AF_NETLINK) { close(fd); die(linha, "soquete(): grupos so se aplicam ao dominio netlink"); }
+            struct ponte_nl_addr sa; memset(&sa, 0, sizeof sa);
+            sa.familia = AF_NETLINK; sa.grupos = (uint32_t)grupos; sa.pid = 0;
+            if (bind(fd, (struct sockaddr *)&sa, sizeof sa) < 0) { int e = errno; close(fd); errno = e; ponte_erro(linha, "soquete", "bind netlink"); }
+        }
+        int h = ponte_registrar(fd);
+        if (h == 0) { close(fd); die(linha, "soquete(): tabela de descritores cheia (64 abertos)"); }
+        return v_int(h);
+    }
     // --- GUI (v9.x, so no motor C): janela/rotulo/botao/mostrar/
     // fechar/posicao/imagem + campo/ao_enviar/valor/lista/adicionar_item/
     // mudar_texto/temporizador ---
     if (strcmp(nome, "janela") == 0) {
         if (nargs != 3) die(linha, "janela() espera 3 argumentos: titulo, largura, altura");
         gui_abrir(linha);
-        if (gui_n_janelas >= GUI_MAX_JANELAS) die(linha, "janela(): limite de janelas atingido");
         char *titulo = fmt(args[0]);
         int larg = (int)como_float(args[1]), alt = (int)como_float(args[2]);
         if (larg <= 0 || alt <= 0) { valor_decref(v_str(titulo)); die(linha, "janela(): largura e altura precisam ser positivas"); }
-        GuiJanela *j = &gui_janelas[gui_n_janelas];
+        // v9.12 (build125): reaproveita a primeira vaga de
+        // janela ja FECHADA antes de consumir uma vaga nova
+        // (mesma correcao da v9.11 para os temporizadores).
+        // O identificador da janela e a posicao na tabela + 1,
+        // entao a vaga reaproveitada devolve o mesmo numero
+        // da janela fechada - quem guardava o numero antigo
+        // ja nao podia usa-lo (gui_pegar exige ativa), e o
+        // padrao de remontagem descarta os numeros velhos.
+        int jan_idx = -1;
+        for (int i = 0; i < gui_n_janelas; i++)
+            if (!gui_janelas[i].ativa) { jan_idx = i; break; }
+        if (jan_idx < 0) {
+            if (gui_n_janelas >= GUI_MAX_JANELAS) { valor_decref(v_str(titulo)); die(linha, "janela(): limite de janelas atingido"); }
+            jan_idx = gui_n_janelas++;
+        }
+        GuiJanela *j = &gui_janelas[jan_idx];
         memset(j, 0, sizeof *j);
         int tela = DefaultScreen(gui_dpy);
         j->xwin = XCreateSimpleWindow(gui_dpy, RootWindow(gui_dpy, tela), 0, 0, larg, alt, 1, gui_cor_borda, gui_cor_fundo);
@@ -2136,11 +2935,10 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         XSetWMProtocols(gui_dpy, j->xwin, &gui_wm_delete, 1);
         j->titulo = titulo;   // fica com a referencia do fmt()
         j->ativa = 1;
-        gui_n_janelas++;
         // Janela criada de dentro de um retorno de chamada, com o laco
         // ja rodando: exibe na hora (v9.1).
         if (gui_alguma_aberta()) gui_exibir(j);
-        return v_int(gui_n_janelas);
+        return v_int(jan_idx + 1);
     }
     if (strcmp(nome, "rotulo") == 0) {
         if (nargs != 4) die(linha, "rotulo() espera 4 argumentos: janela, texto, x, y");
@@ -2245,6 +3043,13 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         gui_abrir(linha);
         char *f0 = fmt(args[0]); char *b0 = fmt(args[1]); char *t0 = fmt(args[2]);
         gui_cor_fundo = gui_cor(f0, gui_cor_fundo);
+        // v9.8: o RGB do fundo alimenta a mistura do alfa dos PNG.
+        if (f0[0] == '#' && strlen(f0) == 7) {
+            unsigned int r = 0, g = 0, b = 0;
+            if (sscanf(f0 + 1, "%02x%02x%02x", &r, &g, &b) == 3) {
+                gui_fundo_r = (int)r; gui_fundo_g = (int)g; gui_fundo_b = (int)b;
+            }
+        }
         gui_cor_botao = gui_cor(b0, gui_cor_botao);
         gui_cor_texto = gui_cor(t0, gui_cor_texto);
         gui_cor_borda = gui_cor(t0, gui_cor_borda);
@@ -2278,8 +3083,10 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
     // --- GUI v9.5: area_clique(janela, x, y, largura, altura,
     // funcao, argumento) cria uma regiao clicavel INVISIVEL sobre
     // a janela: uma janela filha InputOnly (nao desenha nada, nao
-    // cobre os irmaos) que so escuta ButtonPress; ao clique, chama
-    // a funcao com o argumento (convertido para texto). Serve para
+    // cobre os irmaos) que escuta o ponteiro; ao clique, chama
+    // a funcao com o argumento (convertido para texto). Desde a
+    // v9.10 ela tambem entrega o arrastar e o soltar ao mesmo
+    // callback (clique_tipo() distingue). Serve para
     // dar alvo grande ao que esta desenhado por baixo dela - a
     // linha inteira de um item de menu (icone + rotulo), nao so o
     // icone de 32x32. Criar a area DEPOIS do desenho que ela cobre:
@@ -2306,7 +3113,15 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         {
             XSetWindowAttributes at;
             memset(&at, 0, sizeof at);
-            at.event_mask = ButtonPressMask;
+            // v9.10: alem do pressionar, a area escuta o
+            // SOLTAR e o ARRASTAR com o botao 1 segurado - e o
+            // que permite selecao de texto por arrasto nos
+            // apps (a conversa da IA). A captura implicita do
+            // X11 (o pressionar numa janela segura os eventos
+            // seguintes ate o soltar) garante que o arrastar e
+            // o soltar cheguem a ESTA area mesmo se o ponteiro
+            // sair dela no meio do gesto.
+            at.event_mask = ButtonPressMask | ButtonReleaseMask | Button1MotionMask;
             w->xwin = XCreateWindow(gui_dpy, j->xwin, w->x, w->y,
                                     (unsigned)larg, (unsigned)alt, 0, 0,
                                     InputOnly, CopyFromParent,
@@ -2315,6 +3130,56 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
         return v_int(w->id);
+    }
+    // --- GUI v9.9 (build119): clique_botao() devolve o botao do
+    // mouse do ultimo clique despachado nesta sessao de GUI
+    // (1 = esquerdo, 2 = meio, 3 = direito). Dentro de um
+    // callback de clique (botao/area_clique/imagem/lista), ele
+    // diz QUAL botao gerou ESTE clique: o despacho grava o valor
+    // antes de chamar o callback. Fora de um clique, devolve o
+    // botao do clique mais recente (1 no inicio). ---
+    if (strcmp(nome, "clique_botao") == 0) {
+        if (nargs != 0) die(linha, "clique_botao() nao espera argumentos");
+        return v_int(gui_ultimo_botao);
+    }
+    // --- GUI v9.10 (build125): clique_x()/clique_y()/
+    // clique_tipo() expoem o ultimo evento de ponteiro numa
+    // area_clique: as coordenadas (relativas a janela da area)
+    // e o tipo (1 = pressionar, 2 = arrastar, 3 = soltar;
+    // 0 = nenhum evento ainda). Dentro do callback da area,
+    // eles descrevem ESTE evento - o despacho grava os valores
+    // antes de chamar, como o clique_botao(). Sao a base da
+    // selecao de texto por arrasto e do clique posicionado
+    // (ex.: na trilha da barra de rolagem). ---
+    if (strcmp(nome, "clique_x") == 0) {
+        if (nargs != 0) die(linha, "clique_x() nao espera argumentos");
+        return v_int(gui_ultimo_x);
+    }
+    if (strcmp(nome, "clique_y") == 0) {
+        if (nargs != 0) die(linha, "clique_y() nao espera argumentos");
+        return v_int(gui_ultimo_y);
+    }
+    if (strcmp(nome, "clique_tipo") == 0) {
+        if (nargs != 0) die(linha, "clique_tipo() nao espera argumentos");
+        return v_int(gui_ultimo_tipo);
+    }
+    // --- GUI v9.10 (build125): medir_texto(texto) devolve a
+    // largura REAL do texto em pixels, na fonte corrente da
+    // GUI - a MESMA medicao (gui_larg_texto, Xft) que o motor
+    // usa para desenhar rotulos e botoes. Ate aqui os apps
+    // estimavam a largura por caractere (8 px) para quebrar
+    // linhas, e a estimativa errava nas duas direcoes (linha
+    // estourando o balao ou balao folgado). Com a medicao de
+    // verdade, a quebra de linha e exata - e mapear um x de
+    // clique para o caractere da linha vira conta, nao chute:
+    // e o que a selecao por trecho da conversa da IA usa. ---
+    if (strcmp(nome, "medir_texto") == 0) {
+        if (nargs != 1) die(linha, "medir_texto() espera 1 argumento: texto");
+        gui_abrir(linha);
+        char *t = fmt(args[0]);
+        int larg = gui_larg_texto(t);
+        valor_decref(v_str(t));
+        return v_int(larg);
     }
     // --- GUI v9.5 (EWMH): janelas_abertas() devolve a lista das
     // janelas de aplicativo da sessao, lida do _NET_CLIENT_LIST
@@ -2588,6 +3453,32 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         if (j->mostrada) { gui_desenhar_lista(w); XFlush(gui_dpy); }
         return v_nulo();
     }
+    // --- v9.13 (build126, Frente 9): selecionar_lista(lista,
+    // indice) marca a selecao da lista POR PROGRAMA e rola
+    // para o item ficar visivel. Sem ela, toda remontagem da
+    // janela (o padrao dos apps ao clicar) zerava o
+    // selecionado (-1 na criacao) e o item escolhido sumia
+    // visualmente - "esta selecionado mas nao visualmente",
+    // nas palavras do dono. Indice -1 limpa a selecao;
+    // fora da faixa, e aparado para a faixa.
+    if (strcmp(nome, "selecionar_lista") == 0) {
+        if (nargs != 2) die(linha, "selecionar_lista() espera 2 argumentos: lista, indice");
+        GuiJanela *j = NULL;
+        GuiWidget *w = gui_pegar_widget(args[0], linha, "selecionar_lista", &j);
+        if (w->tipo != 4) die(linha, "selecionar_lista(): o elemento nao e uma lista");
+        int idx = (int)como_float(args[1]);
+        if (idx < -1) idx = -1;
+        if (idx >= w->n_itens) idx = w->n_itens - 1;
+        w->selecionado = idx;
+        if (idx >= 0) {
+            int fh = gui_linha_alt();
+            int vis = w->alt / fh; if (vis < 1) vis = 1;
+            if (idx < w->rolagem) w->rolagem = idx;
+            if (idx >= w->rolagem + vis) w->rolagem = idx - vis + 1;
+        }
+        if (j->mostrada) { gui_desenhar_lista(w); XFlush(gui_dpy); }
+        return v_nulo();
+    }
     if (strcmp(nome, "mudar_texto") == 0) {
         if (nargs != 2) die(linha, "mudar_texto() espera 2 argumentos: elemento, texto");
         GuiJanela *j = NULL;
@@ -2618,10 +3509,30 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         if (nargs != 2) die(linha, "temporizador() espera 2 argumentos: milissegundos, funcao");
         if (args[1].t != V_STR) die(linha, "temporizador(): o segundo argumento precisa ser o nome da funcao (texto ou identificador)");
         if (!achar_funcao(args[1].s)) die_fmt(linha, "temporizador(): funcao nao definida: %s", args[1].s);
-        if (gui_n_timers >= GUI_MAX_TIMERS) die(linha, "temporizador(): limite de temporizadores atingido");
         long ms = (long)como_float(args[0]);
         if (ms < 10) die(linha, "temporizador(): o intervalo minimo e de 10 ms");
-        GuiTimer *t = &gui_timers[gui_n_timers++];
+        // v9.11 (build125): reaproveita a primeira vaga de um
+        // temporizador ja CANCELADO (a janela dele fechou)
+        // antes de consumir uma vaga nova. Sem isto, um app
+        // que remonta a tela a cada estado (a conversa da IA)
+        // tinha duas mortes certas: registrar a cada
+        // remontagem esgotava as 8 vagas (o erro da linha
+        // 1591 no aceite), e registrar uma vez so deixava o
+        // app sem temporizadores depois da primeira
+        // remontagem (o timer morre com a janela dele). Com o
+        // reaproveitamento, registrar a cada montagem - o
+        // padrao certo desde a v9.6 - funciona sem limite.
+        GuiTimer *t = NULL;
+        for (int i = 0; i < gui_n_timers; i++)
+            if (!gui_timers[i].ativo) { t = &gui_timers[i]; break; }
+        if (!t) {
+            if (gui_n_timers >= GUI_MAX_TIMERS) die(linha, "temporizador(): limite de temporizadores atingido");
+            t = &gui_timers[gui_n_timers++];
+        }
+        // (o callback antigo da vaga reaproveitada nao e
+        // liberado: as cadeias do motor sao do alocador
+        // proprio (str_alloc) e o registro original tambem
+        // nao liberava - vaza o mesmo tanto de antes.)
         t->ativo = 1;
         t->intervalo = ms;
         t->proximo = gui_agora_ms() + ms;
@@ -2635,6 +3546,51 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         t->janela_idx = -1;
         for (int k = gui_n_janelas - 1; k >= 0; k--)
             if (gui_janelas[k].ativa) { t->janela_idx = k; break; }
+        return v_nulo();
+    }
+    // --- GUI v9.8 (porte Fluent do fork do dono): cartao(),
+    // barra_progresso(), mudar_progresso() ---
+    if (strcmp(nome, "cartao") == 0) {
+        if (nargs != 7) die(linha, "cartao() espera 7 argumentos: janela, x, y, larg, alt, cor_fundo, cor_borda");
+        gui_abrir(linha);
+        GuiJanela *j = gui_pegar(args[0], linha, "cartao");
+        if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "cartao(): limite de elementos na janela");
+        GuiWidget *w = &j->widgets[j->n_widgets++];
+        memset(w, 0, sizeof *w);
+        w->tipo = 7;
+        w->id = gui_prox_id++;
+        w->selecionado = -1;
+        w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
+        w->larg = (int)como_float(args[3]); w->alt = (int)como_float(args[4]);
+        w->cor_fundo = gui_cor(fmt(args[5]), gui_cor_botao);
+        w->cor_borda = gui_cor(fmt(args[6]), gui_cor_borda);
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_int(w->id);
+    }
+    if (strcmp(nome, "barra_progresso") == 0) {
+        if (nargs != 6) die(linha, "barra_progresso() espera 6 argumentos: janela, x, y, larg, alt, pct");
+        gui_abrir(linha);
+        GuiJanela *j = gui_pegar(args[0], linha, "barra_progresso");
+        if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "barra_progresso(): limite de elementos na janela");
+        GuiWidget *w = &j->widgets[j->n_widgets++];
+        memset(w, 0, sizeof *w);
+        w->tipo = 8;
+        w->id = gui_prox_id++;
+        w->selecionado = -1;
+        w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
+        w->larg = (int)como_float(args[3]); w->alt = (int)como_float(args[4]);
+        w->valor_pct = (int)como_float(args[5]);
+        w->cor_fundo = gui_cor("#e95420", gui_cor_borda);
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_int(w->id);
+    }
+    if (strcmp(nome, "mudar_progresso") == 0) {
+        if (nargs != 2) die(linha, "mudar_progresso() espera 2 argumentos: barra, pct");
+        GuiJanela *j = NULL;
+        GuiWidget *w = gui_pegar_widget(args[0], linha, "mudar_progresso", &j);
+        if (w->tipo != 8) die(linha, "mudar_progresso(): o elemento nao e uma barra_progresso");
+        w->valor_pct = (int)como_float(args[1]);
+        if (j->mostrada) { gui_desenhar_barra(j->xwin, w); XFlush(gui_dpy); }
         return v_nulo();
     }
     // --- funcao do usuario ---
@@ -2833,7 +3789,7 @@ static int executar(No *bloco, Env *env) {
 }
 
 int main(int argc, char **argv) {
-    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.6 (motor nativo em C)\n"); return 0; }
+    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.13 (motor nativo em C)\n"); return 0; }
     if (argc < 2) { fprintf(stderr, "Uso: propria-c arquivo.propria [argumentos...]\n"); return 1; }
     const char *lim = getenv("PROPRIA_LIMITE_PASSOS");
     if (lim) limite_passos = strtoll(lim, NULL, 10);

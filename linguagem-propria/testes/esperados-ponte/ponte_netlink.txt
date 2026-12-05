@@ -1,0 +1,4 @@
+tipo da resposta: 16
+indice: 1
+nome: lo
+FIM

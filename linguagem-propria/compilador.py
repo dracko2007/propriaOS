@@ -33,6 +33,20 @@ RECUSADOS = {
     "janela", "rotulo", "botao", "mostrar", "fechar", "campo", "lista",
     "adicionar_item", "valor", "mudar_texto", "temporizador", "ao_enviar",
     "posicao", "imagem", "tela", "tema", "painel",
+    # GUI v9.8 (porte Fluent, build118 - idem: so no motor C interpretado)
+    "cartao", "barra_progresso", "mudar_progresso",
+    # GUI v9.9 (build119: clique direito da sessao - idem)
+    "clique_botao",
+    # GUI v9.10 (build125: arrasto na area_clique + medicao
+    # real de texto - idem)
+    "clique_x", "clique_y", "clique_tipo", "medir_texto",
+    # GUI v9.13 (build126: selecao programatica da lista - idem)
+    "selecionar_lista",
+    # ponte com o kernel (motor 9.7, build112 - so no motor C
+    # interpretado; a logica de hardware vive nas bibliotecas
+    # .propria, nunca em codigo compilado)
+    "abrir", "fechar_fd", "ler_bytes", "escrever_bytes", "ioctl",
+    "ioctl_ref", "empacotar", "desempacotar", "poll", "soquete",
 }
 
 SUPORTADOS = {

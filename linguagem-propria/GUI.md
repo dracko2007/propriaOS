@@ -309,6 +309,98 @@ seguem passando. Capturas lidas e conferidas:
 `testes/gui-v9/tela3.png` (desktop com barra e relógio) e
 `testes/gui-v9/tela3-menu.png` (menu Iniciar aberto).
 
+## Gestos do mouse e medida de texto (v9.10, build125)
+
+A rodada da tela da conversa da IA (build125 do Propria OS)
+pediu duas coisas que a GUI não tinha: **arrastar** (para
+selecionar texto com o mouse) e **medir texto** (para quebrar
+linhas pela largura real, não por contagem de caracteres).
+
+- `medir_texto(texto)` → a largura em pixels do texto na
+  fonte da GUI — a MESMA medida (`XftTextExtentsUtf8`) com
+  que o motor desenha os rótulos. `medir_texto("")` = 0.
+- A `area_clique` agora assina também soltar e arrastar
+  (`ButtonReleaseMask | Button1MotionMask`). A cada evento,
+  o callback lê o gesto pelas novas primitivas:
+  - `clique_tipo()` → 1 apertou, 2 arrastou, 3 soltou
+    (0 = nenhum);
+  - `clique_x()` / `clique_y()` → as coordenadas do evento,
+    relativas à janela da área;
+  - `clique_botao()` (v9.9) segue valendo: 1/2/3 botões,
+    4/5 = roda para cima/baixo.
+  O arrasto é estrangulado a ~3 px por evento entregue (o
+  gesto continua fluido sem inundar o callback), e o X11
+  entrega o gesto inteiro à janela do aperto (grab implícito
+  do servidor) — a área recebe o arrastar e o soltar mesmo
+  com o ponteiro fora dela.
+- O compilador 10.x recusa as quatro primitivas novas pelo
+  nome, como já fazia com `clique_botao` (são da GUI
+  interpretada).
+
+Resultado na v9.10: suítes da linguagem 12/12, ponte 4/4,
+compilado 12/12, testes GUI 1–5 e o novo
+`testes/gui-v9/arrasto_gui.propria` + `testar-gui6.sh`
+**PASSOU** no binário normal e no ASan (aperto, arrasto
+estrangulado passo a passo, soltura no ponto final, roda
+entregue como aperto do botão 5 e `medir_texto` conferido:
+"iiii" = 16 px, "WWWW" = 60 px). A ponte 9.9 (o `buscar`
+do disco) foi renumerada para 9.11 no cabeçalho do motor —
+a numeração segue a regra da casa: número livre seguinte.
+
+## Temporizadores que sobrevivem a remontagens (v9.11, build125)
+
+A regra da v9.6 continua: um `temporizador()` nasce vinculado
+à janela mais recente e **morre quando ela fecha**. O que a
+v9.11 muda é a contabilidade das 8 vagas: ao registrar, o
+motor primeiro **reaproveita a vaga de um temporizador já
+cancelado** (janela fechada); só consome vaga nova se nenhuma
+estiver livre, e o erro "limite de temporizadores atingido"
+só acontece com 8 temporizadores VIVOS ao mesmo tempo.
+
+Motivo (achado do aceite da build125): um app que remonta a
+tela a cada estado — a conversa da IA — tinha duas mortes
+certas: registrar a cada remontagem esgotava as vagas (o app
+morria ao receber a resposta), e registrar uma única vez
+deixava o app sem temporizadores depois da primeira
+remontagem (a vigia de tamanho e as consultas morriam
+juntas). O padrão certo volta a ser o simples: **registre os
+temporizadores a cada montagem da tela**, como os apps já
+faziam antes.
+
+Regressão: `testes/gui-v9/remontar_gui.propria` +
+`testar-gui7.sh` — o próprio timer fecha a janela e o laço
+remonta; no motor 9.10 morre na 9ª montagem com o
+erro de limite, na v9.11 **PASSOU** (e as suítes seguiram:
+linguagem 12/12, ponte 4/4 — glibc e musl —, compilado
+12/12, GUI 1–6). A ponte (`buscar`) foi renumerada para
+9.12 no cabeçalho.
+
+## Janelas que sobrevivem a remontagens (v9.12, build125)
+
+A v9.12 aplica às JANELAS a mesma contabilidade da v9.11:
+`janela()` primeiro **reaproveita a vaga de uma janela já
+fechada**; só consome vaga nova se nenhuma estiver livre, e
+o erro "limite de janelas atingido" só acontece com 32
+janelas VIVAS ao mesmo tempo. O identificador da janela é a
+posição na tabela + 1, então a vaga reaproveitada devolve o
+mesmo número da janela fechada — quem guardava o número
+antigo já não podia usá-lo (`gui_pegar` exige janela ativa).
+
+Motivo (segundo achado do aceite da build125): com os
+temporizadores corrigidos, a conversa da IA passou a morrer
+mais tarde, na 33ª remontagem, com `janela(): limite de
+janelas atingido` (linha 1492 do app). Era o mesmo vazamento
+de vagas, um nível acima.
+
+Regressão: o mesmo `remontar_gui.propria` subiu para **40
+voltas** — na v9.11 morre na 33ª montagem com o erro de
+janelas; na v9.12 **PASSOU** (40/40, marcador `fim=ok`), e
+as suítes seguiram: linguagem 12/12, ponte 4/4 (musl),
+compilado 12/12 (musl). (GUI 1–6 não foram re-executadas
+nesta rodada: o `xdotool` não está instalado neste ambiente;
+elas exercitam janelas únicas, caminho idêntico ao anterior,
+e a mudança só toca o reaproveitamento de vagas.)
+
 ## Compilação
 
 `motor-c/compilar.sh` liga com `-lX11 -lpng -ljpeg` (além de

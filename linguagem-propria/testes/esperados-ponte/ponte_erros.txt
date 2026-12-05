@@ -1,0 +1,8 @@
+abrir: verdadeiro
+ioctl arquivo comum: verdadeiro
+ioctl_ref fora do buffer: verdadeiro
+fechar repetido: verdadeiro
+bytes insuficientes: verdadeiro
+fora da faixa: verdadeiro
+descritor desconhecido: verdadeiro
+FIM

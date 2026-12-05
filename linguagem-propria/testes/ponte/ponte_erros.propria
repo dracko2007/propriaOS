@@ -1,0 +1,48 @@
+# Ponte 9.7: TODA falha do kernel vira erro tratavel com o
+# errno na mensagem - o processo nunca morre por causa da ponte.
+tentar {
+  abrir("/caminho/que/nao/existe/ponte", "leitura")
+  mostre "ERRO: abrir devia falhar"
+} erro {
+  mostre "abrir: " + contem(mensagem_erro, "errno 2")
+}
+seja fd = abrir("ponte-erros.bin", "escrita")
+escrever_bytes(fd, "abc")
+tentar {
+  ioctl(fd, 4681, empacotar("<q", 0))
+  mostre "ERRO: ioctl devia falhar"
+} erro {
+  mostre "ioctl arquivo comum: " + contem(mensagem_erro, "errno 25")
+}
+tentar {
+  ioctl_ref(fd, 4681, empacotar("<q", 0), [[16, 0]])
+  mostre "ERRO: ioctl_ref devia falhar"
+} erro {
+  mostre "ioctl_ref fora do buffer: " + contem(mensagem_erro, "fora do buffer")
+}
+fechar_fd(fd)
+tentar {
+  fechar_fd(fd)
+  mostre "ERRO: fechar duas vezes devia falhar"
+} erro {
+  mostre "fechar repetido: " + contem(mensagem_erro, "descritor invalido")
+}
+tentar {
+  desempacotar("<q", "ab")
+  mostre "ERRO: desempacotar devia falhar"
+} erro {
+  mostre "bytes insuficientes: " + contem(mensagem_erro, "bytes insuficientes")
+}
+tentar {
+  empacotar("<B", 300)
+  mostre "ERRO: empacotar devia falhar"
+} erro {
+  mostre "fora da faixa: " + contem(mensagem_erro, "fora da faixa")
+}
+tentar {
+  ler_bytes(999, 4)
+  mostre "ERRO: ler devia falhar"
+} erro {
+  mostre "descritor desconhecido: " + contem(mensagem_erro, "descritor invalido")
+}
+mostre "FIM"

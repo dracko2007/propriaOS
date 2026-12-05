@@ -1,0 +1,16 @@
+# Ponte 9.7: abrir/ler_bytes/escrever_bytes/fechar_fd/poll
+# sobre um arquivo comum (o mesmo caminho serve para /dev,
+# /sys e /proc: tudo e descritor).
+seja fd = abrir("ponte-teste.bin", "escrita")
+mostre "gravou: " + escrever_bytes(fd, empacotar("<I4s", 777, "xy"))
+mostre "fechou: " + fechar_fd(fd)
+seja fd2 = abrir("ponte-teste.bin", "leitura")
+seja dados = ler_bytes(fd2, 64)
+seja v = desempacotar("<I2s", dados)
+mostre "leu: " + v[0] + " e " + v[1]
+mostre "poll pronto: " + tamanho(poll([fd2], 10))
+mostre "poll de novo: " + tamanho(poll([fd2], 0))
+# leitura no fim devolve texto vazio (EOF nao e erro)
+mostre "eof vazio: " + (ler_bytes(fd2, 8) == "")
+mostre "fechou2: " + fechar_fd(fd2)
+mostre "FIM"

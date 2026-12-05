@@ -1,0 +1,40 @@
+# Teste da GUI v9.11/v9.12 (build125): temporizador() e
+# janela() reaproveitam a vaga liberada pelo fechamento. Um
+# app que REMONTA a tela a cada estado (o padrao da conversa
+# da IA: o callback fecha a janela e o laco principal monta
+# outra) registra os temporizadores a cada montagem; no motor
+# <= 9.10 a 9a. montagem morria com "limite de
+# temporizadores atingido" - e registrar uma vez so deixava
+# o app sem temporizadores depois da primeira remontagem (o
+# timer morre com a janela dele, regra da v9.6). Na v9.11
+# (so timers corrigidos) a 33a. montagem morria com
+# "limite de janelas atingido" - a conversa da IA morreu
+# assim no aceite. Aqui o timer fecha a janela a cada tique
+# e o laco remonta: 40 voltas completas provam os DOIS
+# reaproveitamentos. Quem confere e o testar-gui7.sh.
+
+seja jan = 0
+seja voltas = 0
+seja sair = falso
+
+funcao tique_remonta() {
+    voltas = voltas + 1
+    se voltas >= 40 {
+        sair = verdadeiro
+    }
+    fechar(jan)
+}
+
+funcao montar() {
+    jan = janela("Remontar", 320, 200)
+    rotulo(jan, "Remontagens com temporizador (v9.12)", 20, 30)
+    rotulo(jan, "volta " + texto(voltas), 20, 60)
+    temporizador(150, tique_remonta)
+}
+
+enquanto nao sair {
+    montar()
+    mostrar(jan)
+}
+salvar("marcador-remontar.txt", "voltas=" + texto(voltas) + " fim=ok\n")
+mostre "remontar encerrado"

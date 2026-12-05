@@ -1,0 +1,8 @@
+gravou: 8
+fechou: verdadeiro
+leu: 777 e xy
+poll pronto: 1
+poll de novo: 1
+eof vazio: verdadeiro
+fechou2: verdadeiro
+FIM

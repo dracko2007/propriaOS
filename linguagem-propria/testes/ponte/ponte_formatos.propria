@@ -1,0 +1,29 @@
+# Ponte 9.7: empacotar/desempacotar (estilo struct, '<' padrao).
+# Cobre todos os codigos, contagens, 's'/'x', big-endian,
+# deslocamento e a ida-e-volta com NULs (o comprimento em bytes
+# do texto e guardado no cabecalho - strlen nao serve aqui).
+seja b = empacotar("<bBhHiIqQ", -5, 250, -300, 60000, -70000, 4000000000, -9000000000, 18446744073709551615)
+seja v = desempacotar("<bBhHiIqQ", b)
+mostre v[0] + "," + v[1] + "," + v[2] + "," + v[3] + "," + v[4] + "," + v[5] + "," + v[6] + "," + v[7]
+# contagens repetem o codigo
+seja r = desempacotar("<3H2B", empacotar("<3H2B", 1, 22, 333, 4, 5))
+mostre r[0] + "," + r[1] + "," + r[2] + "," + r[3] + "," + r[4]
+# 'x' pula preenchimento; 's' guarda bytes crus (com NUL)
+seja s = empacotar("<H2x4s", 513, empacotar("<4B", 65, 0, 66, 0))
+seja w = desempacotar("<H2x4s", s)
+mostre "H=" + w[0]
+seja wb = desempacotar("<4B", w[1])
+mostre "s=" + wb[0] + "," + wb[1] + "," + wb[2] + "," + wb[3]
+# ida-e-volta de um buffer com NULs no meio, via campo 's'
+seja z = empacotar("<8s", empacotar("<2I", 0, 305419896))
+seja zw = desempacotar("<2I", desempacotar("<8s", z)[0])
+mostre "nul-meio: " + zw[0] + "," + zw[1]
+# big-endian
+mostre "be: " + desempacotar(">I", empacotar(">I", 305419896))[0]
+# deslocamento inicial
+seja dois = empacotar("<HH", 111, 222)
+mostre "desloc: " + desempacotar("<H", dois, 2)[0]
+# texto menor que o campo 's' completa com zeros
+seja p = desempacotar("<4B", desempacotar("<4s", empacotar("<4s", "ab"))[0])
+mostre "pad: " + p[0] + "," + p[1] + "," + p[2] + "," + p[3]
+mostre "FIM"

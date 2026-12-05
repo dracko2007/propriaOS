@@ -1,0 +1,32 @@
+# Teste da GUI v9.10 (build125): area_clique com ARRASTO
+# (pressionar/arrastar/soltar via clique_tipo/clique_x/
+# clique_y) e medir_texto() com a largura real da fonte.
+# Quem dirige e o testar-gui6.sh (xdotool): aperta dentro da
+# area, arrasta em passos e solta; cada evento vira uma linha
+# no marcador-arrasto.txt. A medida de "iiii" x "WWWW" vai
+# para o marcador-medida.txt (fonte proporcional: WWWW tem
+# que ser bem mais largo que iiii; texto vazio mede 0).
+
+seja jan = 0
+seja eventos = ""
+
+funcao ao_area(arg) {
+    eventos = eventos + arg + " t=" + texto(clique_tipo()) + " b=" + texto(clique_botao()) + " x=" + texto(clique_x()) + " y=" + texto(clique_y()) + "\n"
+    salvar("marcador-arrasto.txt", eventos)
+}
+
+funcao ao_fechar() {
+    fechar(jan)
+}
+
+jan = janela("Arrasto", 460, 300)
+rotulo(jan, "Area de teste do arrasto (v9.10)", 24, 20)
+seja mi = medir_texto("iiii")
+seja mw = medir_texto("WWWW")
+seja m0 = medir_texto("")
+rotulo(jan, "medir_texto: iiii=" + texto(mi) + " WWWW=" + texto(mw), 24, 48)
+salvar("marcador-medida.txt", texto(mi) + " " + texto(mw) + " " + texto(m0))
+area_clique(jan, 24, 80, 400, 160, ao_area, "AREA")
+botao(jan, "Fechar", 24, 256, ao_fechar)
+mostrar(jan)
+mostre "arrasto encerrado"

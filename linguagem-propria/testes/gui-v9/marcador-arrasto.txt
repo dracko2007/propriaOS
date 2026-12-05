@@ -1,0 +1,7 @@
+AREA t=1 b=1 x=75 y=39
+AREA t=2 b=1 x=105 y=54
+AREA t=2 b=1 x=140 y=71
+AREA t=2 b=1 x=175 y=89
+AREA t=3 b=1 x=175 y=89
+AREA t=1 b=5 x=95 y=49
+AREA t=3 b=5 x=95 y=49
