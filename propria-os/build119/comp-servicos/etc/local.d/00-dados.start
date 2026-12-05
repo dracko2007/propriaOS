@@ -1,0 +1,151 @@
+#!/bin/sh
+# Propria OS: monta o disco de dados persistente (rotulo PROPRIA_DADOS)
+#
+# build107/C3: com MAIS de um PROPRIA_DADOS presente (ex.: boot
+# live pelo pendrive numa maquina que ja tem o Propria instalado,
+# ou vice-versa), a escolha NAO pode ser "o primeiro que o blkid
+# devolver": prefere a particao que esta NO MESMO DISCO do
+# dispositivo de boot; sem boot identificavel, a do disco que
+# tambem tem PROPRIA_RAIZ (sistema instalado); em ultimo caso,
+# ordem deterministica pelo nome do dispositivo. Candidatos,
+# escolha e motivo vao para o log do boot.
+#
+# build107/C1-B: a montagem via loop tenta --sizelimit ate o
+# ultimo setor UTILIZAVEL da GPT (fim do disco menos os 33
+# setores do array+cabecalho de backup) quando o losetup
+# suporta - o BusyBox 1.37 da imagem NAO suporta, entao o teto
+# efetivo e aplicado pelo expandir.py (LOOP_SET_STATUS64 com
+# sizelimit antes do resize) somado ao resize2fs com tamanho
+# explicito: a GPT de backup fica fora do alcance nos dois
+# casos, antes e depois da expansao.
+
+disco_de() { # nome-da-particao -> nome do disco pai (sysfs)
+  basename "$(dirname "$(readlink -f /sys/class/block/"$1")")" 2>/dev/null
+}
+
+# --- disco de boot: fonte de bloco montada em / (instalado) ou
+# a midia montada em /media/* (live) ---
+BOOTDISCO=""
+for PASSO in raiz midia; do
+  [ -n "$BOOTDISCO" ] && break
+  case "$PASSO" in
+    raiz) FONTES=$(awk '$1 ~ /^\/dev\// && $2 == "/" {print $1}' /proc/mounts) ;;
+    midia) FONTES=$(awk '$1 ~ /^\/dev\// && $2 ~ /^\/media\// {print $1}' /proc/mounts) ;;
+  esac
+  for SRC in $FONTES; do
+    P=$(basename "$SRC")
+    if [ -e "/sys/class/block/$P/partition" ]; then
+      D=$(disco_de "$P")
+      if [ -n "$D" ] && [ "$D" != "block" ] && [ "$D" != "$P" ]; then
+        BOOTDISCO="$D"
+        break
+      fi
+    elif [ -e "/sys/class/block/$P/size" ]; then
+      BOOTDISCO="$P"
+      break
+    fi
+  done
+done
+
+CANDS=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | cut -d: -f1)
+DEV=""
+MOTIVO=""
+NCAND=$(echo "$CANDS" | grep -c .)
+if [ "$NCAND" -gt 1 ]; then
+  echo "Propria OS: multiplos PROPRIA_DADOS encontrados: $(echo $CANDS | tr '\n' ' ')"
+fi
+# 1) mesmo disco do dispositivo de boot
+if [ -n "$BOOTDISCO" ]; then
+  for C in $CANDS; do
+    if [ "$(disco_de "$(basename "$C")")" = "$BOOTDISCO" ]; then
+      DEV="$C"
+      MOTIVO="mesmo disco do boot ($BOOTDISCO)"
+      break
+    fi
+  done
+fi
+# 2) disco que tambem tem PROPRIA_RAIZ (sistema instalado)
+if [ -z "$DEV" ]; then
+  RAIZ=$(blkid | grep 'LABEL="PROPRIA_RAIZ"' | head -n 1 | cut -d: -f1)
+  if [ -n "$RAIZ" ]; then
+    RD=$(disco_de "$(basename "$RAIZ")")
+    for C in $CANDS; do
+      if [ "$(disco_de "$(basename "$C")")" = "$RD" ]; then
+        DEV="$C"
+        MOTIVO="disco do sistema instalado ($RD)"
+        break
+      fi
+    done
+  fi
+fi
+# 3) deterministico: primeiro nome em ordem alfabetica
+if [ -z "$DEV" ] && [ -n "$CANDS" ]; then
+  DEV=$(echo "$CANDS" | sort | head -n 1)
+  if [ "$NCAND" -gt 1 ]; then
+    MOTIVO="ordem deterministica (disco de boot nao identificado)"
+  else
+    MOTIVO="unico presente"
+  fi
+fi
+if [ -n "$DEV" ] && [ "$NCAND" -gt 1 ]; then
+  echo "Propria OS: PROPRIA_DADOS escolhido: $DEV ($MOTIVO)"
+fi
+
+if [ -n "$DEV" ]; then
+  if mount "$DEV" /opt/propria/dados 2>/dev/null; then
+    echo "Propria OS: dados persistentes montados de $DEV em /opt/propria/dados"
+  else
+    # Particao no mesmo disco do boot (imagem unica): o disco inteiro ja
+    # esta montado como midia de boot, entao a particao direta fica "busy";
+    # monta via loop com o offset da particao.
+    PART=$(basename "$DEV")
+    START=$(cat /sys/class/block/"$PART"/start 2>/dev/null)
+    DISCO=$(basename "$(dirname "$(readlink -f /sys/class/block/"$PART")")")
+    # build107/C1-B: teto do loop = ultimo setor utilizavel da
+    # GPT (tamanho do disco - 33 setores da GPT de backup -
+    # inicio da particao), em bytes.
+    LIMITE=""
+    DISCTAM=$(cat /sys/class/block/"$DISCO"/size 2>/dev/null)
+    if [ -n "$DISCTAM" ] && [ -n "$START" ] && [ "$DISCTAM" -gt 33 ]; then
+      LIMITE=$(( (DISCTAM - 33 - START) * 512 ))
+      [ "$LIMITE" -le 0 ] && LIMITE=""
+    fi
+    # O losetup do BusyBox 1.37 da imagem NAO tem --sizelimit
+    # (provado: "unrecognized option"): sonda a capacidade uma
+    # vez, sem alarme. Sem --sizelimit, quem protege a GPT de
+    # backup e o expandir.py (LOOP_SET_STATUS64 com sizelimit
+    # antes do resize + resize2fs com tamanho explicito).
+    TEM_SL=""
+    losetup --help 2>&1 | grep -q sizelimit && TEM_SL=1
+    OK=""
+    if [ -n "$START" ] && [ -n "$DISCO" ] && [ "$DISCO" != "block" ]; then
+      for L in 7 6 5 4 3 2 1; do
+        MONTOU=""
+        if [ -n "$LIMITE" ] && [ -n "$TEM_SL" ]; then
+          if losetup -o $((START * 512)) --sizelimit "$LIMITE" /dev/loop$L /dev/"$DISCO" 2>/dev/null; then
+            MONTOU=1
+          fi
+        fi
+        if [ -z "$MONTOU" ]; then
+          if losetup -o $((START * 512)) /dev/loop$L /dev/"$DISCO" 2>/dev/null; then
+            MONTOU=1
+          fi
+        fi
+        if [ -n "$MONTOU" ]; then
+          if mount /dev/loop$L /opt/propria/dados 2>/dev/null; then
+            OK=1
+            break
+          fi
+          losetup -d /dev/loop$L 2>/dev/null
+        fi
+      done
+    fi
+    if [ -n "$OK" ]; then
+      echo "Propria OS: dados persistentes montados via loop de $DEV"
+    else
+      echo "Propria OS: FALHA ao montar o disco de dados $DEV"
+    fi
+  fi
+else
+  echo "Propria OS: nenhum disco PROPRIA_DADOS - dados em RAM (volateis)"
+fi

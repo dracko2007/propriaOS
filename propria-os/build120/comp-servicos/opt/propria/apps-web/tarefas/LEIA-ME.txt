@@ -1,0 +1,33 @@
+TAREFAS DE MATEMATICA NO PROPRIA OS (build120)
+==============================================
+
+O que ja funciona nesta entrega:
+- O diretorio /opt/propria/apps-web/tarefas/ e servido pelo
+  darkhttpd em 127.0.0.1:8085 a cada boot (sistema/tarefas.sh,
+  pendurado no 40-midia.start).
+- O menu Programas e a area de trabalho tem o item "Tarefas de
+  Matematica", que abre o Firefox nesse endereco.
+- O checklist do app Usuarios Propria Terminal inclui "Tarefas
+  de Matematica": usuario restrito so abre se estiver marcado.
+- Esta pasta hoje contem so a pagina index.html de aviso
+  (estrutura pronta).
+
+O que falta (BLOQUEIO declarado nas notas da build120):
+- O CONTEUDO do app: os arquivos gerados do projeto do dono
+  (repositorio publico tarefas-de-matematica, "Estudos
+  Shougakkou", PWA em TypeScript; o build de site estatico e
+  `npm run build:site`, que gera dist-site/).
+- O clone desse repositorio foi sinalizado por uma verificacao
+  de seguranca do ambiente do agente: proibido executar,
+  compilar, instalar, copiar ou mover arquivos dele - so
+  leitura de texto. Por isso o payload NAO foi empacotado
+  nesta rodada; depende de aprovacao explicita do dono para
+  processar o conteudo do repositorio.
+
+Receita manual (no PC onde o projeto esta clonado):
+  1. npm install        (se ainda nao houver node_modules)
+  2. npm run build:site (gera dist-site/)
+  3. copiar dist-site/* para /opt/propria/apps-web/tarefas/
+     deste sistema (por cima do index.html de aviso)
+  4. nao precisa reiniciar: o darkhttpd serve os arquivos
+     novos na hora (ele ja esta rodando desde o boot).

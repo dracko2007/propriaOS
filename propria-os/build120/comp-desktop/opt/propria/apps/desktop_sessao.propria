@@ -1,0 +1,1694 @@
+# Desktop Propria UX - SESSAO do Propria OS (Etapa 5, desktop 9.2;
+# desktop 9.3: menu de linha inteira, lista de janelas e secao de
+# energia/sessao no menu - motor 9.5).
+#
+# Evolucao da sessao da Etapa 3 (que era geometria fixa 1280x800):
+#   - Marca: o ambiente se apresenta como "Propria UX" (cabecalho
+#     do menu Iniciar e textos da barra).
+#   - Resolucao de verdade (motor 9.4): tela() da o tamanho real
+#     da tela; a barra ocupa a largura toda colada no rodape
+#     (y = altura - 40), relogio e indicador ancorados na direita
+#     de verdade, menu encostado na barra.
+#   - Texto Xft (motor 9.4): UTF-8 antialiased em tudo.
+#   - Icones PNG no menu Iniciar (primitiva imagem() com clique;
+#     o clique no icone lanca o mesmo app do rotulo ao lado).
+#   - Configuracao do usuario em dados/.config/ux.conf
+#     (tema/segundos/data/fundo_desktop), gravada pelo app
+#     Configuracoes: o tema() e chamado ANTES de criar a barra.
+#   - A barra e marcada com painel() (motor 9.4): classe WM
+#     propria-barra + tipo DOCK - so ela e dock; os apps
+#     (PropriaGUI) ficam fora da camada dock e a barra NAO sai
+#     mais do rodape quando um app abre (bug da Etapa 3).
+#   - Menu = merge das linhas 9.0.1 (imagem, com Instalador) e
+#     9.1 (OTA, com os apps proprios + indicador): tem os dois.
+#
+# Quem chama e o /etc/propria/xinitrc, dentro de um laco: se este
+# programa encerrar, a sessao o reinicia em 2 segundos (e assim
+# que o app Configuracoes "aplica" mudancas: salva e derruba a
+# sessao de proposito).
+# MODO DE TESTE: com PROPRIA_DESKTOP_TESTE definida, nada executa;
+# os lancamentos e o relogio gravam marcadores.
+#
+# build112 (9.4.3): o brilho NAO chama mais o sistema/brilho.sh
+# por processo externo - importa a biblioteca (modulos/
+# brilho.propria + sis.propria, componente servicos) e usa a
+# ponte do motor 9.7 direto no sysfs, no mesmo processo.
+#
+# desktop 9.4.5 (finalizacao da v13): REBASE - a arvore 9.4.4 da
+# build114 (entrada do Atualizador no menu Iniciar) com a
+# mudanca do brilho da 9.4.3 aplicada por cima, mais o registro
+# de inicio de sessao movido para antes do mostrar(barra).
+# Nenhuma das duas mudancas se perde.
+#
+# desktop 9.4.6 (build117, rodada de janelas): o menu Iniciar
+# esconde "Instalar o Propria OS" quando a sessao e do sistema
+# INSTALADO (sistema_instalado() le /proc/cmdline e /proc/mounts);
+# na sessao live do pendrive o item continua. A grade sobe uma
+# linha e a secao de energia acompanha a altura do menu.
+# As janelas da PROPRIA sessao (menu, lista de janelas, popups da
+# bandeja, avisos do atualizador, confirmacao) sao marcadas com
+# painel() logo apos criadas: ganham a classe da barra
+# (PropriaBarra) e continuam sem decoracao do IceWM, enquanto os
+# APPS Propria viraram janelas de verdade (titulo, 3 botoes,
+# arrastar, redimensionar) com a saida da regra de classe
+# PropriaGUI do winoptions. (A excecao por TITULO no winoptions
+# nao funciona no IceWM 3.6: a chave casa com o res_name, nao com
+# o titulo - as linhas por titulo do ficheiro antigo eram inertes.)
+#
+# desktop 9.4.7 (build119, rodada do dono):
+#  - Bandeja AGRUPADA (adendo do dono): os popups separados de
+#    Wi-Fi/Som/Brilho/Modo viraram UM painel de status unico
+#    (abrir_pop_status): Wi-Fi, Som, Brilho, Bateria, USB e
+#    Desempenho na mesma janela, estilo Windows/Cinnamon.
+#    Clique esquerdo em qualquer item abre o painel; o direito
+#    no USB segue abrindo direto o menu de remover.
+#  - Menu Iniciar: a fileira de energia vira UM botao "Energia"
+#    que abre o painel com Desligar/Reiniciar/Suspender/Sair
+#    (padrao Windows), e ganha o botao "Programas", que abre o
+#    painel com TODOS os apps do sistema em uma coluna.
+#  - Clique DIREITO (motor 9.9, clique_botao()): no relogio da
+#    barra abre as Configuracoes ja na secao Data e Hora; no
+#    icone USB da bandeja abre o menu de remover com seguranca.
+#  - Desempenho com TRES modos na mesma chave desempenho do
+#    ux.conf: Turbo (performance travado), Normal (o governor
+#    equilibrado do sistema: schedutil/ondemand) e ECO
+#    (powersave). A secao Energia das Configuracoes escreve a
+#    MESMA chave - uma fonte de verdade so.
+#  - Botao de energia com acao "perguntar" (secao Energia): o
+#    handler do acpid deixa /tmp/propria-pedir-energia e o tique
+#    da sessao abre a janela de escolha (Desligar/Suspender/
+#    Cancelar) - vigiar_botao_energia(), no mesmo padrao do
+#    pop-up de atualizacao.
+#  - "Sair" continua matando o Xorg - mas agora o laco externo
+#    (sessao-loop.sh) relanca o X e o xinitrc mostra a TELA DE
+#    LOGIN antes da sessao: Sair virou logout de verdade.
+
+# build120 (desktop 9.4.8): apps novos no menu/Programas
+# (Captura de Tela, Tarefas de Matematica, Dispositivos e
+# Usuarios Terminal - a grade nasce de itens_visiveis() e o
+# painel Programas virou duas colunas) e a RESTRICAO por
+# usuario do terminal: a sessao le dados/.config/
+# acesso-usuarios.txt (o checklist do app Usuarios), filtra
+# menu/Programas e o escolher() RECUSA o nao liberado (com
+# aviso na tela); apps de administracao sao so do dono
+# (root). O clique direito no relogio passou a ir pelo
+# escolher() - antes chamava lancar() direto e furava o
+# portao. Detalhes nas notas da build120.
+
+importar "../modulos/brilho.propria"
+
+funcao agora_formatado() {
+    # agora() = "AAAA-MM-DD HH:MM:SS"; monta conforme a config:
+    # com data: "DD/MM/AAAA  HH:MM:SS"; sem segundos corta o ":SS".
+    seja partes = dividir(agora(), " ")
+    seja hora = partes[1]
+    se nao cfg_segundos {
+        seja hp = dividir(hora, ":")
+        hora = hp[0] + ":" + hp[1]
+    }
+    se cfg_data {
+        seja d = dividir(partes[0], "-")
+        retorne d[2] + "/" + d[1] + "/" + d[0] + "  " + hora
+    }
+    retorne hora
+}
+
+funcao atualizar_dispositivos() {
+    seja st = aparar(executar_cmd(["tailscale", "status"]))
+    se st == "" ou comeca_com(st, "Logged out") ou comeca_com(st, "Tailscale is stopped") {
+        mudar_texto(dispositivos, "VPN off")
+    } senao {
+        seja n = 0
+        para l em dividir(st, "\n") {
+            se aparar(l) != "" {
+                n = n + 1
+            }
+        }
+        mudar_texto(dispositivos, "Disp: " + texto(n))
+    }
+}
+
+funcao tique() {
+    mudar_texto(relogio, agora_formatado())
+    tiques = tiques + 1
+    vigiar_atualizacao()
+    vigiar_botao_energia()
+    se tiques % 15 == 0 {
+        atualizar_dispositivos()
+        atualizar_bandeja()
+        verificar_atualizacao()
+    }
+    se teste {
+        salvar("marcador-relogio.txt", agora_formatado())
+    }
+}
+
+funcao slug_log(nome_app) {
+    # nome de arquivo seguro a partir do nome do app (sem espacos
+    # nem acentos: "Fotos e Videos" -> "fotos-e-videos")
+    seja t = minusculas(nome_app)
+    t = substituir(t, " ", "-")
+    t = substituir(t, "á", "a")
+    t = substituir(t, "é", "e")
+    t = substituir(t, "í", "i")
+    t = substituir(t, "ó", "o")
+    t = substituir(t, "ú", "u")
+    t = substituir(t, "à", "a")
+    t = substituir(t, "â", "a")
+    t = substituir(t, "ê", "e")
+    t = substituir(t, "ô", "o")
+    t = substituir(t, "ã", "a")
+    t = substituir(t, "õ", "o")
+    t = substituir(t, "ç", "c")
+    retorne t
+}
+
+funcao lancar(nome_app, comando) {
+    se teste {
+        salvar("marcador-desktop.txt", nome_app)
+        mostre "teste: lancaria " + nome_app
+    } senao {
+        # build106: NADA de >/dev/null - cada app ganha um log
+        # proprio em /tmp/apps/<nome>.log; crash em producao tem
+        # que deixar rastro (foi assim que o crash do instalador
+        # ficou invisivel no hardware real: o lancador descartava
+        # toda a saida dele).
+        seja log = "/tmp/apps/" + slug_log(nome_app) + ".log"
+        executar_cmd(["/bin/sh", "-c", "mkdir -p /tmp/apps; " + comando + " >> " + log + " 2>&1 &"])
+        registrar_log(slug_log(nome_app), "abrir", "")
+        mostre "lancado: " + nome_app + " (log: " + log + ")"
+    }
+}
+
+funcao fechar_conf() {
+    se conf_aberto {
+        fechar(janela_conf)
+        conf_aberto = falso
+    }
+}
+
+funcao fechar_menu() {
+    se menu_aberto {
+        fechar(janela_menu)
+        menu_aberto = falso
+    }
+    fechar_conf()
+    fechar_energia()
+    fechar_programas()
+}
+
+
+# ================= build106: bandeja e atualizacao ===============
+# Itens da bandeja (rotulo + area_clique) a esquerda dos
+# dispositivos: Wi-Fi, Som, USB, Brilho e Desempenho (Normal/ECO).
+# Os popups seguem o padrao do popup Janelas. Os comandos chamados
+# (amixer, sistema/rede.sh) sao os MESMOS ligados as teclas FN no
+# keys do IceWM - um caminho so. (build112: o brilho saiu desse
+# grupo - a bandeja usa a biblioteca brilho.propria direto, e o
+# brilho.sh das teclas FN virou uma casca sobre a MESMA
+# biblioteca: um caminho so, agora em Propria.)
+
+funcao resto_depois(linha, n) {
+    seja r = ""
+    seja i = n
+    enquanto i < tamanho(linha) {
+        r = r + linha[i]
+        i = i + 1
+    }
+    retorne r
+}
+
+# build111 (SPEC-logs): registrar UMA acao no log do dia
+# (dados/.sistema/logs/) chamando o escritor canonico
+# (sistema/logs.py, componente servicos) - e ele quem conhece
+# o formato, o colapso de repeticoes e o logs.conf
+# (registrar_desktop = nao desliga so esta categoria).
+# REGRA DE OURO: so ACOES - nome do app/botao e o alvo publico
+# (nome da rede, numero do volume); senhas e textos de campos
+# NUNCA entram (o campo de senha do popup Wi-Fi nao e lido
+# aqui). Falhar ao logar nunca derruba a sessao: tudo dentro
+# de tentar/erro. No modo de teste do desktop (janela virtual,
+# sem display) nao registra: nao e uma sessao real.
+funcao registrar_log(origem, evento, detalhe) {
+    tentar {
+        se ambiente("PROPRIA_DESKTOP_TESTE") != "1" {
+            executar_cmd(["python3", "/opt/propria/sistema/logs.py", "registrar", "desktop", origem, evento, detalhe])
+        }
+    } erro {
+    }
+    retorne 0
+}
+
+# A abertura da sessao grafica entra na categoria sessao.
+funcao registrar_sessao(evento, detalhe) {
+    tentar {
+        se ambiente("PROPRIA_DESKTOP_TESTE") != "1" {
+            executar_cmd(["python3", "/opt/propria/sistema/logs.py", "registrar", "sessao", "desktop", evento, detalhe])
+        }
+    } erro {
+    }
+    retorne 0
+}
+
+funcao fechar_bandeja() {
+    se pop_jan != 0 {
+        fechar(pop_jan)
+        pop_jan = 0
+        pop_tipo = ""
+        rot_painel_som = 0
+        rot_painel_brilho = 0
+    }
+}
+
+funcao som_info() {
+    # [pct, mudo] ou [] quando nao ha placa de som/amixer
+    seja out = executar_cmd(["amixer", "get", "Master"])
+    se out == "" {
+        retorne []
+    }
+    seja partes = dividir(out, "[")
+    se tamanho(partes) < 2 {
+        retorne []
+    }
+    seja pct = numero(dividir(partes[1], "%")[0])
+    seja mudo = 0
+    se contem(out, "[off]") {
+        mudo = 1
+    }
+    retorne [pct, mudo]
+}
+
+funcao usb_montados() {
+    # linhas "dev|ponto" de particoes /dev/sd* montadas em
+    # /media/* - EXCETO a midia de boot (o pendrive inteiro aparece
+    # como /dev/sdX montado em /media/sdX: nao e removivel daqui).
+    seja out = executar_cmd(["cat", "/proc/mounts"])
+    seja linhas = dividir(out, "\n")
+    seja res = []
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja campos = dividir(linhas[i], " ")
+        se tamanho(campos) >= 2 {
+            seja dev = campos[0]
+            seja ponto = campos[1]
+            se comeca_com(dev, "/dev/sd") e comeca_com(ponto, "/media/") {
+                seja ped = dividir(dev, "/")
+                seja nome_dev = ped[tamanho(ped) - 1]
+                se ponto != "/media/" + nome_dev {
+                    adicionar(res, dev + "|" + ponto)
+                }
+            }
+        }
+        i = i + 1
+    }
+    retorne res
+}
+
+funcao atualizar_bandeja() {
+    # Wi-Fi: o rotulo mostra a rede atual (ou o tipo de conexao)
+    seja est = dividir(aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "estado"])), "|")
+    se tamanho(est) >= 2 {
+        se est[0] == "wifi" {
+            mudar_texto(rot_bandeja_wifi, "Wi-Fi: " + est[1])
+        }
+        se est[0] == "cabo" {
+            mudar_texto(rot_bandeja_wifi, "Wi-Fi (cabo)")
+        }
+        se est[0] == "semrede" {
+            mudar_texto(rot_bandeja_wifi, "Wi-Fi: --")
+        }
+    }
+    # Som
+    seja si = som_info()
+    se tamanho(si) == 2 {
+        som_pct = si[0]
+        som_mudo = si[1]
+        se som_mudo == 1 {
+            mudar_texto(rot_bandeja_som, "Som: mudo")
+        } senao {
+            mudar_texto(rot_bandeja_som, "Som: " + texto(som_pct) + "%")
+        }
+    } senao {
+        mudar_texto(rot_bandeja_som, "Som: --")
+    }
+    # USB: o rotulo so tem texto quando ha midia removivel
+    seja usbs = usb_montados()
+    se tamanho(usbs) > 0 {
+        mudar_texto(rot_bandeja_usb, "USB: " + texto(tamanho(usbs)))
+    } senao {
+        mudar_texto(rot_bandeja_usb, "")
+    }
+    # Brilho (build112: biblioteca, sem processo externo)
+    se tem_backlight == 1 {
+        seja b = brilho_percentual()
+        se b >= 0 {
+            mudar_texto(rot_bandeja_brilho, "Brilho: " + b + "%")
+        }
+    }
+    # Desempenho (build119: tres modos - Turbo/Normal/ECO)
+    se desempenho_atual == "eco" {
+        mudar_texto(rot_bandeja_modo, "ECO")
+    } senao {
+        se desempenho_atual == "turbo" {
+            mudar_texto(rot_bandeja_modo, "Turbo")
+        } senao {
+            mudar_texto(rot_bandeja_modo, "Normal")
+        }
+    }
+}
+
+# ---------------- popup Wi-Fi ----------------
+
+funcao ao_bandeja_rede(ssid) {
+    wifi_alvo = ssid
+    mudar_texto(rot_pop_status, "Rede: " + ssid + " - senha ao lado e Conectar (vazia = aberta/conhecida)")
+}
+
+funcao ao_bandeja_conectar() {
+    se wifi_alvo == "" {
+        mudar_texto(rot_pop_status, "Escolha uma rede na lista primeiro.")
+        retorne 0
+    }
+    seja senha = valor(campo_pop_senha)
+    mudar_texto(rot_pop_status, "Conectando em " + wifi_alvo + "...")
+    # build110/Porta A (S2-TOCTOU): o arquivo nasce 0600
+    # ANTES de receber a senha - mesmo padrao do
+    # configuracoes.propria e do shell (build107/108/109).
+    # Sem pre-criar, o salvar() nascia 0644 (umask) e a
+    # senha ficava legivel por qualquer usuario local ate
+    # o chmod do comando seguinte.
+    executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+    executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"])
+    salvar("dados/.sistema/.wifi-conectar.tmp", "ssid=" + wifi_alvo + "\nsenha=" + senha + "\n")
+    executar_cmd(["chmod", "600", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"])
+    seja out = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "conectar", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"]))
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/.wifi-conectar.tmp"])
+    se comeca_com(out, "WIFIOK:") {
+        seja ip = resto_depois(out, 7)
+        # build110/Porta A: idem p/ o rede.conf persistente.
+        executar_cmd(["mkdir", "-p", "/opt/propria/dados/.config"])
+        executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.config/rede.conf"])
+        salvar("dados/.config/rede.conf", "wifi_ssid=" + wifi_alvo + "\nwifi_senha=" + senha + "\n")
+        executar_cmd(["chmod", "600", "/opt/propria/dados/.config/rede.conf"])
+        mudar_texto(rot_pop_status, "Conectado: " + wifi_alvo + " (" + ip + ")")
+        registrar_log("bandeja-wifi", "conectar", wifi_alvo + " " + ip)
+        atualizar_bandeja()
+    } senao {
+        registrar_log("bandeja-wifi", "erro", wifi_alvo)
+        mudar_texto(rot_pop_status, "Nao conectou: " + out)
+    }
+}
+
+# ---------------- popup Som ----------------
+
+funcao barra_volume(pct) {
+    seja cheias = (pct + 5) / 10
+    seja b = ""
+    seja i = 0
+    enquanto i < 10 {
+        se i < cheias {
+            b = b + "■"
+        } senao {
+            b = b + "□"
+        }
+        i = i + 1
+    }
+    retorne b
+}
+
+funcao som_atualizar_rotulos() {
+    seja si = som_info()
+    se tamanho(si) == 2 {
+        som_pct = si[0]
+        som_mudo = si[1]
+        seja txt = ""
+        se som_mudo == 1 {
+            txt = "Volume: " + texto(som_pct) + "% (mudo)  " + barra_volume(som_pct)
+            mudar_texto(rot_bandeja_som, "Som: mudo")
+        } senao {
+            txt = "Volume: " + texto(som_pct) + "%  " + barra_volume(som_pct)
+            mudar_texto(rot_bandeja_som, "Som: " + texto(som_pct) + "%")
+        }
+        mudar_texto(rot_pop_status, txt)
+        se rot_painel_som != 0 {
+            mudar_texto(rot_painel_som, txt)
+        }
+    } senao {
+        mudar_texto(rot_pop_status, "Sem placa de som encontrada.")
+        se rot_painel_som != 0 {
+            mudar_texto(rot_painel_som, "Sem placa de som (habilite na seção Drivers).")
+        }
+    }
+}
+
+funcao ao_som_menos() {
+    executar_cmd(["amixer", "set", "Master", "5%-"])
+    registrar_log("bandeja-som", "volume-menos", "")
+    som_atualizar_rotulos()
+}
+
+funcao ao_som_mais() {
+    executar_cmd(["amixer", "set", "Master", "5%+"])
+    registrar_log("bandeja-som", "volume-mais", "")
+    som_atualizar_rotulos()
+}
+
+funcao ao_som_mudo() {
+    executar_cmd(["amixer", "set", "Master", "toggle"])
+    registrar_log("bandeja-som", "mudo", "")
+    som_atualizar_rotulos()
+}
+
+# ---------------- popup USB ----------------
+
+funcao ao_usb_ejetar(arg) {
+    seja partes = dividir(arg, "|")
+    seja dev = partes[0]
+    seja ponto = partes[1]
+    executar_cmd(["sync"])
+    seja r = executar_cmd(["umount", ponto])
+    se aparar(r) == "" {
+        registrar_log("bandeja-usb", "ejetar", dev)
+        mudar_texto(rot_pop_status, "Removido com seguranca: " + ponto + " - ja pode tirar.")
+    } senao {
+        mudar_texto(rot_pop_status, "Nao desmontou " + ponto + " (em uso?). Feche os apps dele.")
+    }
+    atualizar_bandeja()
+}
+
+funcao abrir_pop_usb() {
+    seja usbs = usb_montados()
+    seja n = tamanho(usbs)
+    seja larg = 420
+    seja altj = 150 + 26 * n
+    pop_jan = janela("USB", larg, altj)
+    painel(pop_jan)
+    posicao(pop_jan, larg_tela - larg - 10, alt_tela - altj - 48)
+    pop_tipo = "usb"
+    rotulo(pop_jan, "Dispositivos USB - toque para desconectar com seguranca", 16, 12)
+    rot_pop_status = rotulo(pop_jan, "", 16, 38)
+    seja i = 0
+    enquanto i < n {
+        seja partes = dividir(usbs[i], "|")
+        rotulo(pop_jan, partes[0] + "  em  " + partes[1], 28, 66 + 26 * i)
+        area_clique(pop_jan, 0, 60 + 26 * i, larg, 26, ao_usb_ejetar, usbs[i])
+        i = i + 1
+    }
+    se n == 0 {
+        rotulo(pop_jan, "(nenhum dispositivo removivel montado)", 28, 66)
+    }
+    botao(pop_jan, "Fechar", 16, 76 + 26 * n, fechar_bandeja)
+    mostrar(pop_jan)
+}
+
+# ---------------- popup Brilho ----------------
+
+funcao brilho_atualizar_rotulo() {
+    seja b = brilho_percentual()
+    se b >= 0 {
+        mudar_texto(rot_pop_status, "Brilho atual: " + b + "%")
+        mudar_texto(rot_bandeja_brilho, "Brilho: " + b + "%")
+        se rot_painel_brilho != 0 {
+            mudar_texto(rot_painel_brilho, "Brilho atual: " + b + "%")
+        }
+    }
+}
+
+funcao ao_brilho_menos() {
+    brilho_passo("-")
+    registrar_log("bandeja-brilho", "brilho-menos", "")
+    brilho_atualizar_rotulo()
+}
+
+funcao ao_brilho_mais() {
+    brilho_passo("+")
+    registrar_log("bandeja-brilho", "brilho-mais", "")
+    brilho_atualizar_rotulo()
+}
+
+# ---------------- popup Desempenho ----------------
+
+funcao aplicar_desempenho(modo) {
+    desempenho_atual = modo
+    # build119: TRES modos. Turbo = performance travado (o teto
+    # da maquina); ECO = powersave (o piso); Normal = o governor
+    # equilibrado que o sistema oferecer (schedutil, senao
+    # ondemand, senao performance) - quem escolhe e o trecho de
+    # shell, lendo scaling_available_governors de cada CPU.
+    se modo == "turbo" {
+        executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then echo performance > $f 2>/dev/null; fi; done; true"])
+    } senao {
+        se modo == "eco" {
+            executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then echo powersave > $f 2>/dev/null; fi; done; true"])
+        } senao {
+            executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then A=$(cat $(dirname $f)/scaling_available_governors 2>/dev/null); G=performance; for C in schedutil ondemand performance; do case \" $A \" in *\" $C \"*) G=$C; break;; esac; done; echo $G > $f 2>/dev/null; fi; done; true"])
+        }
+    }
+    # persiste em ux.conf preservando as demais chaves
+    seja cru = carregar("dados/.config/ux.conf")
+    seja linhas = dividir(cru, "\n")
+    seja novo = ""
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" e nao comeca_com(l, "desempenho=") {
+            novo = novo + l + "\n"
+        }
+        i = i + 1
+    }
+    novo = novo + "desempenho=" + modo + "\n"
+    salvar("dados/.config/ux.conf", novo)
+    se rot_bandeja_modo != 0 {
+        se modo == "eco" {
+            mudar_texto(rot_bandeja_modo, "ECO")
+        } senao {
+            se modo == "turbo" {
+                mudar_texto(rot_bandeja_modo, "Turbo")
+            } senao {
+                mudar_texto(rot_bandeja_modo, "Normal")
+            }
+        }
+    }
+}
+
+funcao ao_modo(modo) {
+    aplicar_desempenho(modo)
+    registrar_log("bandeja-modo", "modo", modo)
+    se modo == "eco" {
+        mudar_texto(rot_pop_status, "Modo ECO ligado (economia de bateria).")
+    } senao {
+        se modo == "turbo" {
+            mudar_texto(rot_pop_status, "Modo Turbo ligado (potencia maxima travada).")
+        } senao {
+            mudar_texto(rot_pop_status, "Modo Normal ligado (equilibrio do sistema).")
+        }
+    }
+}
+
+# ---------------- painel de status UNICO da bandeja ----------------
+# Adendo do dono na build119: os popups separados (um para o
+# Wi-Fi, outro para o som, outro para o brilho...) viraram UM
+# painel so, no estilo dos desktops maduros (Windows/Cinnamon):
+# qualquer item de status da bandeja abre ESTE painel, com
+# Wi-Fi, Som, Brilho, Bateria, USB e Desempenho agrupados. Os
+# rotulos da barra continuam como leitura rapida (olhar e ver);
+# o clique - em qualquer um deles - abre o painel. Excecao: o
+# clique DIREITO no USB continua abrindo direto o menu de
+# remover com seguranca (o popup de USB, que ficou).
+
+funcao bateria_texto() {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "for b in /sys/class/power_supply/BAT*; do if [ -d \"$b\" ]; then echo \"$(cat $b/capacity 2>/dev/null)|$(cat $b/status 2>/dev/null)\"; break; fi; done"]))
+    se r == "" ou nao contem(r, "|") {
+        retorne ""
+    }
+    seja p = dividir(r, "|")
+    seja estado = p[1]
+    se estado == "Charging" {
+        estado = "carregando"
+    }
+    se estado == "Discharging" {
+        estado = "descarregando"
+    }
+    se estado == "Full" {
+        estado = "cheia"
+    }
+    se estado == "Not charging" {
+        estado = "na tomada"
+    }
+    retorne p[0] + "% (" + estado + ")"
+}
+
+funcao abrir_pop_status() {
+    # dados primeiro (o padrao dos popups antigos): Wi-Fi e USB
+    seja est = dividir(aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "estado"])), "|")
+    seja ssid_atual = ""
+    se tamanho(est) >= 2 e est[0] == "wifi" {
+        ssid_atual = est[1]
+    }
+    seja out = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "escanear"]))
+    seja redes = []
+    se out != "" e nao comeca_com(out, "WIFIERR") {
+        redes = dividir(out, "\n")
+    }
+    seja nw = tamanho(redes)
+    se nw > 4 {
+        nw = 4
+    }
+    seja nw_eff = nw
+    se nw_eff == 0 {
+        nw_eff = 1
+    }
+    seja usbs = usb_montados()
+    seja nu = tamanho(usbs)
+    se nu > 3 {
+        nu = 3
+    }
+    seja nu_eff = nu
+    se nu_eff == 0 {
+        nu_eff = 1
+    }
+    # geometria por cursor (cada bloco: titulo + linhas + acoes)
+    seja y_senha = 84 + 24 * nw_eff + 8
+    seja y_som = y_senha + 40
+    seja y_brilho = y_som + 84
+    seja y_bat = y_brilho + 84
+    seja y_usb = y_bat + 48
+    seja y_modo = y_usb + 28 + 22 * nu_eff
+    seja y_status = y_modo + 96
+    seja larg = 400
+    seja altj = y_status + 64
+    pop_jan = janela("Status", larg, altj)
+    painel(pop_jan)
+    posicao(pop_jan, larg_tela - larg - 10, alt_tela - altj - 48)
+    pop_tipo = "status"
+    rotulo(pop_jan, "Status do sistema", 16, 12)
+    # --- Wi-Fi ---
+    rotulo(pop_jan, "Wi-Fi - toque numa rede para trocar", 16, 38)
+    se ssid_atual != "" {
+        rotulo(pop_jan, "Conectado: " + ssid_atual, 16, 60)
+    } senao {
+        rotulo(pop_jan, "Sem rede Wi-Fi conectada agora.", 16, 60)
+    }
+    seja i = 0
+    enquanto i < nw {
+        seja marca = ""
+        se redes[i] == ssid_atual {
+            marca = " (atual)"
+        }
+        rotulo(pop_jan, redes[i] + marca, 28, 84 + 24 * i)
+        area_clique(pop_jan, 0, 78 + 24 * i, larg, 24, ao_bandeja_rede, redes[i])
+        i = i + 1
+    }
+    se nw == 0 {
+        rotulo(pop_jan, "(nenhuma rede encontrada)", 28, 84)
+    }
+    rotulo(pop_jan, "Senha:", 16, y_senha)
+    campo_pop_senha = campo(pop_jan, 80, y_senha - 4, 180)
+    botao(pop_jan, "Conectar", 272, y_senha - 4, ao_bandeja_conectar)
+    # --- Som ---
+    rotulo(pop_jan, "Som", 16, y_som)
+    rot_painel_som = rotulo(pop_jan, "", 16, y_som + 22)
+    botao(pop_jan, "Diminuir", 16, y_som + 48, ao_som_menos)
+    botao(pop_jan, "Mudo", 124, y_som + 48, ao_som_mudo)
+    botao(pop_jan, "Aumentar", 216, y_som + 48, ao_som_mais)
+    # --- Brilho ---
+    rotulo(pop_jan, "Brilho da tela", 16, y_brilho)
+    se tem_backlight == 1 {
+        rot_painel_brilho = rotulo(pop_jan, "", 16, y_brilho + 22)
+        botao(pop_jan, "Diminuir", 16, y_brilho + 48, ao_brilho_menos)
+        botao(pop_jan, "Aumentar", 140, y_brilho + 48, ao_brilho_mais)
+    } senao {
+        rotulo(pop_jan, "Sem controle de brilho neste hardware.", 16, y_brilho + 22)
+    }
+    # --- Bateria ---
+    rotulo(pop_jan, "Bateria", 16, y_bat)
+    seja bt = bateria_texto()
+    se bt != "" {
+        rotulo(pop_jan, "Bateria: " + bt, 16, y_bat + 22)
+    } senao {
+        rotulo(pop_jan, "Nenhuma bateria (desktop/VM).", 16, y_bat + 22)
+    }
+    # --- USB ---
+    rotulo(pop_jan, "USB - toque para remover com seguranca", 16, y_usb)
+    i = 0
+    enquanto i < nu {
+        seja partes = dividir(usbs[i], "|")
+        rotulo(pop_jan, partes[0] + "  em  " + partes[1], 28, y_usb + 24 + 22 * i)
+        area_clique(pop_jan, 0, y_usb + 18 + 22 * i, larg, 22, ao_usb_ejetar, usbs[i])
+        i = i + 1
+    }
+    se nu == 0 {
+        rotulo(pop_jan, "(nenhum dispositivo removivel montado)", 28, y_usb + 24)
+    }
+    # --- Desempenho ---
+    rotulo(pop_jan, "Desempenho", 16, y_modo)
+    seja m1 = ""
+    seja m2 = ""
+    seja m3 = ""
+    se desempenho_atual == "turbo" {
+        m1 = " (atual)"
+    }
+    se desempenho_atual == "normal" {
+        m2 = " (atual)"
+    }
+    se desempenho_atual == "eco" {
+        m3 = " (atual)"
+    }
+    rotulo(pop_jan, "Turbo - potencia maxima" + m1, 28, y_modo + 24)
+    area_clique(pop_jan, 0, y_modo + 18, larg, 22, ao_modo, "turbo")
+    rotulo(pop_jan, "Normal - equilibrio do sistema" + m2, 28, y_modo + 46)
+    area_clique(pop_jan, 0, y_modo + 40, larg, 22, ao_modo, "normal")
+    rotulo(pop_jan, "ECO - economiza bateria" + m3, 28, y_modo + 68)
+    area_clique(pop_jan, 0, y_modo + 62, larg, 22, ao_modo, "eco")
+    # --- rodape ---
+    rot_pop_status = rotulo(pop_jan, "", 16, y_status)
+    botao(pop_jan, "Fechar", 16, y_status + 26, fechar_bandeja)
+    som_atualizar_rotulos()
+    se tem_backlight == 1 {
+        brilho_atualizar_rotulo()
+    }
+    mostrar(pop_jan)
+}
+
+funcao ao_bandeja_abrir(tipo) {
+    # build119: clique DIREITO (motor 9.9) - so o USB tem acao
+    # com ele (abrir o menu de remover com seguranca); nos
+    # demais itens da bandeja o direito e ignorado, como nas
+    # bandejas classicas. O esquerdo segue o comportamento de
+    # sempre (alterna o popup do item).
+    se clique_botao() == 3 {
+        se tipo == "usb" {
+            fechar_menu()
+            fechar_janelas()
+            fechar_conf()
+            se pop_jan == 0 ou pop_tipo != "usb" {
+                fechar_bandeja()
+                abrir_pop_usb()
+                registrar_log("bandeja-usb", "clique-direito", "abrir-lista")
+            }
+        }
+        retorne 0
+    }
+    # build119 (adendo do dono): clique esquerdo em QUALQUER
+    # item de status abre o PAINEL UNICO (e clicar de novo
+    # fecha) - os popups separados acabaram.
+    se pop_jan != 0 e pop_tipo == "status" {
+        fechar_bandeja()
+        retorne 0
+    }
+    fechar_menu()
+    fechar_janelas()
+    fechar_conf()
+    fechar_bandeja()
+    abrir_pop_status()
+    registrar_log("bandeja-status", "clique", tipo)
+}
+
+# ---------------- pop-up de atualizacao ----------------
+# A ponte com o shell: 'atualizar verificar' (disparado no boot
+# pelo proprio shell) anota o resultado em
+# dados/.sistema/atualizacao-disponivel.txt. Se houver versao
+# nova, esta sessao mostra o pop-up UMA vez por sessao; o Sim
+# roda o 'atualizar' de sempre (assinado) em segundo plano e o
+# resultado aparece numa janelinha quando o download termina.
+
+funcao verificar_atualizacao() {
+    se atualiz_mostrada == 1 ou atualiz_aberta == 1 {
+        retorne 0
+    }
+    seja estado = carregar("dados/.sistema/atualizacao-disponivel.txt")
+    se estado == "" {
+        retorne 0
+    }
+    seja versao_nova = ""
+    seja comps_txt = ""
+    seja linhas = dividir(estado, "\n")
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja kv = dividir(linhas[i], "=")
+        se tamanho(kv) >= 2 {
+            se kv[0] == "versao" {
+                versao_nova = aparar(kv[1])
+            }
+            se kv[0] == "componentes" {
+                comps_txt = aparar(kv[1])
+            }
+        }
+        i = i + 1
+    }
+    se versao_nova == "" {
+        retorne 0
+    }
+    atualiz_mostrada = 1
+    atualiz_aberta = 1
+    registrar_log("atualizacao", "popup", versao_nova)
+    seja larg = 500
+    seja altj = 216
+    jan_atualiz = janela("Atualizacao disponivel", larg, altj)
+    painel(jan_atualiz)
+    posicao(jan_atualiz, (larg_tela - larg) / 2, (alt_tela - altj) / 2)
+    rotulo(jan_atualiz, "Atualização disponível", 24, 18)
+    rotulo(jan_atualiz, "Nova versão do sistema: " + versao_nova, 24, 56)
+    rotulo(jan_atualiz, comps_txt, 24, 84)
+    rotulo(jan_atualiz, "Baixar agora? A instalação acontece no próximo boot.", 24, 118)
+    botao(jan_atualiz, "Sim", 24, 156, ao_atualiz_sim)
+    botao(jan_atualiz, "Não", 130, 156, ao_atualiz_nao)
+    mostrar(jan_atualiz)
+}
+
+funcao ao_atualiz_nao() {
+    registrar_log("atualizacao", "nao", "")
+    fechar(jan_atualiz)
+    atualiz_aberta = 0
+    # nao insiste nesta sessao; na proxima, o pop-up volta
+}
+
+funcao ao_atualiz_sim() {
+    registrar_log("atualizacao", "sim", "")
+    fechar(jan_atualiz)
+    atualiz_aberta = 0
+    atualiz_esperando = 1
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /tmp/apps; printf 'atualizar\\nsair\\n' | PROPRIA_VERIFICACAO=1 /opt/propria/propria-c /opt/propria/sistema/propria_os.propria > /tmp/apps/atualizar.log 2>&1 &"])
+    mostre "atualizacao: download iniciado (log: /tmp/apps/atualizar.log)"
+}
+
+seja jan_resultado = 0
+
+funcao fechar_resultado() {
+    se jan_resultado != 0 {
+        fechar(jan_resultado)
+        jan_resultado = 0
+    }
+}
+
+funcao atualiz_resultado(titulo, msg) {
+    seja larg = 470
+    seja altj = 140
+    jan_resultado = janela(titulo, larg, altj)
+    painel(jan_resultado)
+    posicao(jan_resultado, (larg_tela - larg) / 2, (alt_tela - altj) / 2)
+    rotulo(jan_resultado, msg, 24, 30)
+    botao(jan_resultado, "OK", 24, 84, fechar_resultado)
+    mostrar(jan_resultado)
+}
+
+funcao vigiar_atualizacao() {
+    # chamado pelo tique da barra enquanto o download roda
+    se atualiz_esperando == 0 {
+        retorne 0
+    }
+    seja log = executar_cmd(["cat", "/tmp/apps/atualizar.log"])
+    se contem(log, "sera aplicada no proximo boot") {
+        atualiz_esperando = 0
+        executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/atualizacao-disponivel.txt"])
+        atualiz_resultado("Atualização baixada", "Atualização baixada - será aplicada no próximo boot.")
+    } senao {
+        se contem(log, "Sistema atualizado") {
+            atualiz_esperando = 0
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/atualizacao-disponivel.txt"])
+            atualiz_resultado("Atualização", "O sistema já estava atualizado.")
+        } senao {
+            se contem(log, "Erro:") {
+                atualiz_esperando = 0
+                atualiz_resultado("Atualização falhou", "A atualização falhou - detalhes em /tmp/apps/atualizar.log")
+            }
+        }
+    }
+}
+
+# ---- botao de energia com acao "perguntar" (build119) ----
+# O handler do acpid (sistema/acpi-handler.sh, componente
+# servicos) deixa a marca /tmp/propria-pedir-energia quando o
+# botao fisico e apertado e a secao Energia esta em
+# "perguntar". O tique da barra vigia a marca (mesmo padrao do
+# pop-up de atualizacao) e abre a janela de escolha. Marca com
+# mais de 60s e resto de um boot/sessao anterior: apaga sem
+# abrir nada.
+seja jan_prompt = 0
+seja prompt_aberto = falso
+
+funcao fechar_prompt() {
+    se prompt_aberto {
+        fechar(jan_prompt)
+        prompt_aberto = falso
+    }
+}
+
+funcao ao_prompt_desligar() {
+    fechar_prompt()
+    pedir_confirmacao("desligar", "Botao de energia: desligar o Propria OS agora?")
+}
+
+funcao ao_prompt_suspender() {
+    fechar_prompt()
+    acao_energia("suspender", "(sleep 1; echo mem > /sys/power/state)")
+}
+
+funcao abrir_prompt_energia() {
+    fechar_menu()
+    fechar_janelas()
+    fechar_bandeja()
+    seja larg = 420
+    seja altj = 170
+    jan_prompt = janela("Botao de energia", larg, altj)
+    painel(jan_prompt)
+    posicao(jan_prompt, (larg_tela - larg) / 2, (alt_tela - altj) / 2)
+    rotulo(jan_prompt, "O botao de energia foi pressionado.", 20, 18)
+    rotulo(jan_prompt, "O que voce quer fazer?", 20, 46)
+    botao(jan_prompt, "Desligar", 20, 108, ao_prompt_desligar)
+    botao(jan_prompt, "Suspender", 150, 108, ao_prompt_suspender)
+    botao(jan_prompt, "Cancelar", 290, 108, fechar_prompt)
+    prompt_aberto = verdadeiro
+    registrar_log("energia", "botao-perguntar", "")
+    mostrar(jan_prompt)
+}
+
+funcao vigiar_botao_energia() {
+    se prompt_aberto {
+        retorne 0
+    }
+    tentar {
+        seja r = aparar(executar_cmd(["/bin/sh", "-c", "if [ -f /tmp/propria-pedir-energia ]; then M=$(stat -c %Y /tmp/propria-pedir-energia 2>/dev/null || echo 0); A=$(date +%s); if [ $((A - M)) -lt 60 ]; then echo SIM; else rm -f /tmp/propria-pedir-energia; fi; fi"]))
+        se r == "SIM" {
+            executar_cmd(["rm", "-f", "/tmp/propria-pedir-energia"])
+            abrir_prompt_energia()
+        }
+    } erro {}
+    retorne 0
+}
+
+# ---- energia e sessao (desktop 9.3): desligar/reiniciar com
+# confirmacao (um clique errado nao derruba o NAS), suspender
+# (RAM) e sair (encerra a sessao grafica, de volta ao console).
+# HIBERNAR ficou FORA de proposito: o sistema instalado nao tem
+# swap nem resume= no boot (o instalador nao cria nenhum dos
+# dois), entao um botao de hibernar nao teria para onde salvar
+# a RAM - seria um botao quebrado. Suspender (RAM) nao precisa
+# de swap e e o que o menu oferece.
+funcao acao_energia(nome, comando) {
+    se teste {
+        salvar("marcador-desktop.txt", "energia:" + nome)
+        mostre "teste: energia " + nome
+    } senao {
+        registrar_log("energia", nome, "")
+        executar_cmd(["/bin/sh", "-c", comando + " >/dev/null 2>&1 &"])
+        mostre "energia: " + nome
+    }
+}
+
+funcao ao_confirmar() {
+    seja acao = conf_acao
+    fechar_conf()
+    se acao == "desligar" {
+        acao_energia("desligar", "poweroff")
+    }
+    se acao == "reiniciar" {
+        acao_energia("reiniciar", "reboot")
+    }
+}
+
+funcao ao_cancelar() {
+    fechar_conf()
+}
+
+funcao pedir_confirmacao(acao, pergunta) {
+    fechar_menu()
+    fechar_janelas()
+    fechar_bandeja()
+    conf_acao = acao
+    janela_conf = janela("Confirmar", 380, 150)
+    painel(janela_conf)
+    posicao(janela_conf, (larg_tela - 380) / 2, (alt_tela - 150) / 2)
+    rotulo(janela_conf, pergunta, 20, 20)
+    rotulo(janela_conf, "Os servicos do NAS param junto.", 20, 48)
+    botao(janela_conf, "Confirmar", 20, 96, ao_confirmar)
+    botao(janela_conf, "Cancelar", 220, 96, ao_cancelar)
+    conf_aberto = verdadeiro
+}
+
+funcao ao_desligar() {
+    pedir_confirmacao("desligar", "Desligar o Propria OS agora?")
+}
+
+funcao ao_reiniciar() {
+    pedir_confirmacao("reiniciar", "Reiniciar o Propria OS agora?")
+}
+
+funcao ao_suspender() {
+    fechar_menu()
+    # O parenteses importa: o "echo mem" escreve no /sys, nao no
+    # /dev/null do comando externo.
+    acao_energia("suspender", "(sleep 1; echo mem > /sys/power/state)")
+}
+
+funcao ao_sair() {
+    fechar_menu()
+    # Encerrar o X da sessao derruba icewm/pcmanfm e este
+    # desktop juntos. build119: o laco externo (sessao-loop.sh)
+    # relanca o xinit na hora e o xinitrc do X novo mostra a
+    # TELA DE LOGIN antes da sessao (sistema instalado) - Sair
+    # virou logout de verdade; na sessao LIVE (sem login), o X
+    # relanca direto para a sessao, como antes. Numa sessao
+    # remota (Server/xrdp), cai so a sessao grafica daquele
+    # usuario (o startwm do xrdp e outro caminho).
+    acao_energia("sair", "(sleep 1; killall Xorg; killall X; killall icewm; killall pcmanfm)")
+}
+
+# ============ build120: restricao por usuario do terminal ============
+# O app Usuarios Propria Terminal grava dados/.config/
+# acesso-usuarios.txt (linhas "nome=App1|App2|..."). Na subida,
+# a sessao descobre QUEM e (whoami): o root (o dono, na console)
+# nunca e restrito; usuario do terminal SEM entrada tambem nao
+# (legado de quem foi criado pela shell); usuario COM entrada
+# so ve e so abre os apps da entrada. Apps de ADMINISTRACAO
+# (Configuracoes, Central, Atualizador, Usuarios Terminal e o
+# Instalador) sao do dono: usuario nao-root nao os ve de jeito
+# nenhum, entrada ou nao. A imposicao e em DOIS lugares: o menu
+# Iniciar e o painel Programas sao FILTRADOS (itens_visiveis) e
+# o escolher() - o funil unico de lancamento - RECUSA o que nao
+# e permitido, entao nem por icone solto o app proibido abre.
+seja usuario_atual = ""
+seja restrito = falso
+seja permitidos = []
+seja aviso_jan = 0
+
+funcao carregar_restricao() {
+    usuario_atual = aparar(executar_cmd(["whoami"]))
+    se usuario_atual == "root" ou usuario_atual == "" {
+        retorne 0
+    }
+    tentar {
+        para l em linhas(carregar("dados/.config/acesso-usuarios.txt")) {
+            seja par = dividir(l, "=")
+            se tamanho(par) == 2 e aparar(par[0]) == usuario_atual {
+                restrito = verdadeiro
+                permitidos = []
+                se aparar(par[1]) != "" {
+                    para a em dividir(par[1], "|") {
+                        adicionar(permitidos, aparar(a))
+                    }
+                }
+            }
+        }
+    } erro {}
+    retorne 0
+}
+
+funcao app_admin(nome_app) {
+    retorne nome_app == "Configurações" ou nome_app == "Central de apps" ou nome_app == "Atualizador" ou nome_app == "Usuários Terminal" ou nome_app == "Instalar o Propria OS"
+}
+
+funcao permitido(nome_app) {
+    se usuario_atual == "root" ou usuario_atual == "" {
+        retorne verdadeiro
+    }
+    se app_admin(nome_app) {
+        retorne falso
+    }
+    se nao restrito {
+        retorne verdadeiro
+    }
+    para a em permitidos {
+        se a == nome_app {
+            retorne verdadeiro
+        }
+    }
+    retorne falso
+}
+
+funcao ao_fechar_aviso() {
+    se aviso_jan != 0 {
+        fechar(aviso_jan)
+        aviso_jan = 0
+    }
+}
+
+funcao mostrar_negado(nome_app) {
+    registrar_log("acesso", "negado", nome_app)
+    aviso_jan = janela("Acesso não liberado", 420, 132)
+    painel(aviso_jan)
+    posicao(aviso_jan, larg_tela - 452, alt_tela - 220)
+    rotulo(aviso_jan, "O app \"" + nome_app + "\" não está liberado", 16, 14)
+    rotulo(aviso_jan, "para o seu usuário. Fale com o dono do sistema.", 16, 38)
+    botao(aviso_jan, "OK", 16, 76, ao_fechar_aviso)
+    mostrar(aviso_jan)
+}
+
+# A lista de apps que ESTA sessao pode ver (menu e Programas
+# usam a mesma - um lugar so para nao divergirem).
+funcao itens_visiveis() {
+    seja todos_n = ["Terminal", "Firefox", "Arquivos", "Fotos e Vídeos", "VPN", "Compartilhar", "Torrent", "Painel do NAS", "Monitor", "Gestor de arquivos", "Configurações", "Central de apps", "Saúde", "Atualizador", "Captura de Tela", "Tarefas de Matemática", "Dispositivos", "Usuários Terminal"]
+    seja todos_i = ["terminal.png", "firefox.png", "arquivos.png", "fotos.png", "vpn.png", "compartilhar.png", "torrent.png", "painel.png", "monitor.png", "gestor.png", "config.png", "central.png", "saude.png", "atualizador.png", "captura.png", "tarefas.png", "dispositivos.png", "usuarios.png"]
+    se nao instalado {
+        adicionar(todos_n, "Instalar o Propria OS")
+        adicionar(todos_i, "instalador.png")
+    }
+    seja vis_n = []
+    seja vis_i = []
+    seja i = 0
+    enquanto i < tamanho(todos_n) {
+        se permitido(todos_n[i]) {
+            adicionar(vis_n, todos_n[i])
+            adicionar(vis_i, todos_i[i])
+        }
+        i = i + 1
+    }
+    retorne [vis_n, vis_i]
+}
+
+funcao escolher(nome_app) {
+    # build120: o funil unico RECUSA o que a sessao nao pode
+    # abrir (menu filtrado e so metade da imposicao).
+    se nao permitido(nome_app) {
+        fechar_menu()
+        mostrar_negado(nome_app)
+        retorne 0
+    }
+    se nome_app == "Terminal" {
+        lancar("Terminal", "xterm")
+    }
+    se nome_app == "Firefox" {
+        lancar("Firefox", "firefox-esr")
+    }
+    se nome_app == "Arquivos" {
+        lancar("Arquivos", "./propria-c apps/arquivos.propria")
+    }
+    se nome_app == "Fotos e Vídeos" {
+        lancar("Fotos e Vídeos", "./propria-c apps/fotos.propria")
+    }
+    se nome_app == "VPN" {
+        lancar("VPN", "./propria-c apps/vpn.propria")
+    }
+    se nome_app == "Compartilhar" {
+        lancar("Compartilhar", "./propria-c apps/compartilhar.propria")
+    }
+    se nome_app == "Torrent" {
+        lancar("Torrent", "firefox-esr http://127.0.0.1:8080")
+    }
+    se nome_app == "Painel do NAS" {
+        lancar("Painel do NAS", "firefox-esr http://127.0.0.1:8082")
+    }
+    se nome_app == "Monitor" {
+        lancar("Monitor", "xfce4-taskmanager")
+    }
+    se nome_app == "Gestor de arquivos" {
+        lancar("Gestor de arquivos", "pcmanfm")
+    }
+    se nome_app == "Configurações" {
+        lancar("Configurações", "./propria-c apps/configuracoes.propria")
+    }
+    se nome_app == "Central de apps" {
+        lancar("Central de apps", "./propria-c apps/central.propria")
+    }
+    se nome_app == "Saúde" {
+        lancar("Saúde", "./propria-c apps/saude.propria")
+    }
+    se nome_app == "Atualizador" {
+        lancar("Atualizador", "./propria-c apps/atualizador.propria")
+    }
+    se nome_app == "Captura de Tela" {
+        lancar("Captura de Tela", "./propria-c apps/captura.propria")
+    }
+    se nome_app == "Tarefas de Matemática" {
+        lancar("Tarefas de Matemática", "firefox-esr http://127.0.0.1:8085/")
+    }
+    se nome_app == "Dispositivos" {
+        lancar("Dispositivos", "./propria-c apps/dispositivos.propria")
+    }
+    se nome_app == "Usuários Terminal" {
+        lancar("Usuários Terminal", "./propria-c apps/usuarios_terminal.propria")
+    }
+    se nome_app == "Instalar o Propria OS" {
+        lancar("Instalador", "cd /opt/propria && ./propria-c apps/instalador.propria")
+    }
+    fechar_menu()
+}
+
+# O clique no icone chama esta funcao com o CAMINHO do icone -
+# o nome do arquivo diz qual app lancar.
+funcao ao_clicar_icone(caminho) {
+    se termina_com(caminho, "terminal.png") {
+        escolher("Terminal")
+    }
+    se termina_com(caminho, "firefox.png") {
+        escolher("Firefox")
+    }
+    se termina_com(caminho, "arquivos.png") {
+        escolher("Arquivos")
+    }
+    se termina_com(caminho, "fotos.png") {
+        escolher("Fotos e Vídeos")
+    }
+    se termina_com(caminho, "vpn.png") {
+        escolher("VPN")
+    }
+    se termina_com(caminho, "compartilhar.png") {
+        escolher("Compartilhar")
+    }
+    se termina_com(caminho, "torrent.png") {
+        escolher("Torrent")
+    }
+    se termina_com(caminho, "painel.png") {
+        escolher("Painel do NAS")
+    }
+    se termina_com(caminho, "monitor.png") {
+        escolher("Monitor")
+    }
+    se termina_com(caminho, "gestor.png") {
+        escolher("Gestor de arquivos")
+    }
+    se termina_com(caminho, "config.png") {
+        escolher("Configurações")
+    }
+    se termina_com(caminho, "central.png") {
+        escolher("Central de apps")
+    }
+    se termina_com(caminho, "saude.png") {
+        escolher("Saúde")
+    }
+    se termina_com(caminho, "atualizador.png") {
+        escolher("Atualizador")
+    }
+    se termina_com(caminho, "captura.png") {
+        escolher("Captura de Tela")
+    }
+    se termina_com(caminho, "tarefas.png") {
+        escolher("Tarefas de Matemática")
+    }
+    se termina_com(caminho, "dispositivos.png") {
+        escolher("Dispositivos")
+    }
+    se termina_com(caminho, "usuarios.png") {
+        escolher("Usuários Terminal")
+    }
+    se termina_com(caminho, "instalador.png") {
+        escolher("Instalar o Propria OS")
+    }
+}
+
+funcao item_menu(x, y, icone, nome) {
+    imagem(janela_menu, "icones/" + icone, x, y, 32, 32, ao_clicar_icone)
+    rotulo(janela_menu, nome, x + 40, y + 8)
+    # Desktop 9.3 (motor 9.5): a LINHA INTEIRA do item e clicavel,
+    # nao so o icone de 32x32 - uma area_clique invisivel cobre o
+    # espaco do item (icone + rotulo, a coluna toda). A area nasce
+    # depois do icone e do rotulo, entao fica por cima deles.
+    area_clique(janela_menu, x - 6, y - 4, 230, 40, ao_area_menu, nome)
+}
+
+# Clique na linha de um item do menu (a area invisivel): o
+# argumento e o nome do app, o mesmo caminho do clique no icone.
+funcao ao_area_menu(nome_app) {
+    escolher(nome_app)
+}
+
+# ---- lista de janelas abertas (desktop 9.3, EWMH do motor 9.5) ----
+funcao fechar_janelas() {
+    se janelas_aberto {
+        fechar(janela_janelas)
+        janelas_aberto = falso
+    }
+}
+
+funcao ao_area_janela(id_txt) {
+    ativar_janela(numero(id_txt))
+    registrar_log("janelas", "focar", id_txt)
+    fechar_janelas()
+}
+
+funcao ao_janelas() {
+    se janelas_aberto {
+        fechar_janelas()
+    } senao {
+        fechar_menu()
+        fechar_bandeja()
+        seja abertas = janelas_abertas()
+        seja n = tamanho(abertas)
+        seja mostrar_qtd = n
+        se mostrar_qtd > 9 {
+            mostrar_qtd = 9
+        }
+        seja linhas = mostrar_qtd
+        se n == 0 {
+            linhas = 1
+        }
+        se n > 9 {
+            linhas = linhas + 1
+        }
+        seja alt_jan = 34 + linhas * 36 + 8
+        janela_janelas = janela("Janelas", 470, alt_jan)
+        painel(janela_janelas)
+        posicao(janela_janelas, 0, alt_tela - 40 - alt_jan)
+        rotulo(janela_janelas, "Janelas abertas - clique numa linha para trazer para a frente", 12, 8)
+        se n == 0 {
+            rotulo(janela_janelas, "Nenhuma janela aberta no momento.", 12, 42)
+        } senao {
+            seja i = 0
+            enquanto i < mostrar_qtd {
+                seja jan = abertas[i]
+                seja titulo = jan["titulo"]
+                se titulo == "" {
+                    titulo = "(janela sem titulo)"
+                }
+                se jan["minimizada"] {
+                    titulo = titulo + "   [minimizada]"
+                }
+                seja y = 34 + i * 36
+                rotulo(janela_janelas, titulo, 14, y + 10)
+                area_clique(janela_janelas, 4, y, 462, 36, ao_area_janela, texto(jan["id"]))
+                i = i + 1
+            }
+            se n > 9 {
+                rotulo(janela_janelas, "(" + texto(n - 9) + " outra(s) janela(s) alem destas)", 14, 34 + 9 * 36 + 10)
+            }
+        }
+        janelas_aberto = verdadeiro
+    }
+}
+
+# ---- painel Energia do menu Iniciar (build119) ----
+# O dono pediu o padrao Windows: no menu, UM botao "Energia";
+# as opcoes (Desligar/Reiniciar/Suspender/Sair) aparecem neste
+# painel ao clicar nele. Desligar/Reiniciar mantem a
+# confirmacao de sempre; Suspender/Sair agem direto, como era
+# nos botoes soltos.
+seja energia_aberto = falso
+seja janela_energia = 0
+
+funcao fechar_energia() {
+    se energia_aberto {
+        fechar(janela_energia)
+        energia_aberto = falso
+    }
+}
+
+funcao ao_linha_energia(acao) {
+    fechar_energia()
+    se acao == "desligar" {
+        ao_desligar()
+    }
+    se acao == "reiniciar" {
+        ao_reiniciar()
+    }
+    se acao == "suspender" {
+        ao_suspender()
+    }
+    se acao == "sair" {
+        ao_sair()
+    }
+}
+
+funcao linha_energia(y, rotulo_txt, acao) {
+    rotulo(janela_energia, rotulo_txt, 24, y + 6)
+    area_clique(janela_energia, 0, y, 300, 36, ao_linha_energia, acao)
+}
+
+funcao ao_energia_menu() {
+    fechar_menu()
+    fechar_janelas()
+    fechar_bandeja()
+    seja alt_e = 216
+    janela_energia = janela("Energia", 300, alt_e)
+    painel(janela_energia)
+    posicao(janela_energia, 10, alt_tela - 40 - alt_e)
+    rotulo(janela_energia, "Energia e sessão", 16, 10)
+    linha_energia(40, "Desligar", "desligar")
+    linha_energia(76, "Reiniciar", "reiniciar")
+    linha_energia(112, "Suspender", "suspender")
+    linha_energia(148, "Sair (volta para a tela de login)", "sair")
+    energia_aberto = verdadeiro
+    mostrar(janela_energia)
+}
+
+# ---- painel Programas do menu Iniciar (build119) ----
+# A "aba Programas" que faltava: TODOS os apps do sistema em
+# uma coluna so, com icone - o mesmo conjunto do escolher()
+# (a grade do menu continua como atalho dos principais).
+seja programas_aberto = falso
+seja janela_programas = 0
+
+funcao fechar_programas() {
+    se programas_aberto {
+        fechar(janela_programas)
+        programas_aberto = falso
+    }
+}
+
+funcao item_programa(x, y, icone, nome) {
+    imagem(janela_programas, "icones/" + icone, x + 16, y, 32, 32, ao_clicar_icone)
+    rotulo(janela_programas, nome, x + 58, y + 8)
+    area_clique(janela_programas, x, y - 2, 330, 38, ao_area_menu, nome)
+}
+
+funcao ao_programas_menu() {
+    fechar_menu()
+    fechar_janelas()
+    fechar_bandeja()
+    # build120: a lista vem de itens_visiveis() - a MESMA do
+    # menu Iniciar, ja filtrada pela restricao do usuario
+    # (build119 tinha 14 apps em coluna unica; com os apps
+    # novos a coluna estourava a tela de 768px - agora sao
+    # DUAS colunas, como no menu).
+    seja vis = itens_visiveis()
+    seja nomes_p = vis[0]
+    seja icones_p = vis[1]
+    seja n = tamanho(nomes_p)
+    seja linhas_p = 0
+    seja k = 0
+    enquanto k < n {
+        linhas_p = linhas_p + 1
+        k = k + 2
+    }
+    seja alt_p = 44 + linhas_p * 38 + 44
+    janela_programas = janela("Programas", 660, alt_p)
+    painel(janela_programas)
+    posicao(janela_programas, 8, alt_tela - 40 - alt_p)
+    rotulo(janela_programas, "Programas - os apps liberados para você", 14, 10)
+    seja i = 0
+    enquanto i < n {
+        seja col = i % 2
+        seja lin = (i - col) / 2
+        item_programa(col * 330, 44 + lin * 38, icones_p[i], nomes_p[i])
+        i = i + 1
+    }
+    botao(janela_programas, "Fechar", 14, alt_p - 36, fechar_programas)
+    programas_aberto = verdadeiro
+    registrar_log("iniciar", "programas", "abrir")
+    mostrar(janela_programas)
+}
+
+funcao ao_relogio_clique(arg) {
+    se clique_botao() == 3 {
+        registrar_log("relogio", "clique-direito", "data-hora")
+        salvar("dados/.sistema/abrir-config.txt", "datahora")
+        # build120: pelo escolher() (o funil com o portao de
+        # acesso) - Configuracoes e app de administracao e NAO
+        # pode abrir para usuario do terminal restrito nem por
+        # este atalho (antes chamava lancar() direto: um furo).
+        escolher("Configurações")
+    }
+}
+
+funcao ao_iniciar() {
+    se menu_aberto {
+        fechar_menu()
+    } senao {
+        fechar_janelas()
+        fechar_conf()
+        fechar_bandeja()
+        # Menu encostado na barra: y = altura - 40 (barra) - altura do menu.
+        # build120 (desktop 9.4.8): a grade NAO e mais fixa - ela
+        # nasce de itens_visiveis() (os apps liberados para ESTA
+        # sessao: o dono ve tudo, inclusive os apps novos
+        # Captura/Tarefas/Dispositivos/Usuarios; o usuario do
+        # terminal restrito ve so os marcados no checklist) e a
+        # altura do menu acompanha o numero de linhas:
+        # 38 do cabecalho + linhas x 40 + 56 da energia.
+        seja vis = itens_visiveis()
+        seja nomes_m = vis[0]
+        seja icones_m = vis[1]
+        seja n_m = tamanho(nomes_m)
+        seja linhas_m = 0
+        seja k_m = 0
+        enquanto k_m < n_m {
+            linhas_m = linhas_m + 1
+            k_m = k_m + 2
+        }
+        seja alt_menu = 38 + linhas_m * 40 + 56
+        janela_menu = janela("Menu Iniciar", 470, alt_menu)
+        painel(janela_menu)
+        posicao(janela_menu, 0, alt_tela - 40 - alt_menu)
+        rotulo(janela_menu, "Propria UX", 12, 8)
+        rotulo(janela_menu, "NAS pronto - escolha um app (clique na linha)", 110, 8)
+        seja i_m = 0
+        enquanto i_m < n_m {
+            seja col_m = i_m % 2
+            seja lin_m = (i_m - col_m) / 2
+            item_menu(10 + col_m * 230, 38 + lin_m * 40, icones_m[i_m], nomes_m[i_m])
+            i_m = i_m + 1
+        }
+        # build119: UM botao Energia (abre o painel com as 4
+        # opcoes, padrao Windows) + o botao Programas (a lista
+        # completa de apps) - nada de botoes de energia soltos.
+        rotulo(janela_menu, "Energia e programas:", 12, alt_menu - 52)
+        botao(janela_menu, "Energia", 10, alt_menu - 32, ao_energia_menu)
+        botao(janela_menu, "Programas", 130, alt_menu - 32, ao_programas_menu)
+        menu_aberto = verdadeiro
+        registrar_log("iniciar", "menu", "abrir")
+    }
+}
+
+# ---- configuracao do usuario (dados/.config/ux.conf) ----
+funcao ler_conf() {
+    seja conf = {"tema": "oceano", "segundos": "sim", "data": "sim"}
+    seja bruto = carregar("dados/.config/ux.conf")
+    para linha em dividir(bruto, "\n") {
+        seja par = dividir(linha, "=")
+        se tamanho(par) == 2 {
+            conf[aparar(par[0])] = aparar(par[1])
+        }
+    }
+    retorne conf
+}
+
+# build117 (desktop 9.4.6) - esta sessao e do sistema INSTALADO ou
+# da midia LIVE? Sinal do proprio sistema, sem depender de estado
+# gravado pelo usuario:
+#  - boot INSTALADO: o GRUB do disco interno carrega o kernel com
+#    root=UUID=<uuid da particao PROPRIA_RAIZ> (o grub.cfg que o
+#    instalar.py grava) e a raiz (/) monta de um disco de verdade;
+#  - sessao LIVE (ISO/pendrive): o initramfs do Alpine sobe sem
+#    root= de disco - a raiz e tmpfs/overlay e o apkovl vem da
+#    midia removivel (/media/sr0 ou USB).
+# Os dois sinais sao conferidos: /proc/cmdline e a linha da raiz
+# em /proc/mounts. A leitura e via cat (executar_cmd): o
+# carregar() do motor so abre ficheiros dentro da pasta do
+# programa - /proc fica fora e derrubaria a sessao.
+funcao sistema_instalado() {
+    seja cmd = executar_cmd(["cat", "/proc/cmdline"])
+    se contem(cmd, "root=UUID=") ou contem(cmd, "root=/dev/") {
+        retorne verdadeiro
+    }
+    seja linhas = dividir(executar_cmd(["cat", "/proc/mounts"]), "\n")
+    para l em linhas {
+        seja c = dividir(l, " ")
+        se tamanho(c) >= 2 {
+            se c[1] == "/" e comeca_com(c[0], "/dev/") {
+                retorne verdadeiro
+            }
+        }
+    }
+    retorne falso
+}
+
+seja instalado = sistema_instalado()
+# build120: quem e esta sessao e o que ela pode abrir (o root
+# nunca restrito; usuario do terminal conforme o checklist do
+# app Usuarios Propria Terminal).
+carregar_restricao()
+seja teste = ambiente("PROPRIA_DESKTOP_TESTE") != ""
+seja menu_aberto = falso
+seja janela_menu = 0
+seja janelas_aberto = falso
+seja janela_janelas = 0
+seja conf_aberto = falso
+seja janela_conf = 0
+seja conf_acao = ""
+seja tiques = 0
+seja pop_jan = 0
+seja pop_tipo = ""
+seja rot_pop_status = 0
+seja rot_painel_som = 0
+seja rot_painel_brilho = 0
+seja campo_pop_senha = 0
+seja wifi_alvo = ""
+seja som_pct = -1
+seja som_mudo = 0
+seja tem_backlight = 0
+seja rot_bandeja_wifi = 0
+seja rot_bandeja_som = 0
+seja rot_bandeja_usb = 0
+seja rot_bandeja_brilho = 0
+seja rot_bandeja_modo = 0
+seja atualiz_mostrada = 0
+seja atualiz_aberta = 0
+seja atualiz_esperando = 0
+seja jan_atualiz = 0
+
+seja conf = ler_conf()
+seja desempenho_atual = "normal"
+se tem_chave(conf, "desempenho") {
+    desempenho_atual = conf["desempenho"]
+}
+seja cfg_segundos = conf["segundos"] != "nao"
+seja cfg_data = conf["data"] != "nao"
+
+# Paleta do tema escolhido (mesmos presets do app Configuracoes).
+se conf["tema"] == "grafite" {
+    tema("#26282b", "#3a3f44", "#e8e8e8")
+}
+se conf["tema"] == "verde" {
+    tema("#1d3320", "#2e5d3a", "#e6f2e6")
+}
+se conf["tema"] == "vinho" {
+    tema("#3a1d26", "#5d2e3e", "#f5e6ec")
+}
+se conf["tema"] == "claro" {
+    tema("#cfd8dc", "#90a4ae", "#102027")
+}
+se conf["tema"] == "oceano" {
+    tema("#1e3a4c", "#2f5d75", "#e8f1f5")
+}
+# build119 (adendo do dono): preset XP (Luna) - o norte visual
+# da rodada; os mesmos valores das Configuracoes.
+se conf["tema"] == "xp" {
+    tema("#1f4e9e", "#3f8cf3", "#ffffff")
+}
+
+# ---- geometria real da tela (motor 9.4) ----
+seja t = tela()
+seja larg_tela = t["largura"]
+seja alt_tela = t["altura"]
+
+# Relogio ancorado na direita: estima a largura do texto do relogio
+# pelo formato ativo (~8 px por caractere no Xft 11).
+seja chars_relogio = 8
+se cfg_data {
+    chars_relogio = 12 + chars_relogio
+}
+se cfg_segundos {
+    chars_relogio = chars_relogio + 3
+}
+seja larg_relogio = chars_relogio * 8 + 10
+seja x_relogio = larg_tela - larg_relogio - 8
+seja x_dispositivos = x_relogio - 110 - 516
+seja x_bandeja = x_dispositivos + 116
+
+# build106: ha backlight controlavel? (sem ele, o item da
+# bandeja nem nasce - ex.: VM/monitor sem backlight)
+# build112: a deteccao e da biblioteca (brilho_dir), sem shell.
+se brilho_dir() != "" {
+    tem_backlight = 1
+}
+
+seja barra = janela("Barra Propria", larg_tela, 40)
+painel(barra)
+posicao(barra, 0, alt_tela - 40)
+botao(barra, "Iniciar", 8, 5, ao_iniciar)
+botao(barra, "Janelas", 104, 5, ao_janelas)
+rotulo(barra, "Propria UX - NAS pronto", 204, 13)
+# build106: bandeja a direita, antes dos dispositivos e do
+# relogio (rotulo + area_clique, o padrao clicavel da casa)
+rot_bandeja_wifi = rotulo(barra, "Wi-Fi: --", x_bandeja, 13)
+area_clique(barra, x_bandeja, 0, 190, 40, ao_bandeja_abrir, "wifi")
+rot_bandeja_som = rotulo(barra, "Som: --", x_bandeja + 190, 13)
+area_clique(barra, x_bandeja + 190, 0, 100, 40, ao_bandeja_abrir, "som")
+rot_bandeja_usb = rotulo(barra, "", x_bandeja + 290, 13)
+area_clique(barra, x_bandeja + 290, 0, 60, 40, ao_bandeja_abrir, "usb")
+se tem_backlight == 1 {
+    rot_bandeja_brilho = rotulo(barra, "Brilho: --", x_bandeja + 350, 13)
+    area_clique(barra, x_bandeja + 350, 0, 100, 40, ao_bandeja_abrir, "brilho")
+}
+rot_bandeja_modo = rotulo(barra, "Normal", x_bandeja + 450, 13)
+area_clique(barra, x_bandeja + 450, 0, 60, 40, ao_bandeja_abrir, "modo")
+seja dispositivos = rotulo(barra, "VPN off", x_dispositivos, 13)
+seja relogio = rotulo(barra, "", x_relogio, 13)
+# build119: clique DIREITO no relogio abre as Configuracoes ja
+# na secao Data e Hora (o app le a marca abrir-config.txt na
+# abertura e a apaga). O esquerdo nao faz nada - o relogio
+# continua sendo so o relogio.
+area_clique(barra, x_relogio, 0, larg_relogio, 40, ao_relogio_clique, "")
+
+temporizador(1000, tique)
+tique()
+atualizar_dispositivos()
+# build106: reaplica o modo de desempenho salvo e pinta a bandeja
+aplicar_desempenho(desempenho_atual)
+atualizar_bandeja()
+# desktop 9.4.5 (finalizacao da v13): o registro de inicio de
+# sessao vai ANTES do mostrar(barra) - o mostrar() bloqueia no
+# laco de eventos e a linha sessao|desktop|inicio nunca
+# disparava (parcial conhecido da build111).
+registrar_sessao("inicio", "sessao grafica")
+mostrar(barra)
+mostre "desktop encerrado"

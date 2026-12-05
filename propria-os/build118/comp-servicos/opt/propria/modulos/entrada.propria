@@ -1,0 +1,118 @@
+# ============================================================
+# entrada.propria - dispositivos de entrada via evdev, 100%
+# em Propria (build112, SPEC-userspace-propria.md).
+# Uso: importar "../modulos/entrada.propria"
+#
+# Le struct input_event (24 bytes em 64 bits: timeval q+q,
+# tipo H, codigo H, valor i) de /dev/input/eventN com a ponte
+# (abrir nao-bloqueante + poll + ler_bytes + desempacotar).
+# NENHUM codigo de tecla mora no motor: o mapa e desta
+# biblioteca - tecla nova ou remapeada = texto via OTA.
+#
+# Inclui as teclas de funcao multimidia (o "FN" dos notebooks):
+# brilho e volume ja nascem com codigo evdev proprio
+# (KEY_BRIGHTNESSUP/DOWN, KEY_VOLUMEUP/DOWN, KEY_MUTE) e o
+# desktop pode ouvi-las por aqui em vez de depender do WM.
+# ============================================================
+
+importar "sis.propria"
+
+seja EV_SYN = 0
+seja EV_KEY = 1
+seja EV_REL = 2
+seja EV_ABS = 3
+
+# Codigos evdev (include/uapi/linux/input-event-codes.h)
+seja TECLA_ESC = 1
+seja TECLA_ENTER = 28
+seja TECLA_ESPACO = 57
+seja TECLA_ENERGIA = 116
+seja TECLA_MUDO = 113
+seja TECLA_VOLUME_MENOS = 114
+seja TECLA_VOLUME_MAIS = 115
+seja TECLA_BRILHO_MENOS = 224
+seja TECLA_BRILHO_MAIS = 225
+seja TECLA_TOUCHPAD = 530
+
+# Nome legivel da tecla (o mapa editavel - texto via OTA).
+funcao entrada_nome_tecla(codigo) {
+  se codigo == TECLA_BRILHO_MAIS { retorne "brilho+" }
+  se codigo == TECLA_BRILHO_MENOS { retorne "brilho-" }
+  se codigo == TECLA_VOLUME_MAIS { retorne "volume+" }
+  se codigo == TECLA_VOLUME_MENOS { retorne "volume-" }
+  se codigo == TECLA_MUDO { retorne "mudo" }
+  se codigo == TECLA_ENERGIA { retorne "energia" }
+  se codigo == TECLA_TOUCHPAD { retorne "touchpad" }
+  se codigo == TECLA_ENTER { retorne "enter" }
+  se codigo == TECLA_ESC { retorne "esc" }
+  se codigo == TECLA_ESPACO { retorne "espaco" }
+  retorne "tecla-" + codigo
+}
+
+# Abre um /dev/input/eventN nao-bloqueante (o poll decide
+# quando ler; ler sem evento devolve lista vazia, nao trava).
+funcao entrada_abrir(caminho) {
+  retorne abrir(caminho, "leitura", "nb")
+}
+
+# Le os eventos ja disponiveis (sem esperar). Cada evento:
+# {"tipo", "codigo", "valor", "segundos", "micros"}.
+funcao entrada_ler(fd) {
+  seja eventos = []
+  se tamanho(poll([fd], 0)) == 0 {
+    retorne eventos
+  }
+  seja seguir = verdadeiro
+  enquanto seguir {
+    tentar {
+      seja dados = ler_bytes(fd, 24)
+      se dados == "" {
+        seguir = falso
+      } senao {
+        seja v = desempacotar("<qqHHi", dados)
+        adicionar(eventos, {"segundos": v[0], "micros": v[1],
+                            "tipo": v[2], "codigo": v[3],
+                            "valor": v[4]})
+      }
+    } erro {
+      seguir = falso
+    }
+  }
+  retorne eventos
+}
+
+# Espera ate timeout_ms por eventos e devolve os que vieram
+# (lista vazia = ninguem apertou nada).
+funcao entrada_esperar(fd, timeout_ms) {
+  se tamanho(poll([fd], timeout_ms)) == 0 {
+    retorne []
+  }
+  retorne entrada_ler(fd)
+}
+
+# Lista os /dev/input/event* que existem.
+funcao entrada_dispositivos() {
+  seja lista = []
+  para nome em sis_listar("/sys/class/input") {
+    se comeca_com(nome, "event") {
+      adicionar(lista, nome)
+    }
+  }
+  retorne lista
+}
+
+# Nome do dispositivo (ex.: "AT Translated Set 2 keyboard").
+funcao entrada_nome_dispositivo(evento) {
+  retorne sis_ler_valor("/sys/class/input/" + evento + "/device/name")
+}
+
+# Acha o primeiro eventN cujo nome contem o trecho (ex.:
+# "keyboard"). Devolve o caminho /dev/input/... ou "".
+funcao entrada_procurar(trecho) {
+  para nome em entrada_dispositivos() {
+    se contem(minusculas(entrada_nome_dispositivo(nome)), minusculas(trecho)) {
+      retorne "/dev/input/" + nome
+    }
+  }
+  retorne ""
+}

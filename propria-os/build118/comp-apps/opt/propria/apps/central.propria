@@ -1,0 +1,214 @@
+# Central de apps - Propria UX (motor v9.4).
+#
+# Catalogo CURADO de pacotes do Alpine 3.21 (nome + descricao em
+# pt + se esta no repositorio LOCAL /media/sda/apks da midia de
+# boot, instalavel sem internet). O estado "instalado" vem de
+# `apk info -e`. Instalar/remover pede CONFIRMACAO antes e roda
+# `apk add` / `apk del`; o resultado aparece na tela. A janela e
+# recriada apos cada operacao (mesmo padrao do app Arquivos).
+#
+# build118 (SPEC-progresso): o apk roda em SEGUNDO PLANO e a
+# tela mostra a fase + a barra indeterminada ANIMADA (o apk nao
+# expoe fracao - % inventado, nunca). O fim e sinalizado pelo
+# arquivo dados/.sistema/tmp-central/apk-status.txt, lido pelo
+# temporizador; fechar a janela NAO mata a operacao. As chaves
+# fluent/animacao do ux.conf (secao UX das Configuracoes)
+# mandam na barra, como no Atualizador.
+
+seja NOMES = ["htop", "nano", "mc", "tmux", "git", "curl", "rsync", "jq", "tree", "wget", "bridge", "vlan", "usb-modeswitch", "scanelf", "file"]
+seja DESCS = ["monitor de processos interativo", "editor de texto simples", "gerenciador de arquivos em texto", "multiplexador de terminais", "controle de versao", "cliente HTTP de linha de comando", "sincronizacao de arquivos", "consulta JSON na linha de comando", "lista pastas em arvore", "baixar arquivos (HTTP/FTP)", "ponte de rede (bridge-utils)", "VLAN (802.1q)", "modo USB de modens 3G/4G", "inspeciona binarios ELF", "identifica tipos de arquivo"]
+seja LOCAL = [falso, falso, falso, falso, falso, falso, falso, falso, falso, verdadeiro, verdadeiro, verdadeiro, verdadeiro, verdadeiro, falso]
+
+funcao instalado(nome) {
+    retorne aparar(executar_cmd(["apk", "info", "-e", nome])) != ""
+}
+
+funcao linha_item(i) {
+    seja s = NOMES[i] + " - " + DESCS[i]
+    se instalado(NOMES[i]) {
+        s = s + "  [instalado]"
+    } senao {
+        se LOCAL[i] {
+            s = s + "  [repo local]"
+        } senao {
+            s = s + "  [repo remoto]"
+        }
+    }
+    retorne s
+}
+
+funcao ao_escolher(item) {
+    selecionado = dividir(item, " - ")[0]
+    mudar_texto(rot_sel, "Selecionado: " + selecionado)
+    pendente = ""
+    mudar_texto(rot_estado, "")
+}
+
+funcao ao_instalar() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um pacote na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            mudar_texto(rot_estado, selecionado + " ja esta instalado.")
+        } senao {
+            pendente = "instalar"
+            mudar_texto(rot_estado, "Confirmar instalacao de " + selecionado + "? Clique em Confirmar.")
+        }
+    }
+}
+
+funcao ao_remover() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um pacote na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            pendente = "remover"
+            mudar_texto(rot_estado, "Confirmar remocao de " + selecionado + "? Clique em Confirmar.")
+        } senao {
+            mudar_texto(rot_estado, selecionado + " nao esta instalado.")
+        }
+    }
+}
+
+funcao ao_confirmar() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se pendente == "" ou selecionado == "" {
+        mudar_texto(rot_estado, "Nada para confirmar - use Instalar ou Remover antes.")
+    } senao {
+        seja nome = selecionado
+        seja acao = pendente
+        pendente = ""
+        selecionado = ""
+        operacao = nome
+        acao_operacao = acao
+        anim_fase_c = 0
+        anim_dir_c = 1
+        # build118: apk em segundo plano; o status nasce vazio e
+        # o trabalhador grava FIM ao terminar (o nome vem do
+        # catalogo fixo - sem entrada do usuario no comando).
+        executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/tmp-central && rm -f /opt/propria/dados/.sistema/tmp-central/apk-status.txt"])
+        se acao == "instalar" {
+            executar_cmd(["/bin/sh", "-c", "apk add " + nome + " > /opt/propria/dados/.sistema/tmp-central/apk.log 2>&1; echo FIM > /opt/propria/dados/.sistema/tmp-central/apk-status.txt &"])
+            mudar_texto(rot_estado, "Instalando " + nome + "... (a barra anda sem %: o apk nao expoe fracao)")
+        } senao {
+            executar_cmd(["/bin/sh", "-c", "apk del " + nome + " > /opt/propria/dados/.sistema/tmp-central/apk.log 2>&1; echo FIM > /opt/propria/dados/.sistema/tmp-central/apk-status.txt &"])
+            mudar_texto(rot_estado, "Removendo " + nome + "... (a barra anda sem %: o apk nao expoe fracao)")
+        }
+    }
+}
+
+funcao tique_central() {
+    se operacao == "" {
+        retorne 0
+    }
+    tentar {
+        seja st = aparar(executar_cmd(["cat", "dados/.sistema/tmp-central/apk-status.txt"]))
+        se st == "FIM" {
+            seja nome = operacao
+            seja acao = acao_operacao
+            operacao = ""
+            se barra_c != 0 {
+                mudar_progresso(barra_c, 0)
+            }
+            se acao == "instalar" {
+                se instalado(nome) {
+                    mensagem = "OK: " + nome + " instalado."
+                } senao {
+                    mensagem = "ERRO: " + nome + " nao instalou (rede/repos?)."
+                }
+            } senao {
+                se nao instalado(nome) {
+                    mensagem = "OK: " + nome + " removido."
+                } senao {
+                    mensagem = "ERRO: " + nome + " nao removeu."
+                }
+            }
+            fechar(tela)
+        } senao {
+            se barra_c != 0 e ux_animacao_c {
+                anim_fase_c = anim_fase_c + anim_dir_c * 6
+                se anim_fase_c >= 100 {
+                    anim_fase_c = 100
+                    anim_dir_c = -1
+                }
+                se anim_fase_c <= 0 {
+                    anim_fase_c = 0
+                    anim_dir_c = 1
+                }
+                mudar_progresso(barra_c, anim_fase_c)
+            }
+        }
+    } erro {}
+    retorne 0
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao montar() {
+    seja itens = []
+    seja i = 0
+    enquanto i < tamanho(NOMES) {
+        adicionar(itens, linha_item(i))
+        i = i + 1
+    }
+    seja t = tela()
+    tela = janela("Central de apps - Propria UX", 700, 545)
+    posicao(tela, (t["largura"] - 700) / 2, (t["altura"] - 545) / 2)
+    rotulo(tela, "Central de apps - catalogo curado (Alpine 3.21)", 20, 14)
+    lista(tela, itens, 20, 44, 660, 348, ao_escolher)
+    rot_sel = rotulo(tela, "Selecionado: " + selecionado, 20, 404)
+    rot_estado = rotulo(tela, mensagem, 20, 430)
+    se ux_fluent_c {
+        barra_c = barra_progresso(tela, 20, 452, 660, 14, 0)
+    }
+    temporizador(300, tique_central)
+    botao(tela, "Instalar", 20, 478, ao_instalar)
+    botao(tela, "Remover", 150, 478, ao_remover)
+    botao(tela, "Confirmar", 280, 478, ao_confirmar)
+    botao(tela, "Fechar", 430, 478, ao_fechar)
+}
+
+seja selecionado = ""
+seja pendente = ""
+seja mensagem = ""
+seja tela = 0
+seja rot_sel = 0
+seja rot_estado = 0
+seja sair = falso
+# build118: operacao apk em curso + barra indeterminada
+seja operacao = ""
+seja acao_operacao = ""
+seja barra_c = 0
+seja anim_fase_c = 0
+seja anim_dir_c = 1
+seja ux_fluent_c = verdadeiro
+seja ux_animacao_c = verdadeiro
+tentar {
+    seja bruto_c = carregar("dados/.config/ux.conf")
+    para l_c em dividir(bruto_c, "\n") {
+        seja p_c = dividir(l_c, "=")
+        se tamanho(p_c) == 2 {
+            se aparar(p_c[0]) == "fluent" { ux_fluent_c = aparar(p_c[1]) != "nao" }
+            se aparar(p_c[0]) == "animacao" { ux_animacao_c = aparar(p_c[1]) != "nao" }
+        }
+    }
+} erro {}
+enquanto nao sair {
+    montar()
+    mostrar(tela)
+}
+mostre "central encerrada"

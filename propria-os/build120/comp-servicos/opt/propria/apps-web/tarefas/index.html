@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tarefas de Matemática — Propria OS</title>
+<style>
+  body { font-family: sans-serif; background: #f4f6f8; color: #222;
+         margin: 0; padding: 40px 20px; }
+  .cartao { max-width: 640px; margin: 0 auto; background: #fff;
+            border: 1px solid #d5dbe1; border-radius: 10px;
+            padding: 28px 32px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #5a6a72; margin: 0 0 18px; }
+  code { background: #eef1f3; padding: 1px 5px; border-radius: 4px; }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<div class="cartao">
+  <h1>Tarefas de Matemática</h1>
+  <p class="sub">App do Propria OS (edição Server) — servido localmente
+  em <code>127.0.0.1:8085</code>.</p>
+  <p><strong>A estrutura está pronta; o conteúdo do app ainda não foi
+  instalado nesta máquina.</strong></p>
+  <p>O aplicativo é o projeto <em>Estudos Shougakkou</em>
+  (repositório <code>tarefas-de-matematica</code> do dono, um PWA em
+  TypeScript). Para instalar o conteúdo de verdade, no computador
+  onde o projeto está clonado:</p>
+  <ol>
+    <li><code>npm run build:site</code> — gera a pasta <code>dist-site</code>;</li>
+    <li>copiar o conteúdo de <code>dist-site</code> para
+        <code>/opt/propria/apps-web/tarefas/</code> neste sistema
+        (componente servicos), substituindo esta página.</li>
+  </ol>
+  <p>Depois disso o app abre completo neste mesmo endereço, inclusive
+  nas sessões dos usuários do terminal que tiverem
+  “Tarefas de Matemática” marcado no acesso.</p>
+</div>
+</body>
+</html>

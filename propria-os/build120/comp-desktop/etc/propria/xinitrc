@@ -1,0 +1,86 @@
+#!/bin/sh
+# Sessao grafica do Propria OS - Propria UX (desktop 9.3).
+#
+# Quem aparece para o usuario e o desktop em Propria
+# (apps/desktop_sessao.propria: barra estilo XP, menu Iniciar,
+# relogio) rodando no motor C v9.4. Por baixo:
+#   - IceWM continua como gerenciador de janelas, mas com a barra
+#     dele escondida (ShowTaskBar=0 em /etc/icewm/preferences) e as
+#     janelas Propria tratadas como paineis (/etc/icewm/winoptions);
+#   - PCManFM --desktop pinta o fundo e os icones da area de
+#     trabalho, como na 8.8.1.
+# O desktop em Propria roda em laco: se ele encerrar (ou cair), a
+# sessao o reinicia em 2 segundos - o mesmo padrao do iniciar.sh
+# com o shell do console. A saida vai para /var/log/desktop.log
+# (o xinit ja e chamado com esse destino pelo 90-desktop.start).
+setxkbmap jp 2>/dev/null
+eval $(dbus-launch --sh-syntax) 2>/dev/null
+# Propria UX: a cor de fundo do desktop vem de
+# dados/.config/ux.conf (fundo_desktop, gravada pelo app
+# Configuracoes). Aplica de dois jeitos (o ambiente da sessao tem
+# HOME=/ , entao nao da para confiar so na config de usuario):
+#  1) direto no modelo do sistema /etc/xdg/pcmanfm/... (o caminho
+#     que o PCManFM le quando nao ha config de usuario; a raiz e
+#     overlay gravavel e o sed e idempotente);
+#  2) gera a config de usuario a partir do modelo ja ajustado.
+UXCONF=/opt/propria/dados/.config/ux.conf
+FUNDO=$(sed -n 's/^fundo_desktop=//p' "$UXCONF" 2>/dev/null | head -1)
+case "$FUNDO" in \#??????)
+  MODELO=/etc/xdg/pcmanfm/default/pcmanfm.conf
+  sed -i "s/^desktop_bg=.*/desktop_bg=$FUNDO/" "$MODELO" 2>/dev/null
+  CONF_HOME="$HOME"
+  case "$CONF_HOME" in ""|/) CONF_HOME=/root ;; esac
+  mkdir -p "$CONF_HOME/.config/pcmanfm/default" 2>/dev/null
+  sed "s/^desktop_bg=.*/desktop_bg=$FUNDO/" "$MODELO" \
+    > "$CONF_HOME/.config/pcmanfm/default/pcmanfm.conf" 2>/dev/null
+  echo "Propria UX: fundo do desktop = $FUNDO" >> /var/log/desktop.log
+  ;;
+esac
+pcmanfm --desktop >/dev/null 2>&1 &
+icewm >/dev/null 2>&1 &
+cd /opt/propria || exit 1
+# build119 (desktop 9.4.7): TELA DE LOGIN do sistema INSTALADO.
+# Condicoes (as duas): boot do disco instalado (mesmos sinais
+# do sistema_instalado() da sessao: root= de disco no cmdline
+# ou a raiz montada de um /dev) E a senha da instalacao ja
+# definida (a marca que o aplicar-senha.sh grava). Na sessao
+# LIVE do pendrive, ou antes da senha existir, NADA muda: a
+# sessao abre direto, como sempre - a tela nunca pode barrar
+# o assistente de primeira inicializacao nem a live.
+# O app de login grava /tmp/propria-login-ok ao conferir a
+# senha; 5 quedas seguidas do app (crash, nunca senha errada -
+# senha errada nao derruba o app) abrem a sessao com um AVISO
+# no log: a saida de emergencia do dono, alem do shell do tty1.
+INSTALADO=0
+case "$(cat /proc/cmdline 2>/dev/null)" in
+  *root=UUID=*|*root=/dev/*) INSTALADO=1 ;;
+esac
+if [ "$INSTALADO" = 0 ]; then
+  if awk '$2 == "/" && $1 ~ /^\/dev\// {f=1} END {exit !f}' /proc/mounts; then
+    INSTALADO=1
+  fi
+fi
+if [ "$INSTALADO" = 1 ] && [ -f /opt/propria/dados/.config/senha-definida ]; then
+  rm -f /tmp/propria-login-ok
+  TENT_LOGIN=0
+  while [ ! -f /tmp/propria-login-ok ] && [ "$TENT_LOGIN" -lt 5 ]; do
+    ./propria-c apps/login_sessao.propria
+    TENT_LOGIN=$((TENT_LOGIN + 1))
+  done
+  if [ -f /tmp/propria-login-ok ]; then
+    rm -f /tmp/propria-login-ok
+    echo "Propria UX: login confirmado - abrindo a sessao" >> /var/log/desktop.log
+  else
+    echo "Propria UX: AVISO - a tela de login caiu 5 vezes; abrindo a sessao sem ela (emergencia)" >> /var/log/desktop.log
+  fi
+fi
+# build117 (desktop 9.4.6): reserva a faixa da barra no IceWM
+# (strut EWMH) - sem ela, janela maximizada desliza para baixo da
+# barra e o rodape dos programas corta (SPEC-janelas, estagio 1).
+# O ajudante vigia a barra e reaplica a reserva se ela renascer.
+python3 /etc/propria/barra_strut.py >/dev/null 2>&1 &
+while true; do
+  ./propria-c apps/desktop_sessao.propria
+  echo "desktop Propria encerrado - reiniciando em 2 segundos..."
+  sleep 2
+done

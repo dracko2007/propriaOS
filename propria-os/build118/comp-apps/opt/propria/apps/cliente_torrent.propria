@@ -1,0 +1,127 @@
+# Cliente qBittorrent 100% em Propria - sem ponte Python.
+# Aplica a politica de seeding 24/7 direto na Web API do qBittorrent:
+# lista os torrents, compara o ratio com a meta e pausa quem ja atingiu.
+#
+# Uso (motor C ou Python, tanto faz):
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria            # so mostra
+#   PROPRIA_MOTOR=c ./propria apps/cliente_torrent.propria aplicar    # pausa de verdade
+#
+# Configuracao por variaveis de ambiente:
+#   QBIT_URL  (padrao http://localhost:8080)
+#   QBIT_USER e QBIT_PASS (login; vazio = sem autenticacao)
+#   META_RATIO (padrao 2)
+#
+# Semeie apenas conteudo que voce tem direito de distribuir.
+
+funcao codificar(valor) {
+  seja s = texto(valor)
+  s = substituir(s, "%", "%25")
+  s = substituir(s, " ", "%20")
+  s = substituir(s, "&", "%26")
+  s = substituir(s, "=", "%3D")
+  s = substituir(s, "+", "%2B")
+  s = substituir(s, "@", "%40")
+  s = substituir(s, ":", "%3A")
+  s = substituir(s, "/", "%2F")
+  retorne s
+}
+
+funcao extrair_sid(cabecalhos) {
+  se nao tem_chave(cabecalhos, "set-cookie") {
+    retorne ""
+  }
+  seja valor = cabecalhos["set-cookie"]
+  seja partes = dividir(valor, ";")
+  retorne aparar(partes[0])
+}
+
+funcao estado_pausado(estado) {
+  retorne estado == "pausedUP" ou estado == "stoppedUP" ou estado == "pausedDL" ou estado == "stoppedDL"
+}
+
+funcao nome_do(t) {
+  se tem_chave(t, "name") {
+    retorne t["name"]
+  }
+  retorne t["nome"]
+}
+
+funcao principal() {
+  seja base = ambiente("QBIT_URL")
+  se base == "" {
+    base = "http://localhost:8080"
+  }
+  seja usuario = ambiente("QBIT_USER")
+  seja senha = ambiente("QBIT_PASS")
+  seja meta = 2
+  seja meta_texto = ambiente("META_RATIO")
+  se meta_texto != "" {
+    meta = numero(meta_texto)
+  }
+  seja aplicar = tamanho(argumentos()) > 0 e argumentos()[0] == "aplicar"
+
+  mostre "qBittorrent: " + base
+  mostre "Meta de ratio: " + meta
+
+  seja cookie = ""
+  se usuario != "" {
+    seja login = requisicao("POST", base + "/api/v2/auth/login", {
+      "corpo": "username=" + codificar(usuario) + "&password=" + codificar(senha),
+      "cabecalhos": {"Content-Type": "application/x-www-form-urlencoded"}
+    })
+    se login["status"] != 200 {
+      mostre "Login falhou (HTTP " + login["status"] + ")"
+      retorne 0
+    }
+    cookie = extrair_sid(login["cabecalhos"])
+    se cookie == "" {
+      mostre "Login sem cookie de sessao - verifique usuario e senha"
+      retorne 0
+    }
+    mostre "Login ok"
+  }
+
+  seja cabecalhos = {}
+  se cookie != "" {
+    cabecalhos["Cookie"] = cookie
+  }
+  seja resposta = requisicao("GET", base + "/api/v2/torrents/info", {"cabecalhos": cabecalhos})
+  se resposta["status"] != 200 {
+    mostre "Nao consegui listar os torrents (HTTP " + resposta["status"] + ")"
+    retorne 0
+  }
+  seja torrents = de_json(resposta["corpo"])
+  seja pausados = 0
+  seja i = 0
+  enquanto i < tamanho(torrents) {
+    seja t = torrents[i]
+    seja ratio = t["ratio"]
+    seja estado = t["state"]
+    seja acao = "continuar semeando"
+    se ratio >= meta {
+      acao = "meta atingida"
+    }
+    mostre nome_do(t) + ": ratio " + ratio + " (meta " + meta + ") -> " + acao
+    se aplicar e ratio >= meta e nao estado_pausado(estado) {
+      seja parada = requisicao("POST", base + "/api/v2/torrents/stop", {
+        "corpo": "hashes=" + t["hash"],
+        "cabecalhos": {"Cookie": cookie, "Content-Type": "application/x-www-form-urlencoded"}
+      })
+      se parada["status"] == 200 {
+        mostre "  pausado."
+        pausados = pausados + 1
+      } senao {
+        mostre "  falha ao pausar (HTTP " + parada["status"] + ")"
+      }
+    }
+    i = i + 1
+  }
+  se aplicar {
+    mostre "Pausados nesta rodada: " + pausados
+  } senao {
+    mostre "Modo de teste: nada foi pausado (passe 'aplicar' para pausar de verdade)"
+  }
+  retorne 0
+}
+
+principal()
