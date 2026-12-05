@@ -1,0 +1,26 @@
+# ============================================================
+# logs.propria - modulo de logs do Propria OS (build111,
+# SPEC-logs.md). Uso: importar "../modulos/logs.propria"
+#
+# registrar(categoria, origem, evento, detalhe) acrescenta UMA
+# linha no arquivo do dia em dados/.sistema/logs/ chamando o
+# escritor canonico (sistema/logs.py, componente servicos) -
+# e ele quem conhece o formato, o colapso de repeticoes, o
+# logs.conf e a ancoragem. Categorias: sessao, desktop, shell,
+# sistema, seguranca.
+#
+# REGRA DE OURO: registre ACOES, nunca CONTEUDO - o detalhe e o
+# NOME da acao (comando, rede, app); senhas e textos digitados
+# jamais entram aqui (o logs.py ainda higieniza os campos).
+#
+# Falhar ao logar NUNCA derruba quem chama: a chamada inteira
+# fica dentro de tentar/erro e o logs.py sempre sai com 0.
+# ============================================================
+
+funcao registrar(categoria, origem, evento, detalhe) {
+  tentar {
+    executar_cmd(["python3", "/opt/propria/sistema/logs.py", "registrar", categoria, origem, evento, detalhe])
+  } erro {
+  }
+  retorne 0
+}
