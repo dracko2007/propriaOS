@@ -1,0 +1,102 @@
+# ============================================================
+# sis.propria - a base do user-space em Propria (build112,
+# SPEC-userspace-propria.md). Uso:
+#   importar "../modulos/sis.propria"
+#
+# sysfs/proc/devfs sao arquivos: ler e escrever vao PELA PONTE
+# do motor 9.7 (abrir/ler_bytes/escrever_bytes), nunca por
+# carregar/salvar (que tem a caixa de areia da linguagem) e
+# nunca por shell. Erros do kernel chegam como erro tratavel
+# de Propria (tentar/erro, errno em mensagem_erro) - quem chama
+# decide o que fazer.
+#
+# UNICA concessao: listar diretorio usa `ls` via executar_cmd.
+# A ponte minima nao tem getdents (seria outra primitiva); a
+# enumeracao de diretorio e rara e fria - documentado aqui
+# para ninguem achar que o resto tambem sai pela shell.
+# ============================================================
+
+funcao sis_ler_bytes(caminho, maximo) {
+  seja fd = abrir(caminho, "leitura")
+  seja dados = ler_bytes(fd, maximo)
+  fechar_fd(fd)
+  retorne dados
+}
+
+funcao sis_ler_texto(caminho) {
+  retorne sis_ler_bytes(caminho, 65536)
+}
+
+# Le um arquivo de texto e devolve sem espacos das pontas
+# (o formato de quase todo o sysfs: um valor + \n).
+funcao sis_ler_valor(caminho) {
+  retorne aparar(sis_ler_texto(caminho))
+}
+
+# Numero de um arquivo do sysfs; -1 se nao der para ler/interpretar.
+funcao sis_ler_numero(caminho) {
+  tentar {
+    retorne numero(sis_ler_valor(caminho))
+  } erro {
+    retorne -1
+  }
+}
+
+# Escreve texto (uma escrita so - o sysfs espera o valor inteiro
+# de uma vez). Devolve verdadeiro; erro do kernel e tratavel.
+funcao sis_escrever_texto(caminho, texto) {
+  seja fd = abrir(caminho, "escrita")
+  escrever_bytes(fd, texto)
+  fechar_fd(fd)
+  retorne verdadeiro
+}
+
+funcao sis_escrever_numero(caminho, valor) {
+  retorne sis_escrever_texto(caminho, "" + valor)
+}
+
+# O caminho existe e da para abrir para leitura?
+funcao sis_existe(caminho) {
+  tentar {
+    seja fd = abrir(caminho, "leitura")
+    fechar_fd(fd)
+    retorne verdadeiro
+  } erro {
+    retorne falso
+  }
+}
+
+# Nomes dentro de um diretorio (via ls - ver o cabecalho).
+funcao sis_listar(caminho) {
+  seja saida = executar_cmd(["ls", caminho])
+  se saida == "" {
+    retorne []
+  }
+  retorne dividir(saida, "\n")
+}
+
+# Byte (0-255) na posicao i de um texto binario - atalho de
+# desempacotar para quem varre buffers (uevents, setores).
+funcao sis_byte(dados, i) {
+  retorne desempacotar("<B", dados, i)[0]
+}
+
+# Fatia binaria [inicio, inicio+n) de um texto binario.
+funcao sis_fatia(dados, inicio, n) {
+  se n <= 0 {
+    retorne ""
+  }
+  retorne desempacotar("<" + n + "s", dados, inicio)[0]
+}
+
+# Hex minusculo de um byte (para MAC, dumps e afins).
+funcao sis_hexbyte(b) {
+  seja digitos = "0123456789abcdef"
+  retorne digitos[sis_div_int(b, 16)] + digitos[b % 16]
+}
+
+# Divisao INTEIRA (a '/' da linguagem e decimal quando nao
+# exata; o kernel e o sysfs so falam inteiros). Para a, b >= 0.
+funcao sis_div_int(a, b) {
+  retorne (a - a % b) / b
+}

@@ -1,0 +1,102 @@
+# ============================================================
+# barramento.propria - I2C e GPIO em Propria (build112,
+# SPEC-userspace-propria.md). Uso:
+#   importar "../modulos/barramento.propria"
+#
+# I2C: o caminho simples (I2C_SLAVE + ler/escrever no fd,
+# que atende a maioria dos sensores: escreve o registrador,
+# le os dados) e o caminho completo I2C_RDWR com as structs
+# empacotadas e os ponteiros resolvidos pelo ioctl_ref -
+# os sensores/fas do servidor moram aqui, nao no motor.
+# GPIO: pela interface sysfs classica (/sys/class/gpio),
+# que dispensa ioctl: exportar, direcao, valor.
+# ============================================================
+
+importar "sis.propria"
+
+seja I2C_SLAVE = 1795       # 0x0703
+seja I2C_RDWR = 1799        # 0x0707
+seja I2C_M_RD = 1           # flag de leitura da i2c_msg
+
+funcao barramento_i2c_abrir(bus) {
+  retorne abrir("/dev/i2c-" + bus, "leitura-escrita")
+}
+
+# Seleciona o endereco escravo (ioctl de argumento inteiro).
+funcao barramento_i2c_escravo(fd, endereco) {
+  ioctl(fd, I2C_SLAVE, endereco)
+  retorne verdadeiro
+}
+
+# Transacao simples: seleciona, escreve (registrador) e,
+# se n_leitura > 0, le a resposta na mesma transacao logica.
+funcao barramento_i2c_transacao(fd, endereco, escrita, n_leitura) {
+  barramento_i2c_escravo(fd, endereco)
+  se escrita != "" {
+    escrever_bytes(fd, escrita)
+  }
+  se n_leitura > 0 {
+    retorne ler_bytes(fd, n_leitura)
+  }
+  retorne ""
+}
+
+# I2C_RDWR de verdade: 1 msg de escrita (se tam_escrita > 0)
+# + 1 de leitura (se n_leitura > 0), numa unica chamada.
+# Layout do buffer unico (os ponteiros sao deslocamentos
+# para o ioctl_ref resolver - o programa nunca ve endereco):
+#   [0..16)    i2c_rdwr_ioctl_data {ptr@0, nmsgs@8, pad@12}
+#   [16..)     i2c_msg[n] {addr, flags, len, pad2, ptr@+8}
+#   [base..)   dados da escrita, depois o espaco da leitura
+# tam_escrita vem explicito: como em C (i2c_msg.len), quem
+# monta o quadro sabe o tamanho dele.
+funcao barramento_i2c_rdwr(fd, endereco, escrita, tam_escrita, n_leitura) {
+  seja n_msgs = 0
+  se tam_escrita > 0 { n_msgs = n_msgs + 1 }
+  se n_leitura > 0 { n_msgs = n_msgs + 1 }
+  se n_msgs == 0 {
+    retorne ""
+  }
+  seja base_dados = 16 + 16 * n_msgs
+  seja cab = empacotar("<QII", 0, n_msgs, 0)
+  seja msgs = ""
+  seja correcoes = [[0, 16]]
+  seja pos_msg = 16
+  se tam_escrita > 0 {
+    msgs = msgs + empacotar("<HHH2xQ", endereco, 0, tam_escrita, 0)
+    adicionar(correcoes, [pos_msg + 8, base_dados])
+    pos_msg = pos_msg + 16
+  }
+  se n_leitura > 0 {
+    msgs = msgs + empacotar("<HHH2xQ", endereco, I2C_M_RD, n_leitura, 0)
+    adicionar(correcoes, [pos_msg + 8, base_dados + tam_escrita])
+    pos_msg = pos_msg + 16
+  }
+  seja buffer = cab + msgs + escrita + empacotar("<" + n_leitura + "x")
+  seja resp = ioctl_ref(fd, I2C_RDWR, buffer, correcoes)
+  se n_leitura > 0 {
+    retorne sis_fatia(resp, base_dados + tam_escrita, n_leitura)
+  }
+  retorne ""
+}
+
+# --- GPIO (sysfs classico) ---
+
+funcao barramento_gpio_exportar(n) {
+  se sis_existe("/sys/class/gpio/gpio" + n) {
+    retorne verdadeiro
+  }
+  retorne sis_escrever_numero("/sys/class/gpio/export", n)
+}
+
+funcao barramento_gpio_direcao(n, direcao) {
+  retorne sis_escrever_texto("/sys/class/gpio/gpio" + n + "/direction", direcao)
+}
+
+funcao barramento_gpio_escrever(n, valor) {
+  retorne sis_escrever_numero("/sys/class/gpio/gpio" + n + "/value", valor)
+}
+
+funcao barramento_gpio_ler(n) {
+  retorne sis_ler_numero("/sys/class/gpio/gpio" + n + "/value")
+}
