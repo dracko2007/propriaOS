@@ -1,0 +1,70 @@
+# Bloco de Notas - editor de texto simples (porte do
+# pacote XP Luna do dono, build129/apps 9.3.24, sobre a
+# arvore atual). Abrir/Salvar de verdade com carregar()/
+# salvar() do motor. Diferenca do pacote: a abertura fica
+# dentro de tentar/erro - caminho que o motor nao alcanca
+# vira aviso na tela, nao queda do app.
+seja jan = 0
+seja campo_arq = 0
+seja campo_txt = 0
+seja status = 0
+seja caminho_atual = ""
+
+funcao b_abrir() {
+    seja c = aparar(valor(campo_arq))
+    se c == "" {
+        mudar_texto(status, "Digite o caminho do arquivo.")
+        retorne 0
+    }
+    tentar {
+        seja conteudo = carregar(c)
+        mudar_texto(campo_txt, conteudo)
+        caminho_atual = c
+        mudar_texto(status, "Aberto: " + c)
+    } erro {
+        mudar_texto(status, "Não consegui abrir: " + c)
+    }
+}
+
+funcao b_salvar() {
+    seja c = aparar(valor(campo_arq))
+    se c == "" {
+        mudar_texto(status, "Digite o caminho para salvar.")
+        retorne 0
+    }
+    tentar {
+        salvar(c, valor(campo_txt))
+        caminho_atual = c
+        mudar_texto(status, "Salvo em: " + c)
+    } erro {
+        mudar_texto(status, "Não consegui salvar em: " + c)
+    }
+}
+
+funcao b_novo() {
+    mudar_texto(campo_txt, "")
+    mudar_texto(campo_arq, "")
+    caminho_atual = ""
+    mudar_texto(status, "Novo documento.")
+}
+
+funcao b_fechar() {
+    fechar(jan)
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+jan = janela("Bloco de Notas", 560, 430)
+posicao(jan, 403, 150)
+
+rotulo(jan, "Arquivo:", 12, 14)
+campo_arq = campo(jan, 76, 10, 340)
+botao(jan, "Abrir", 424, 10, b_abrir)
+botao(jan, "Salvar", 484, 10, b_salvar)
+
+caixa_arredondada(jan, 12, 48, 536, 300, "#ffffff", "#245edb", 6)
+campo_txt = campo(jan, 20, 56, 520)
+
+status = rotulo(jan, "Digite o caminho (ex.: dados/nota.txt) e clique em Abrir.", 12, 360)
+botao(jan, "Novo", 12, 392, b_novo)
+botao(jan, "Fechar", 90, 392, b_fechar)
+mostrar(jan)

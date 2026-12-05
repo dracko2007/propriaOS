@@ -1,0 +1,32 @@
+# Propria UX - quem e dock e so a BARRA:
+# A barra da sessao se marca com painel() (motor 9.4): classe WM
+# propria-barra/PropriaBarra. Ela e o UNICO dock: sem titulo, sem
+# borda, em todas as areas de trabalho. (A reserva da faixa dela
+# NAO vem daqui: e o strut EWMH que o barra_strut.py aplica -
+# build117.)
+PropriaBarra.dTitleBar: 0
+PropriaBarra.dBorder: 0
+PropriaBarra.allWorkspaces: 1
+propria-barra.PropriaBarra.dTitleBar: 0
+propria-barra.PropriaBarra.dBorder: 0
+propria-barra.PropriaBarra.allWorkspaces: 1
+propria-barra.PropriaBarra.layer: Dock
+# build117 (desktop 9.4.6) - ESTAGIO 2 da SPEC-janelas:
+# ate a 9.4.5, TODA janela da classe PropriaGUI nascia sem titulo
+# nem borda (as linhas PropriaGUI.dTitleBar/dBorder: 0 moravam
+# aqui) - por isso os apps Propria nao tinham os 3 botoes, nao
+# arrastavam e nao redimensionavam. Essas linhas SAIRAM: app
+# Propria agora e janela de verdade do IceWM, com barra de titulo,
+# botoes minimizar/maximizar/fechar, arrastar e bordas de resize
+# (o conteudo continua em coordenadas absolutas; quem precisava
+# caber na area util - Configuracoes - foi ajustado no apps 9.3.9).
+#
+# As janelas da PROPRIA sessao (menu Iniciar, lista de janelas,
+# popups da bandeja, avisos do atualizador, confirmacao) continuam
+# sem decoracao - mas NAO por excecao neste ficheiro: a sessao as
+# marca com painel() ao criar, e elas ganham esta mesma classe
+# (PropriaBarra) da barra. Achado do aceite da build117: excecao
+# por TITULO no winoptions nao casa com o titulo da janela no
+# IceWM 3.6 (a chave e o res_name/res_class) - as linhas
+# "Menu Iniciar.dTitleBar" e "Barra Propria.dTitleBar" do
+# ficheiro antigo eram inertes, mascaradas pela regra de classe.

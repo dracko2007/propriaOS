@@ -1,0 +1,101 @@
+# Desligar o computador - dialogo estilo Windows XP
+# (build129/apps 9.3.24).
+#
+# REFEITO no porte: o desligar.propria do pacote XP Luna
+# chamava /sbin/poweroff DIRETO, sem trilha e sem parar
+# nada antes. Aqui NENHUMA acao sai crua: as quatro passam
+# pelo fluxo de energia do sistema - o mesmo energia.sh
+# (componente servicos) que o painel Energia do desktop
+# usa, com a sequencia em passos gravada na trilha
+# persistente (dados/.sistema/energia.log, sync a cada
+# passo), os servicos parando primeiro e o LOG DESLIGADO
+# POR ULTIMO (regra permanente do dono). Sem o script
+# (servicos muito antigo), vale o comando cru de reserva
+# que o desktop tambem usa.
+seja jan = 0
+seja sair = falso
+seja destino = "escolha"
+seja acao_escolhida = ""
+seja rotulo_acao = ""
+
+funcao ir_para(d) {
+    destino = d
+    fechar(jan)
+}
+
+funcao escolher(acao, rotulo_txt) {
+    acao_escolhida = acao
+    rotulo_acao = rotulo_txt
+    ir_para("confirma")
+}
+
+funcao b_desligar() { escolher("desligar", "Desligar") }
+funcao b_reiniciar() { escolher("reiniciar", "Reiniciar") }
+funcao b_suspender() { escolher("suspender", "Suspender") }
+funcao b_logoff() { escolher("sair", "Fazer logoff") }
+funcao b_cancelar() {
+    sair = verdadeiro
+    fechar(jan)
+}
+funcao b_voltar() {
+    ir_para("escolha")
+}
+
+funcao b_executar() {
+    # A marca de fim de sessao avisa os vigias (as mortes
+    # dos apps na queda nao sao crashes) - o desktop faz o
+    # mesmo nas acoes que encerram a sessao.
+    se acao_escolhida == "desligar" ou acao_escolhida == "reiniciar" ou acao_escolhida == "sair" {
+        executar_cmd(["touch", "/tmp/propria-sessao-fim"])
+    }
+    seja reserva = "poweroff"
+    se acao_escolhida == "reiniciar" {
+        reserva = "reboot"
+    }
+    se acao_escolhida == "suspender" {
+        reserva = "(sleep 1; echo mem > /sys/power/state)"
+    }
+    se acao_escolhida == "sair" {
+        reserva = "(sleep 1; killall Xorg; killall X; killall icewm; killall pcmanfm)"
+    }
+    seja cmd = "if [ -x /opt/propria/sistema/energia.sh ]; then /opt/propria/sistema/energia.sh " + acao_escolhida + "; else " + reserva + "; fi"
+    executar_cmd(["/bin/sh", "-c", cmd + " >/dev/null 2>&1 &"])
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao montar_escolha() {
+    jan = janela("Desligar o computador", 380, 300)
+    posicao(jan, 493, 220)
+    gradiente(jan, 0, 0, 380, 56, "#245edb", "#3f8cf3")
+    rotulo_cor(jan, "Desligar o computador", 20, 18, "#ffffff")
+    rotulo(jan, "O que você quer fazer?", 20, 72)
+    botao_cor(jan, "Desligar", 20, 110, 160, 44, "#d9534f", "#ffffff", b_desligar)
+    botao_cor(jan, "Reiniciar", 200, 110, 160, 44, "#f0ad4e", "#ffffff", b_reiniciar)
+    botao_cor(jan, "Suspender", 20, 170, 160, 44, "#ece9d8", "#000000", b_suspender)
+    botao_cor(jan, "Fazer logoff", 200, 170, 160, 44, "#ece9d8", "#000000", b_logoff)
+    rotulo(jan, "Os serviços do NAS param junto, com o log por último.", 20, 232)
+    botao(jan, "Cancelar", 140, 258, b_cancelar)
+}
+
+funcao montar_confirma() {
+    jan = janela("Confirmar", 380, 220)
+    posicao(jan, 493, 260)
+    gradiente(jan, 0, 0, 380, 56, "#245edb", "#3f8cf3")
+    rotulo_cor(jan, "Confirmar", 20, 18, "#ffffff")
+    rotulo(jan, rotulo_acao + " o Propria OS agora?", 20, 76)
+    rotulo(jan, "A ação passa pela sequência de energia do", 20, 108)
+    rotulo(jan, "sistema (trilha gravada, log desligado por último).", 20, 130)
+    botao_cor(jan, "Confirmar", 20, 168, 150, 40, "#d9534f", "#ffffff", b_executar)
+    botao(jan, "Voltar", 220, 172, b_voltar)
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+enquanto nao sair {
+    se destino == "confirma" {
+        montar_confirma()
+    } senao {
+        montar_escolha()
+    }
+    mostrar(jan)
+}
