@@ -1,0 +1,1091 @@
+# Configuracoes - Propria UX (build105/Etapa 11; build117:
+# janela 688px; build118: secao Experiencia (UX); build119:
+# REESTRUTURADA em SECOES, estilo Windows, a pedido do dono).
+#
+# build119 (apps 9.3.11): a janela unica empilhada (Tema +
+# Relogio + UX + Rede na mesma tela de 688px) nao cabia mais
+# nada - e o dono pediu as secoes novas. Agora o app abre num
+# INDICE e cada secao tem a sua janela:
+#   - Aparencia e experiencia: tema, formato do relogio e os
+#     interruptores da Experiencia (UX) - o conteudo de antes,
+#     com a mesma gravacao (merge no ux.conf, chaves alheias
+#     preservadas).
+#   - Data e Hora (NOVA): o sistema rodava em UTC e nao havia
+#     onde acertar (o relogio do dono marcava 16:41 quando era
+#     01:41 em Toquio). Fuso por lista (gravado em
+#     dados/.config/hora.conf e aplicado pelo hora-aplicar.sh
+#     via /etc/localtime, refeito a cada boot pelo
+#     05-usuarios.start) + data/hora editaveis (date -s +
+#     hwclock). Botoes separados de proposito: trocar o fuso
+#     NAO mexe no relogio interno; acertar a hora interpreta
+#     os campos no fuso vigente.
+#   - Energia (NOVA): acao ao FECHAR A TAMPA (nada/suspender/
+#     desligar) e do BOTAO de energia (perguntar/suspender/
+#     desligar/nada), gravadas em dados/.config/energia.conf -
+#     quem executa e o acpid com o sistema/acpi-handler.sh
+#     (componente servicos; "perguntar" pede a sessao grafica,
+#     que abre a janela de escolha). E o desempenho Turbo/
+#     Normal/ECO, gravado na MESMA chave desempenho do
+#     ux.conf que a bandeja da sessao usa - uma fonte de
+#     verdade so, sem duplicar estado.
+#   - Rede e Wi-Fi: a secao de antes, sem mudanca de logica.
+#   - Impressoras (build120): o CUPS sob demanda da rodada do
+#     dono - instalar/habilitar (sistema/impressoras.sh,
+#     componente servicos), detectar (lpinfo), adicionar fila
+#     (detectada ou a de teste em arquivo) e pagina de teste.
+#   - Drivers (NOVA): estado do hardware de AUDIO e BLUETOOTH
+#     (placa, modulos, ferramentas, servicos) e o botao que
+#     instala/habilita o pacote de drivers do sistema
+#     (sistema/drivers.sh, componente servicos: alsa-utils +
+#     bluez + acpid, dos .apk que viajam no componente - sem
+#     rede). Habilitado uma vez, o boot reaplica sozinho.
+#
+# ABRIR NUMA SECAO: a sessao grava dados/.sistema/
+# abrir-config.txt com o nome da secao (hoje: o clique DIREITO
+# no relogio da barra grava "datahora"); o app le a marca na
+# abertura, apaga e ja abre na secao pedida.
+#
+# NAVEGACAO: cada secao fecha a propria janela marcando o
+# destino; o laco principal remonta. Fechar pelo X da
+# decoracao ENCERRA o app (o padrao corrigido na build119 -
+# nada de reabrir sozinho); "Fechar" encerra de qualquer
+# secao; "Voltar" retorna ao indice.
+#
+# Rede (build104): o Wi-Fi mora em dados/.config/redes.conf -
+# ate 4 redes lembradas (a primeira e a principal, tentada no
+# boot pelo 35-wifi.start; as outras sao reservas que o
+# rede.sh conectar tenta na ordem quando a principal falha) e
+# a senha de cada uma viaja SO pelo arquivo 0600 temporario
+# (padrao S2-TOCTOU: nunca em argumento, nunca em log).
+
+# ---------- estado ----------
+seja conf = {}
+seja tema_escolhido = "oceano"
+seja formato_escolhido = "24h"
+seja ux_fluent = verdadeiro
+seja ux_anim = verdadeiro
+seja ux_visual = "fluente"
+seja desempenho_escolhido = "normal"
+seja sair = falso
+seja secao = "indice"
+seja destino = ""
+seja jan = 0
+
+# ---------- ux.conf (a mesma leitura/merge de antes) ----------
+funcao ler_conf() {
+    conf = {}
+    tentar {
+        seja bruto = carregar("dados/.config/ux.conf")
+        para linha em dividir(bruto, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 {
+                conf[aparar(par[0])] = aparar(par[1])
+            }
+        }
+    } erro {}
+}
+
+funcao salvar_conf() {
+    # Merge: as chaves conhecidas sao regravadas com os valores
+    # da tela; QUALQUER outra chave presente e preservada como
+    # esta (o ux.conf e compartilhado com a sessao e com o
+    # Atualizador - apagar chave alheia seria regressao).
+    seja conhecidas = ["tema", "formato_relogio", "fluent", "animacao", "visual", "desempenho"]
+    seja novo = ""
+    para chave em chaves(conf) {
+        seja conhecida = falso
+        para c em conhecidas {
+            se chave == c {
+                conhecida = verdadeiro
+            }
+        }
+        se nao conhecida e conf[chave] != "" {
+            novo = novo + chave + "=" + conf[chave] + "\n"
+        }
+    }
+    novo = novo + "tema=" + tema_escolhido + "\n"
+    novo = novo + "formato_relogio=" + formato_escolhido + "\n"
+    novo = novo + "desempenho=" + desempenho_escolhido + "\n"
+    se ux_fluent {
+        novo = novo + "fluent=sim\n"
+    } senao {
+        novo = novo + "fluent=nao\n"
+    }
+    se ux_anim {
+        novo = novo + "animacao=sim\n"
+    } senao {
+        novo = novo + "animacao=nao\n"
+    }
+    novo = novo + "visual=" + ux_visual + "\n"
+    salvar("dados/.config/ux.conf", novo)
+}
+
+funcao reiniciar_sessao() {
+    # Salvar e aplicar = reiniciar SO a sessao do desktop: o
+    # xinitrc relanca apps/desktop_sessao.propria, que rele o
+    # ux.conf na subida (tema, relogio, desempenho, visual).
+    executar_cmd(["/bin/sh", "-c", "sleep 1; pkill -f desktop_sessao.propria"])
+}
+
+# ---------- navegacao ----------
+funcao ir_para(nome) {
+    destino = nome
+    fechar(jan)
+}
+
+funcao ao_abrir_secao(nome) {
+    ir_para(nome)
+}
+
+funcao ao_voltar() {
+    ir_para("indice")
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao cabecalho(titulo) {
+    rotulo(jan, titulo, 20, 14)
+    botao(jan, "Voltar", 500, 10, ao_voltar)
+}
+
+# ---------- secao: indice ----------
+funcao item_indice(y, titulo, nome) {
+    rotulo(jan, titulo, 28, y + 7)
+    area_clique(jan, 0, y, 560, 34, ao_abrir_secao, nome)
+}
+
+funcao montar_indice() {
+    energia_lida = falso
+    jan = janela("Configurações", 560, 368)
+    posicao(jan, 403, 150)
+    rotulo(jan, "Configurações do Propria OS", 20, 14)
+    rotulo(jan, "Escolha uma seção:", 20, 44)
+    item_indice(76, "Aparência e experiência (tema, relógio, efeitos)", "aparencia")
+    item_indice(114, "Data e Hora (fuso horário, acertar o relógio)", "datahora")
+    item_indice(152, "Energia (tampa, botão de energia, desempenho)", "energia")
+    item_indice(190, "Rede e Wi-Fi (redes lembradas)", "rede")
+    item_indice(228, "Drivers (som, Bluetooth, serviços)", "drivers")
+    item_indice(266, "Impressoras (adicionar, página de teste)", "impressoras")
+    botao(jan, "Fechar", 20, 320, ao_fechar_app)
+}
+
+# ---------- secao: aparencia e experiencia ----------
+funcao aplicar_tema_local() {
+    se tema_escolhido == "grafite" {
+        tema("#26282b", "#3a3f44", "#e8e8e8")
+    }
+    se tema_escolhido == "verde" {
+        tema("#1d3320", "#2e5d3a", "#e6f2e6")
+    }
+    se tema_escolhido == "vinho" {
+        tema("#3a1d26", "#5d2e3e", "#f5e6ec")
+    }
+    se tema_escolhido == "claro" {
+        tema("#cfd8dc", "#90a4ae", "#102027")
+    }
+    se tema_escolhido == "oceano" {
+        tema("#1e3a4c", "#2f5d75", "#e8f1f5")
+    }
+    se tema_escolhido == "xp" {
+        # build119 (adendo do dono): o norte visual e o Windows
+        # XP (Luna) - azul profundo da barra/titulos, azul claro
+        # de destaque, texto branco. Direcao, nao pixel-perfect:
+        # o motor tem 3 cores de tema, o Luna tinha gradientes.
+        tema("#1f4e9e", "#3f8cf3", "#ffffff")
+    }
+    # Variantes do XP (guia de referencia do dono, minerado):
+    # Verde-Oliva e Prateado do Luna + o Classico cinza
+    # #d4d0c8 do Windows classico.
+    se tema_escolhido == "xp-oliva" {
+        tema("#77894f", "#9cab77", "#ffffff")
+    }
+    se tema_escolhido == "xp-prata" {
+        tema("#9aa0ab", "#d6d9de", "#101216")
+    }
+    se tema_escolhido == "xp-classico" {
+        tema("#d4d0c8", "#e4e0d4", "#1a1a1a")
+    }
+}
+
+funcao ao_tema(t) {
+    tema_escolhido = t
+    aplicar_tema_local()
+    ir_para("aparencia")
+}
+
+funcao ao_formato(f) {
+    formato_escolhido = f
+    ir_para("aparencia")
+}
+
+funcao ao_ux(chave) {
+    se chave == "fluent" {
+        ux_fluent = nao ux_fluent
+    }
+    se chave == "animacao" {
+        ux_anim = nao ux_anim
+    }
+    se chave == "visual" {
+        se ux_visual == "fluente" {
+            ux_visual = "classico"
+        } senao {
+            ux_visual = "fluente"
+        }
+    }
+    ir_para("aparencia")
+}
+
+funcao simnao(cond) {
+    se cond {
+        retorne "ligado"
+    }
+    retorne "desligado"
+}
+
+funcao ao_salvar_aparencia() {
+    salvar_conf()
+    reiniciar_sessao()
+    ir_para("indice")
+}
+
+
+# Invólucros dos botoes de escolha: o botao() do motor so
+# aceita callback SEM argumento extra (por isso o app antigo
+# tinha uma funcao por tema) - cada invólucro fixa o valor.
+funcao ao_tema_oceano() { ao_tema("oceano") }
+funcao ao_tema_grafite() { ao_tema("grafite") }
+funcao ao_tema_verde() { ao_tema("verde") }
+funcao ao_tema_vinho() { ao_tema("vinho") }
+funcao ao_tema_claro() { ao_tema("claro") }
+funcao ao_tema_xp() { ao_tema("xp") }
+funcao ao_tema_xp_oliva() { ao_tema("xp-oliva") }
+funcao ao_tema_xp_prata() { ao_tema("xp-prata") }
+funcao ao_tema_xp_classico() { ao_tema("xp-classico") }
+funcao ao_formato_24h() { ao_formato("24h") }
+funcao ao_formato_12h() { ao_formato("12h") }
+funcao ao_ux_fluent() { ao_ux("fluent") }
+funcao ao_ux_animacao() { ao_ux("animacao") }
+funcao ao_ux_visual() { ao_ux("visual") }
+funcao ao_en_tampa_nada() { ao_en_tampa("nada") }
+funcao ao_en_tampa_suspender() { ao_en_tampa("suspender") }
+funcao ao_en_tampa_desligar() { ao_en_tampa("desligar") }
+funcao ao_en_botao_perguntar() { ao_en_botao("perguntar") }
+funcao ao_en_botao_suspender() { ao_en_botao("suspender") }
+funcao ao_en_botao_desligar() { ao_en_botao("desligar") }
+funcao ao_en_botao_nada() { ao_en_botao("nada") }
+funcao ao_en_des_turbo() { ao_en_desempenho("turbo") }
+funcao ao_en_des_normal() { ao_en_desempenho("normal") }
+funcao ao_en_des_eco() { ao_en_desempenho("eco") }
+
+funcao montar_aparencia() {
+    jan = janela("Configurações - Aparência", 620, 560)
+    posicao(jan, 373, 89)
+    cabecalho("Aparência e experiência")
+    rotulo(jan, "Tema das janelas (atual: " + tema_escolhido + "):", 20, 52)
+    botao(jan, "Oceano", 20, 78, ao_tema_oceano)
+    botao(jan, "Grafite", 140, 78, ao_tema_grafite)
+    botao(jan, "Verde", 260, 78, ao_tema_verde)
+    botao(jan, "Vinho", 20, 110, ao_tema_vinho)
+    botao(jan, "Claro", 140, 110, ao_tema_claro)
+    botao(jan, "XP Luna Azul", 260, 110, ao_tema_xp)
+    botao(jan, "XP Verde-Oliva", 20, 142, ao_tema_xp_oliva)
+    botao(jan, "XP Prateado", 190, 142, ao_tema_xp_prata)
+    botao(jan, "XP Clássico", 340, 142, ao_tema_xp_classico)
+    rotulo(jan, "Formato do relógio da barra (atual: " + formato_escolhido + "):", 20, 192)
+    botao(jan, "24 horas", 20, 218, ao_formato_24h)
+    botao(jan, "12h AM/PM", 160, 218, ao_formato_12h)
+    rotulo(jan, "Experiência (UX) - progresso e visual dos apps:", 20, 268)
+    botao(jan, "Progresso Fluent: " + simnao(ux_fluent), 20, 294, ao_ux_fluent)
+    botao(jan, "Animação da barra: " + simnao(ux_anim), 240, 294, ao_ux_animacao)
+    botao(jan, "Visual dos cartões: " + ux_visual, 20, 326, ao_ux_visual)
+    rotulo(jan, "Progresso Fluent = cartões e barras no estilo Fluent (Atualizador,", 20, 368)
+    rotulo(jan, "Central). Desligar volta ao visual clássico. A animação é a varredura", 20, 390)
+    rotulo(jan, "das operações sem percentual conhecido (nunca um % inventado).", 20, 412)
+    rotulo(jan, "Salvar aplica na hora: a sessão do desktop reinicia sozinha.", 20, 452)
+    botao(jan, "Salvar e aplicar", 20, 516, ao_salvar_aparencia)
+    botao(jan, "Fechar", 200, 516, ao_fechar_app)
+}
+
+# ---------- secao: data e hora (build119) ----------
+seja fuso_atual = ""
+seja fuso_escolhido = ""
+seja campo_data = 0
+seja campo_hora = 0
+seja rot_dh_status = 0
+
+funcao dois(n) {
+    se n < 10 {
+        retorne "0" + texto(n)
+    }
+    retorne texto(n)
+}
+
+funcao ler_fuso() {
+    fuso_atual = ""
+    tentar {
+        seja bruto = carregar("dados/.config/hora.conf")
+        para linha em dividir(bruto, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 e aparar(par[0]) == "fuso" {
+                fuso_atual = aparar(par[1])
+            }
+        }
+    } erro {}
+    se fuso_atual == "" {
+        fuso_atual = aparar(executar_cmd(["/bin/sh", "-c", "Z=$(readlink /etc/localtime 2>/dev/null); case \"$Z\" in *zoneinfo/*) echo ${Z##*zoneinfo/};; *) echo UTC;; esac"]))
+    }
+    se fuso_atual == "" {
+        fuso_atual = "UTC"
+    }
+    fuso_escolhido = fuso_atual
+}
+
+funcao ao_fuso(item) {
+    fuso_escolhido = item
+    mudar_texto(rot_dh_status, "Fuso escolhido: " + item + " - Aplicar fuso para valer.")
+}
+
+funcao ao_aplicar_fuso() {
+    salvar("dados/.config/hora.conf", "fuso=" + fuso_escolhido + "\n")
+    executar_cmd(["/bin/sh", "/opt/propria/sistema/hora-aplicar.sh"])
+    fuso_atual = fuso_escolhido
+    mudar_texto(rot_dh_status, "Fuso aplicado: " + fuso_escolhido + ". A sessão reinicia para o relógio assumir.")
+    reiniciar_sessao()
+}
+
+funcao ao_acertar_hora() {
+    seja d = dividir(aparar(valor(campo_data)), "/")
+    seja h = dividir(aparar(valor(campo_hora)), ":")
+    se tamanho(d) != 3 ou tamanho(h) != 2 {
+        mudar_texto(rot_dh_status, "Formato: data DD/MM/AAAA e hora HH:MM.")
+        retorne 0
+    }
+    seja dd = numero(d[0])
+    seja mm = numero(d[1])
+    seja aa = numero(d[2])
+    seja hh = numero(h[0])
+    seja mi = numero(h[1])
+    se dd < 1 ou dd > 31 ou mm < 1 ou mm > 12 ou aa < 2020 ou aa > 2100 ou hh < 0 ou hh > 23 ou mi < 0 ou mi > 59 {
+        mudar_texto(rot_dh_status, "Data/hora fora da faixa - confira os campos.")
+        retorne 0
+    }
+    seja alvo = texto(aa) + "-" + dois(mm) + "-" + dois(dd) + " " + dois(hh) + ":" + dois(mi) + ":00"
+    executar_cmd(["date", "-s", alvo])
+    executar_cmd(["/bin/sh", "-c", "hwclock -w 2>/dev/null; true"])
+    mudar_texto(rot_dh_status, "Relógio acertado para " + alvo + " (" + fuso_atual + "). A sessão reinicia.")
+    reiniciar_sessao()
+    retorne 0
+}
+
+funcao montar_datahora() {
+    ler_fuso()
+    jan = janela("Configurações - Data e Hora", 620, 660)
+    posicao(jan, 373, 39)
+    cabecalho("Data e Hora")
+    # agora() do motor devolve TEXTO "AAAA-MM-DD HH:MM:SS" (ja
+    # com zeros a esquerda, no fuso vigente do sistema).
+    seja dh = dividir(agora(), " ")
+    seja dp = dividir(dh[0], "-")
+    seja hp = dividir(dh[1], ":")
+    rotulo(jan, "Agora no sistema: " + dp[2] + "/" + dp[1] + "/" + dp[0] + "  " + hp[0] + ":" + hp[1] + ":" + hp[2], 20, 50)
+    rotulo(jan, "Fuso atual: " + fuso_atual, 20, 74)
+    rotulo(jan, "Escolha o fuso horário (a lista rola com a rodinha do mouse):", 20, 104)
+    seja fusos = ["UTC", "America/Sao_Paulo", "America/Manaus", "America/Belem", "America/Fortaleza", "America/Recife", "America/Bahia", "America/Campo_Grande", "America/Cuiaba", "America/Porto_Velho", "America/Rio_Branco", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Mexico_City", "America/Bogota", "America/Lima", "America/Santiago", "Atlantic/Azores", "Europe/London", "Europe/Lisbon", "Europe/Madrid", "Europe/Paris", "Europe/Berlin", "Europe/Moscow", "Africa/Cairo", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Bangkok", "Asia/Shanghai", "Asia/Taipei", "Asia/Tokyo", "Asia/Seoul", "Australia/Sydney", "Pacific/Auckland"]
+    seja tem = falso
+    para z em fusos {
+        se z == fuso_atual {
+            tem = verdadeiro
+        }
+    }
+    se nao tem {
+        seja com_atual = [fuso_atual]
+        para z em fusos {
+            adicionar(com_atual, z)
+        }
+        fusos = com_atual
+    }
+    lista(jan, fusos, 20, 130, 420, 240, ao_fuso)
+    botao(jan, "Aplicar fuso", 460, 130, ao_aplicar_fuso)
+    rot_dh_status = rotulo(jan, "", 20, 384)
+    rotulo(jan, "Acertar a data e a hora (interpretadas no fuso atual):", 20, 424)
+    rotulo(jan, "Data (DD/MM/AAAA):", 20, 452)
+    campo_data = campo(jan, 200, 448, 160)
+    mudar_texto(campo_data, dp[2] + "/" + dp[1] + "/" + dp[0])
+    rotulo(jan, "Hora (HH:MM):", 20, 488)
+    campo_hora = campo(jan, 200, 484, 160)
+    mudar_texto(campo_hora, hp[0] + ":" + hp[1])
+    botao(jan, "Acertar data e hora", 380, 484, ao_acertar_hora)
+    rotulo(jan, "Trocar o fuso NÃO muda o relógio interno - só como a hora é", 20, 540)
+    rotulo(jan, "mostrada. Se o relógio interno estiver certo (NTP/rede), basta", 20, 562)
+    rotulo(jan, "o fuso. O fuso fica gravado e volta sozinho a cada boot.", 20, 584)
+    botao(jan, "Fechar", 20, 622, ao_fechar_app)
+}
+
+# ---------- secao: energia (build119) ----------
+seja en_tampa = "suspender"
+seja en_botao = "perguntar"
+seja energia_lida = falso
+
+funcao ler_energia() {
+    en_tampa = "suspender"
+    en_botao = "perguntar"
+    tentar {
+        seja bruto = carregar("dados/.config/energia.conf")
+        para linha em dividir(bruto, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 {
+                se aparar(par[0]) == "tampa" {
+                    en_tampa = aparar(par[1])
+                }
+                se aparar(par[0]) == "botao" {
+                    en_botao = aparar(par[1])
+                }
+            }
+        }
+    } erro {}
+}
+
+funcao ao_en_tampa(v) {
+    en_tampa = v
+    ir_para("energia")
+}
+
+funcao ao_en_botao(v) {
+    en_botao = v
+    ir_para("energia")
+}
+
+funcao ao_en_desempenho(v) {
+    desempenho_escolhido = v
+    ir_para("energia")
+}
+
+funcao ao_salvar_energia() {
+    salvar("dados/.config/energia.conf", "tampa=" + en_tampa + "\nbotao=" + en_botao + "\n")
+    salvar_conf()
+    reiniciar_sessao()
+    ir_para("indice")
+}
+
+funcao montar_energia() {
+    # ler_energia UMA vez por ENTRADA na secao: cada toggle
+    # remonta esta janela, e reler o arquivo a cada remontagem
+    # apagaria a escolha ainda nao salva (bug pego no smoke).
+    se nao energia_lida {
+        ler_energia()
+        energia_lida = verdadeiro
+    }
+    jan = janela("Configurações - Energia", 620, 600)
+    posicao(jan, 373, 69)
+    cabecalho("Energia")
+    rotulo(jan, "Ao FECHAR A TAMPA do notebook (atual: " + en_tampa + "):", 20, 52)
+    botao(jan, "Não fazer nada", 20, 78, ao_en_tampa_nada)
+    botao(jan, "Suspender", 190, 78, ao_en_tampa_suspender)
+    botao(jan, "Desligar", 330, 78, ao_en_tampa_desligar)
+    rotulo(jan, "Ao apertar o BOTÃO de energia (atual: " + en_botao + "):", 20, 128)
+    botao(jan, "Perguntar", 20, 154, ao_en_botao_perguntar)
+    botao(jan, "Suspender", 150, 154, ao_en_botao_suspender)
+    botao(jan, "Desligar", 290, 154, ao_en_botao_desligar)
+    botao(jan, "Nada", 430, 154, ao_en_botao_nada)
+    rotulo(jan, "Perguntar = a sessão abre a janela Desligar/Suspender/Cancelar.", 20, 190)
+    rotulo(jan, "Quem executa é o acpid (pacote de drivers, seção Drivers): sem", 20, 212)
+    rotulo(jan, "ele rodando, tampa e botão ficam sem ação - a seção Drivers", 20, 234)
+    rotulo(jan, "mostra o estado e habilita.", 20, 256)
+    rotulo(jan, "Desempenho (o mesmo da bandeja da barra; atual: " + desempenho_escolhido + "):", 20, 296)
+    botao(jan, "Turbo", 20, 322, ao_en_des_turbo)
+    botao(jan, "Normal", 130, 322, ao_en_des_normal)
+    botao(jan, "ECO", 250, 322, ao_en_des_eco)
+    rotulo(jan, "Turbo = potência máxima travada (governor performance).", 20, 358)
+    rotulo(jan, "Normal = o equilíbrio do sistema (schedutil/ondemand).", 20, 380)
+    rotulo(jan, "ECO = economia (governor powersave).", 20, 402)
+    rotulo(jan, "Salvar aplica na hora: a sessão reinicia e a bandeja assume o modo.", 20, 442)
+    botao(jan, "Salvar e aplicar", 20, 550, ao_salvar_energia)
+    botao(jan, "Fechar", 200, 550, ao_fechar_app)
+}
+
+# ---------- secao: rede e wi-fi (a de antes, sem mudanca) ----------
+seja rede_atual = []
+seja campos_rede = []
+seja rot_rede_status = 0
+
+funcao redes_de(bruto) {
+    seja lista_r = []
+    se bruto == "" {
+        retorne lista_r
+    }
+    seja linhas = dividir(bruto, "\n")
+    seja i = 0
+    enquanto i + 1 < tamanho(linhas) {
+        seja ssid = aparar(linhas[i])
+        se ssid != "" {
+            adicionar(lista_r, {"ssid": ssid, "tem_senha": aparar(linhas[i + 1]) == "1"})
+        }
+        i = i + 2
+    }
+    retorne lista_r
+}
+
+funcao ler_rede() {
+    rede_atual = []
+    tentar {
+        seja bruto = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "listar"]))
+        se bruto != "" e nao contem(bruto, "NENHUMA") {
+            rede_atual = redes_de(bruto)
+        }
+    } erro {}
+    enquanto tamanho(rede_atual) < 4 {
+        adicionar(rede_atual, {"ssid": "", "tem_senha": falso})
+    }
+}
+
+funcao ao_salvar_rede() {
+    seja pares = []
+    seja i = 0
+    enquanto i < 4 {
+        seja par = campos_rede[i]
+        seja ssid = aparar(valor(par[0]))
+        seja senha = valor(par[1])
+        se ssid != "" {
+            adicionar(pares, {"ssid": ssid, "senha": senha})
+        }
+        i = i + 1
+    }
+    se tamanho(pares) == 0 {
+        mudar_texto(rot_rede_status, "Preencha ao menos o nome (SSID) da rede principal.")
+        retorne 0
+    }
+    # Senhas SO pelo arquivo 0600 temporario (S2-TOCTOU), como
+    # em todo o sistema - nunca em argumento de processo.
+    executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+    executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.sistema/.redes-tmp"])
+    seja bruto = ""
+    para r em pares {
+        bruto = bruto + r["ssid"] + "\n" + r["senha"] + "\n"
+    }
+    salvar("dados/.sistema/.redes-tmp", bruto)
+    executar_cmd(["chmod", "600", "/opt/propria/dados/.sistema/.redes-tmp"])
+    executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "salvar-arquivo", "/opt/propria/dados/.sistema/.redes-tmp"])
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/.redes-tmp"])
+    executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "aplicar"])
+    mudar_texto(rot_rede_status, "Redes salvas: " + texto(tamanho(pares)) + " (principal: " + pares[0]["ssid"] + "). Tentando conectar...")
+    retorne 0
+}
+
+funcao montar_rede() {
+    ler_rede()
+    jan = janela("Configurações - Rede e Wi-Fi", 620, 470)
+    posicao(jan, 373, 134)
+    cabecalho("Rede e Wi-Fi")
+    rotulo(jan, "Até 4 redes lembradas: a 1ª é a principal (conecta no boot);", 20, 50)
+    rotulo(jan, "as outras são reservas, tentadas na ordem se a principal falhar.", 20, 72)
+    campos_rede = []
+    seja titulos = ["Rede principal (SSID):", "Reserva 2 (SSID):", "Reserva 3 (SSID):", "Reserva 4 (SSID):"]
+    seja i = 0
+    enquanto i < 4 {
+        seja y = 106 + i * 62
+        rotulo(jan, titulos[i], 20, y)
+        seja c_ssid = campo(jan, 230, y - 4, 200)
+        mudar_texto(c_ssid, rede_atual[i]["ssid"])
+        rotulo(jan, "Senha:", 445, y)
+        seja c_senha = campo(jan, 505, y - 4, 100)
+        se rede_atual[i]["tem_senha"] {
+            mudar_texto(c_senha, "********")
+        }
+        adicionar(campos_rede, [c_ssid, c_senha])
+        i = i + 1
+    }
+    rotulo(jan, "Senha exibida como ******** = a já salva (não digitar mantém).", 20, 356)
+    rotulo(jan, "Apagar o SSID de uma linha esquece aquela rede.", 20, 378)
+    rot_rede_status = rotulo(jan, "", 20, 398)
+    botao(jan, "Salvar redes", 20, 432, ao_salvar_rede)
+    botao(jan, "Fechar", 170, 432, ao_fechar_app)
+}
+
+# ---------- secao: drivers (build119; redesenhada na build122) ----------
+# build122 (item 3 da rodada do dono): a tela antiga despejava a
+# lista crua de dispositivos e, ao clicar em instalar, o dono
+# nao sabia se tinha instalado ("OK" seco num arquivo que a
+# tela nem mostrava). A visao principal agora e o RESUMO DESTA
+# MAQUINA: por dispositivo, o estado em linguagem direta
+# (FUNCIONANDO / FALTA DRIVER / sem hardware), UM botao para
+# instalar o que falta e, ao fim, a CONFIRMACAO objetiva do
+# resultado (o drivers.sh verifica item por item e grava o
+# desfecho detalhado; o tique traduz e guarda em
+# drv_msg_pendente, que sobrevive a remontagem da janela - o
+# mesmo padrao da secao Impressoras). A lista completa PCI/USB
+# continua, mas como DETALHE secundario (botao Detalhes).
+seja drv = {}
+seja rot_drv_status = 0
+seja drv_modo = "resumo"
+seja drv_msg_pendente = ""
+seja drv_msg_pendente2 = ""
+
+funcao ler_drivers() {
+    drv = {}
+    tentar {
+        seja bruto = executar_cmd(["/bin/sh", "/opt/propria/sistema/drivers.sh", "estado"])
+        para linha em dividir(bruto, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 {
+                drv[aparar(par[0])] = aparar(par[1])
+            }
+        }
+    } erro {}
+}
+
+funcao drv_txt(chave, padrao) {
+    se contem(chaves(drv), chave) {
+        retorne drv[chave]
+    }
+    retorne padrao
+}
+
+funcao tique_drivers() {
+    tentar {
+        seja s = aparar(carregar("dados/.sistema/drivers-status.txt"))
+        se s != "" {
+            # O arquivo novo (build122) e chave=valor detalhado;
+            # o antigo era "OK"/"ERRO..." seco - os dois sao
+            # aceitos aqui (instalacao em voo de uma versao
+            # anterior nao pode travar a tela).
+            seja res = {}
+            para linha em dividir(s, "\n") {
+                seja par = dividir(linha, "=")
+                se tamanho(par) == 2 {
+                    res[aparar(par[0])] = aparar(par[1])
+                }
+            }
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/drivers-status.txt"])
+            para chave_falta em ["amixer", "acpid", "bluetoothd", "motivo"] {
+                se nao contem(chaves(res), chave_falta) {
+                    res[chave_falta] = ""
+                }
+            }
+            se contem(chaves(res), "resultado") {
+                se res["resultado"] == "ok" {
+                    drv_msg_pendente = "Resultado: INSTALADO E FUNCIONANDO."
+                    drv_msg_pendente2 = "Pacotes no lugar, som (amixer), energia (acpid) e Bluetooth no ar."
+                }
+                se res["resultado"] == "parcial" {
+                    seja faltam = ""
+                    se res["amixer"] != "sim" {
+                        faltam = faltam + " som (amixer)"
+                    }
+                    se res["acpid"] != "sim" {
+                        faltam = faltam + " energia (acpid)"
+                    }
+                    se res["bluetoothd"] != "sim" {
+                        faltam = faltam + " Bluetooth (bluetoothd)"
+                    }
+                    drv_msg_pendente = "Resultado: PARCIAL - instalou, mas nao subiu:" + faltam + "."
+                    drv_msg_pendente2 = "Detalhe do sistema: " + res["motivo"]
+                }
+                se res["resultado"] == "erro" {
+                    drv_msg_pendente = "Resultado: FALHOU - os pacotes nao instalaram."
+                    drv_msg_pendente2 = "Motivo: " + res["motivo"]
+                }
+            } senao {
+                se comeca_com(s, "OK") {
+                    drv_msg_pendente = "Resultado: instalacao concluida."
+                    drv_msg_pendente2 = ""
+                } senao {
+                    drv_msg_pendente = "Resultado: " + s
+                    drv_msg_pendente2 = ""
+                }
+            }
+            ir_para("drivers")
+            retorne 0
+        }
+    } erro {}
+    # SEM re-registrar: o temporizador do motor e PERIODICO
+    # (build122 - o re-registro a cada tique vazava os 8 slots
+    # de timers do motor e MATAVA o app numa instalacao longa:
+    # "temporizador(): limite de temporizadores atingido").
+    # Quem registrou foi o ao_drivers_instalar; a navegacao
+    # (ir_para) no fim cancela o timer ao destruir a janela.
+    retorne 0
+}
+
+funcao ao_drivers_instalar() {
+    drv_msg_pendente = ""
+    drv_msg_pendente2 = ""
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/drivers-status.txt; nohup sh /opt/propria/sistema/drivers.sh instalar >/dev/null 2>&1 &"])
+    mudar_texto(rot_drv_status, "Instalando e verificando (pacotes locais, sem rede)...")
+    temporizador(700, tique_drivers)
+}
+
+funcao ao_drivers_detalhes() {
+    drv_modo = "detalhes"
+    ir_para("drivers")
+}
+
+funcao ao_drivers_resumo() {
+    drv_modo = "resumo"
+    ir_para("drivers")
+}
+
+funcao ao_dispositivo(item) {}
+
+funcao ler_dispositivos() {
+    # O embriao do gerenciador de dispositivos (build119,
+    # adendo do dono): a lista PCI/USB do drivers.sh
+    # dispositivos - o que foi detectado, com o driver de
+    # cada um (ou SEM DRIVER). Impressoras (CUPS) ficam para
+    # a proxima rodada; o desenho do drivers.sh ja preve o
+    # pacote, sem mudar a estrutura.
+    seja linhas = []
+    tentar {
+        seja br = executar_cmd(["/bin/sh", "/opt/propria/sistema/drivers.sh", "dispositivos"])
+        para l em dividir(br, "\n") {
+            seja p = dividir(aparar(l), "|")
+            se tamanho(p) == 4 {
+                seja drv = p[3]
+                se drv == "-" {
+                    drv = "SEM DRIVER"
+                } senao {
+                    drv = "driver: " + drv
+                }
+                adicionar(linhas, p[0] + " · " + p[1] + " · " + p[2] + " · " + drv)
+            }
+        }
+    } erro {}
+    se tamanho(linhas) == 0 {
+        adicionar(linhas, "(nenhum dispositivo listado)")
+    }
+    retorne linhas
+}
+
+funcao montar_drivers() {
+    ler_drivers()
+    jan = janela("Configurações - Drivers", 640, 648)
+    posicao(jan, 363, 40)
+    cabecalho("Drivers - o hardware desta máquina")
+    se drv_modo == "detalhes" {
+        # Visao secundaria: a lista completa, como era a tela
+        # antiga inteira - fica como consulta, nao como capa.
+        rotulo(jan, "Todos os dispositivos detectados (PCI e USB) e o driver de cada um:", 20, 52)
+        lista(jan, ler_dispositivos(), 20, 82, 600, 420, ao_dispositivo)
+        rotulo(jan, "Impressoras (CUPS): seção própria no índice.", 20, 522)
+        botao(jan, "Voltar ao resumo", 20, 606, ao_drivers_resumo)
+        botao(jan, "Fechar", 300, 606, ao_fechar_app)
+        retorne 0
+    }
+    # ---- resumo (a visao principal, build122) ----
+    seja y = 52
+    rotulo(jan, "O estado de cada dispositivo DESTA máquina:", 20, y)
+    y = y + 40
+    rotulo(jan, "ÁUDIO", 20, y)
+    y = y + 26
+    se drv_txt("audio_placa", "nao") != "sim" {
+        rotulo(jan, "Sem hardware de som nesta máquina.", 36, y)
+    } senao {
+        se drv_txt("amixer", "nao") == "sim" {
+            rotulo(jan, "FUNCIONANDO - " + drv_txt("audio_nome", "placa de som"), 36, y)
+            y = y + 22
+            rotulo(jan, "Ferramentas ALSA instaladas; módulos do kernel: " + drv_txt("audio_kernel", "0") + ".", 36, y)
+        } senao {
+            rotulo(jan, "FALTA DRIVER - " + drv_txt("audio_nome", "placa de som") + " detectada,", 36, y)
+            y = y + 22
+            rotulo(jan, "mas as ferramentas ALSA (amixer) não estão instaladas.", 36, y)
+        }
+    }
+    y = y + 38
+    rotulo(jan, "BLUETOOTH", 20, y)
+    y = y + 26
+    se drv_txt("bt_hardware", "nao") != "sim" {
+        rotulo(jan, "Sem adaptador Bluetooth nesta máquina.", 36, y)
+        y = y + 22
+        rotulo(jan, "(O serviço pode subir, mas não há hardware para usar.)", 36, y)
+    } senao {
+        se drv_txt("bt_servico", "nao") == "sim" {
+            rotulo(jan, "FUNCIONANDO - adaptador presente, serviço bluetoothd no ar.", 36, y)
+        } senao {
+            rotulo(jan, "FALTA DRIVER - adaptador presente, serviço bluetoothd parado.", 36, y)
+        }
+    }
+    y = y + 38
+    rotulo(jan, "ENERGIA (tampa e botão de ligar)", 20, y)
+    y = y + 26
+    se drv_txt("acpid", "nao") == "sim" {
+        rotulo(jan, "FUNCIONANDO - acpid no ar (tampa/botão obedecem à seção Energia).", 36, y)
+    } senao {
+        rotulo(jan, "FALTA DRIVER - acpid parado (tampa/botão sem ação até instalar).", 36, y)
+    }
+    y = y + 38
+    se drv_txt("habilitados", "nao") == "sim" {
+        rotulo(jan, "Pacote de drivers: HABILITADO - volta sozinho a cada boot.", 20, y)
+    } senao {
+        rotulo(jan, "Pacote de drivers: ainda NÃO habilitado nesta instalação.", 20, y)
+    }
+    y = y + 30
+    rotulo(jan, "Os pacotes (alsa-utils, bluez, acpid) viajam no próprio sistema:", 20, y)
+    y = y + 20
+    rotulo(jan, "instalar NÃO usa a rede. Ao fim, esta tela diz o resultado.", 20, y)
+    se drv_msg_pendente != "" {
+        rotulo(jan, drv_msg_pendente, 20, 512)
+        se drv_msg_pendente2 != "" {
+            rotulo(jan, drv_msg_pendente2, 20, 534)
+        }
+    }
+    rot_drv_status = rotulo(jan, "", 20, 566)
+    botao(jan, "Instalar o que falta", 20, 606, ao_drivers_instalar)
+    botao(jan, "Detalhes", 300, 606, ao_drivers_detalhes)
+    botao(jan, "Fechar", 470, 606, ao_fechar_app)
+}
+
+# ---------- secao: impressoras (build120) ----------
+seja imp = {}
+seja rot_imp_status = 0
+seja imp_detectadas = []
+seja imp_uri_sel = ""
+seja imp_filas = []
+seja imp_fila_sel = ""
+seja campo_imp_nome = 0
+seja imp_msg_pendente = ""
+
+funcao status_msg_imp(txt) {
+    # Guarda a mensagem para a remontagem pos-acao (o rotulo da
+    # janela velha morre no ir_para).
+    imp_msg_pendente = txt
+}
+
+funcao ler_impressoras() {
+    imp = {}
+    tentar {
+        seja bruto = executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "estado"])
+        para par em dividir(aparar(bruto), " ") {
+            seja kv = dividir(par, "=")
+            se tamanho(kv) == 2 {
+                imp[aparar(kv[0])] = aparar(kv[1])
+            }
+        }
+    } erro {}
+}
+
+funcao imp_txt(chave, padrao) {
+    se contem(chaves(imp), chave) {
+        retorne imp[chave]
+    }
+    retorne padrao
+}
+
+funcao tique_impressoras() {
+    tentar {
+        seja s = aparar(carregar("dados/.sistema/impressoras-status.txt"))
+        se s != "" {
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/impressoras-status.txt"])
+            ir_para("impressoras")
+            retorne 0
+        }
+    } erro {}
+    # Sem re-registrar (o mesmo vazamento de timers da
+    # build122 - ver a nota no tique_drivers).
+    retorne 0
+}
+
+funcao ao_imp_instalar() {
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/impressoras-status.txt; /bin/sh /opt/propria/sistema/impressoras.sh instalar"])
+    mudar_texto(rot_imp_status, "Instalando o CUPS (pacotes locais, sem rede)...")
+    temporizador(700, tique_impressoras)
+}
+
+funcao ler_detectadas() {
+    imp_detectadas = []
+    tentar {
+        seja br = executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "detectar"])
+        para l em dividir(br, "\n") {
+            seja p = dividir(aparar(l), "|")
+            se tamanho(p) == 2 e p[0] != "-" {
+                adicionar(imp_detectadas, p[0])
+            }
+        }
+    } erro {}
+    se tamanho(imp_detectadas) == 0 {
+        adicionar(imp_detectadas, "(nenhuma impressora detectada)")
+    }
+    retorne imp_detectadas
+}
+
+funcao ler_filas() {
+    imp_filas = []
+    tentar {
+        seja br = executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "lista"])
+        para l em dividir(br, "\n") {
+            seja p = dividir(aparar(l), "|")
+            se tamanho(p) == 2 e p[0] != "" {
+                adicionar(imp_filas, p[0])
+            }
+        }
+    } erro {}
+    se tamanho(imp_filas) == 0 {
+        adicionar(imp_filas, "(nenhuma fila configurada)")
+    }
+    retorne imp_filas
+}
+
+funcao ao_imp_detectada(item) {
+    se comeca_com(item, "(") {
+        retorne 0
+    }
+    imp_uri_sel = item
+    mudar_texto(rot_imp_status, "Detectada selecionada: " + item)
+    retorne 0
+}
+
+funcao ao_imp_fila(item) {
+    se comeca_com(item, "(") {
+        retorne 0
+    }
+    imp_fila_sel = item
+    mudar_texto(rot_imp_status, "Fila selecionada: " + item)
+    retorne 0
+}
+
+funcao ao_imp_adicionar() {
+    se imp_uri_sel == "" {
+        mudar_texto(rot_imp_status, "Selecione primeiro uma impressora detectada na lista.")
+        retorne 0
+    }
+    seja nome = aparar(valor(campo_imp_nome))
+    se nome == "" {
+        mudar_texto(rot_imp_status, "Dê um nome para a fila (campo Nome).")
+        retorne 0
+    }
+    seja modelo = "everywhere"
+    se comeca_com(imp_uri_sel, "file:") {
+        modelo = "raw"
+    }
+    seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "adicionar", nome, imp_uri_sel, modelo]))
+    status_msg_imp(saida)
+    ir_para("impressoras")
+}
+
+funcao ao_imp_teste_fila() {
+    # Fila de teste em ARQUIVO: prova o caminho inteiro do CUPS
+    # (lp -> cupsd -> backend file) sem impressora fisica; a
+    # "pagina" sai em dados/impressoes/teste.ps.
+    seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "adicionar", "Teste", "socket://127.0.0.1:9101", "raw"]))
+    status_msg_imp(saida)
+    imp_fila_sel = "Teste"
+    ir_para("impressoras")
+}
+
+funcao ao_imp_pagina_teste() {
+    se imp_fila_sel == "" {
+        mudar_texto(rot_imp_status, "Selecione uma fila configurada para imprimir a página de teste.")
+        retorne 0
+    }
+    mudar_texto(rot_imp_status, "Enviando a página de teste para " + imp_fila_sel + "...")
+    # O impressoras.sh teste espera a conclusao (teto 30s); a
+    # tela congela nesse meio tempo - declarado nas notas.
+    seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "teste", imp_fila_sel]))
+    mudar_texto(rot_imp_status, "Página de teste em " + imp_fila_sel + ": " + saida)
+}
+
+funcao montar_impressoras() {
+    ler_impressoras()
+    jan = janela("Configurações - Impressoras", 640, 648)
+    posicao(jan, 363, 40)
+    cabecalho("Impressoras - CUPS")
+    seja y = 52
+    se imp_txt("cups", "nao") != "sim" {
+        rotulo(jan, "O CUPS ainda NÃO está instalado nesta máquina.", 20, y)
+        y = y + 24
+        rotulo(jan, "Ele viaja no próprio sistema (cups + cups-filters, ~42 MB, sem rede)", 20, y)
+        y = y + 24
+        rotulo(jan, "e, habilitado uma vez, sobe sozinho a cada boot com as suas filas.", 20, y)
+        y = y + 36
+        rot_imp_status = rotulo(jan, "", 20, y)
+        botao(jan, "Instalar / habilitar impressoras", 20, 606, ao_imp_instalar)
+        botao(jan, "Fechar", 330, 606, ao_fechar_app)
+        retorne 0
+    }
+    rotulo(jan, "CUPS: instalado. Serviço (cupsd): " + imp_txt("cupsd", "?") + ". Filas configuradas: " + imp_txt("filas", "0") + ".", 20, y)
+    y = y + 36
+    rotulo(jan, "IMPRESSORAS DETECTADAS (USB e rede, via lpinfo):", 20, y)
+    lista(jan, ler_detectadas(), 20, y + 26, 600, 104, ao_imp_detectada)
+    y = y + 146
+    rotulo(jan, "Nome da fila:", 20, y + 4)
+    campo_imp_nome = campo(jan, 130, y, 180)
+    mudar_texto(campo_imp_nome, "Impressora" + texto(numero(imp_txt("filas", "0")) + 1))
+    botao(jan, "Adicionar a selecionada", 330, y, ao_imp_adicionar)
+    y = y + 40
+    botao(jan, "Criar fila de teste (local)", 20, y, ao_imp_teste_fila)
+    rotulo(jan, "A fila de teste recebe a página num ouvinte local e", 330, y + 6)
+    rotulo(jan, "prova o CUPS sem impressora física.", 330, y + 24)
+    y = y + 64
+    rotulo(jan, "FILAS CONFIGURADAS:", 20, y)
+    lista(jan, ler_filas(), 20, y + 26, 600, 88, ao_imp_fila)
+    y = y + 130
+    botao(jan, "Imprimir página de teste", 20, y, ao_imp_pagina_teste)
+    rot_imp_status = rotulo(jan, imp_msg_pendente, 20, y + 44)
+    imp_msg_pendente = ""
+    botao(jan, "Fechar", 20, 606, ao_fechar_app)
+    retorne 0
+}
+
+# ---------- fluxo principal ----------
+ler_conf()
+se contem(chaves(conf), "tema") {
+    tema_escolhido = conf["tema"]
+}
+se contem(chaves(conf), "formato_relogio") {
+    formato_escolhido = conf["formato_relogio"]
+}
+se contem(chaves(conf), "desempenho") {
+    desempenho_escolhido = conf["desempenho"]
+}
+se contem(chaves(conf), "fluent") {
+    ux_fluent = conf["fluent"] != "nao"
+}
+se contem(chaves(conf), "animacao") {
+    ux_anim = conf["animacao"] != "nao"
+}
+se contem(chaves(conf), "visual") {
+    ux_visual = conf["visual"]
+}
+aplicar_tema_local()
+# Abrir numa secao pedida (clique direito no relogio da barra).
+tentar {
+    seja pedido = aparar(carregar("dados/.sistema/abrir-config.txt"))
+    se pedido != "" {
+        executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/abrir-config.txt"])
+        se pedido == "datahora" ou pedido == "energia" ou pedido == "drivers" ou pedido == "rede" ou pedido == "aparencia" ou pedido == "impressoras" {
+            secao = pedido
+        }
+    }
+} erro {}
+enquanto nao sair {
+    se secao == "indice" {
+        montar_indice()
+    }
+    se secao == "aparencia" {
+        montar_aparencia()
+    }
+    se secao == "datahora" {
+        montar_datahora()
+    }
+    se secao == "energia" {
+        montar_energia()
+    }
+    se secao == "rede" {
+        montar_rede()
+    }
+    se secao == "drivers" {
+        montar_drivers()
+    }
+    se secao == "impressoras" {
+        montar_impressoras()
+    }
+    mostrar(jan)
+    se destino != "" {
+        secao = destino
+        destino = ""
+    } senao {
+        sair = verdadeiro
+    }
+}
+mostre "configuracoes encerrado"
