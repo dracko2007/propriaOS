@@ -1,0 +1,23 @@
+
+
+propria> propria> atualizar verificar
+
+wget: server returned error: HTTP/1.0 404 File not found
+ls: /opt/propria/dados/.sistema/tmp-ota/manifesto-24.5.json: No such file or directory
+Atualizacao disponivel: manifesto 25.5 (apps: 9.3.22 -> 9.3.23)
+propria> propria> 
+[fim]
+
+
+propria> propria> atualizar verificar
+
+Atualizacao disponivel: manifesto 25.5 (apps: 9.3.22 -> 9.3.23)
+propria> propria> 
+[fim]
+
+
+propria> propria> atualizar verificar
+
+Atualizacao disponivel: manifesto 26 (apps: 9.3.22 -> 9.3.24)
+propria> propria> 
+[fim]

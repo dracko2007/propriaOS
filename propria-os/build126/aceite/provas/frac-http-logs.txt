@@ -1,0 +1,17 @@
+127.0.0.1 - - [05/Dec/2026 15:14:57] "GET /manifesto.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:16:04] "GET /manifesto-24.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:16:04] "GET /manifesto-25.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:01] "GET /manifesto.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:01] "GET /manifesto.json.sig HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:40] "GET /manifesto.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:40] "GET /manifesto.json.sig HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:40] "GET /manifesto-24.5.json HTTP/1.1" 404 -
+127.0.0.1 - - [05/Dec/2026 15:17:40] "GET /manifesto-25.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:17:40] "GET /manifesto-25.json.sig HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:18:51] "GET /manifesto-25.json HTTP/1.1" 200 -
+===8079===
+127.0.0.1 - - [05/Dec/2026 15:14:57] "GET /manifesto-25.5.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:19:02] "GET /manifesto.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:19:02] "GET /manifesto.json.sig HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:19:02] "GET /manifesto-25.5.json HTTP/1.1" 200 -
+127.0.0.1 - - [05/Dec/2026 15:19:02] "GET /manifesto-25.5.json.sig HTTP/1.1" 200 -
