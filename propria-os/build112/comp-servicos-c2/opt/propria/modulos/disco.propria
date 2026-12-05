@@ -1,0 +1,214 @@
+# ============================================================
+# disco.propria - discos, particoes e loop 100% em Propria
+# (build112, SPEC-userspace-propria.md).
+# Uso: importar "../modulos/disco.propria"
+#
+# AQUI mora, NUM LUGAR SO, o numero do ioctl BLKPG. A historia
+# que esta biblioteca impede de se repetir: nas builds 107-109
+# o BLKPG existia em DUAS copias em Python (instalar.py e
+# expandir.py) e a forma errada do numero (0x40181269, um _IOW
+# montado a mao) ficou meses no codigo - o kernel respondia
+# ENOTTY e quem salvava a expansao era o fallback. O numero
+# certo e _IO(0x12, 105) = 0x1269 = 4713, sem tipo nem direcao.
+# Se um dia ele estiver errado de novo, a correcao e TEXTO
+# neste arquivo, entregue por OTA - sem recompilar o motor.
+#
+# LICAO DA BUILD112 (o aceite em guest pegou): constante de
+# ioctl se escreve conferindo a conta decimal x hexadecimal
+# DUAS vezes - a primeira versao desta biblioteca trazia
+# 4681 pelo BLKPG e 2148037746 pelo BLKGETSIZE64, dois erros
+# de conversao que so o guest viu (o diferencial de buffers
+# nao exercita o NUMERO). O scripts/dif-blkpg.py agora
+# confere os numeros contra os _IO/_IOR calculados.
+#
+# As structs sao montadas com empacotar() e o ponteiro que o
+# BLKPG exige (blkpg_ioctl_arg.data) e resolvido pelo
+# ioctl_ref() da ponte: o programa so indica deslocamentos
+# dentro de um unico buffer; quem escreve endereco e o motor.
+# ============================================================
+
+importar "sis.propria"
+
+# --- constantes (kernel: linux/blkpg.h, linux/loop.h) ---
+seja DISCO_BLKPG = 4713              # 0x1269 = _IO(0x12, 105) - corrigida via OTA de texto (tese build112)
+seja DISCO_BLKPG_ADD = 1
+seja DISCO_BLKPG_DEL = 2
+seja DISCO_BLKPG_RESIZE = 3
+seja DISCO_BLKGETSIZE64 = 2148012658 # 0x80081272
+seja LOOP_SET_CAPACITY = 19463      # 0x4C07
+seja LOOP_GET_STATUS64 = 19461      # 0x4C05
+seja LOOP_SET_STATUS64 = 19460      # 0x4C04
+seja LOOP_CONFIGURE = 19466         # 0x4C0A
+
+# Monta os bytes de um pedido BLKPG, byte a byte iguais aos
+# que o Python (instalar.py/expandir.py) montava com struct:
+#   arg  (24): int op, int flags=0, int datalen=152, pad, ptr
+#   part (152): long long start(bytes), long long length(bytes),
+#               int pno, resto zerado (devname/volname)
+# Devolve [buffer_completo, desloc_ptr, desloc_alvo] para o
+# ioctl_ref: o ptr fica no offset 16 do arg e aponta a part,
+# que comeca no offset 24 do buffer unico.
+funcao disco_blkpg_buffer(op, num, primeiro_setor, ultimo_setor) {
+  seja inicio_bytes = primeiro_setor * 512
+  seja tamanho_bytes = (ultimo_setor - primeiro_setor + 1) * 512
+  seja parte = empacotar("<qqi132x", inicio_bytes, tamanho_bytes, num)
+  seja arg = empacotar("<iii4x8x", op, 0, 152)
+  retorne arg + parte
+}
+
+# Avisa o kernel de uma particao (op = ADD/DEL/RESIZE) no
+# disco aberto em fd. Erro do kernel (ex.: numero de ioctl
+# errado = ENOTTY) chega como erro tratavel - nunca derruba
+# o processo. Devolve verdadeiro.
+funcao disco_blkpg(fd, op, num, primeiro_setor, ultimo_setor) {
+  seja buffer = disco_blkpg_buffer(op, num, primeiro_setor, ultimo_setor)
+  ioctl_ref(fd, DISCO_BLKPG, buffer, [[16, 24]])
+  retorne verdadeiro
+}
+
+# Atalho: abre o disco, avisa e fecha.
+funcao disco_blkpg_caminho(caminho_disco, op, num, primeiro_setor, ultimo_setor) {
+  seja fd = abrir(caminho_disco, "leitura-escrita")
+  tentar {
+    disco_blkpg(fd, op, num, primeiro_setor, ultimo_setor)
+  } erro {
+    fechar_fd(fd)
+    retorne falso
+  }
+  fechar_fd(fd)
+  retorne verdadeiro
+}
+
+# Tamanho do dispositivo em bytes, via BLKGETSIZE64.
+funcao disco_tamanho_bytes(caminho) {
+  seja fd = abrir(caminho, "leitura")
+  seja resp = ioctl(fd, DISCO_BLKGETSIZE64, empacotar("<Q", 0))
+  fechar_fd(fd)
+  retorne desempacotar("<Q", resp)[0]
+}
+
+# --- loop: struct loop_info64 (232 bytes) ---
+# QQQQQ device/inode/rdevice/offset/sizelimit, IIII number/
+# encrypt_type/encrypt_key_size/flags, 64s file_name,
+# 64s crypt_name, 32s key, QQ init[2]. O sizelimit fica no
+# offset 32 - e o equivalente do `losetup --sizelimit` que o
+# BusyBox nao tem (build107/C1-B).
+# Interpreta os 232 bytes do loop_info64 (funcao pura -
+# testavel byte a byte contra o struct do Python).
+funcao disco_loop_interpretar(resp) {
+  seja v = desempacotar("<QQQQQIIII", resp)
+  retorne {"device": v[0], "inode": v[1], "rdevice": v[2],
+           "offset": v[3], "sizelimit": v[4], "numero": v[5],
+           "flags": v[8], "bruto": resp}
+}
+
+funcao disco_loop_status(fd) {
+  seja resp = ioctl(fd, LOOP_GET_STATUS64, empacotar("<232x"))
+  retorne disco_loop_interpretar(resp)
+}
+
+# Grava lo_sizelimit preservando TODOS os outros campos do
+# status atual (le, troca os 8 bytes do offset 32, devolve) -
+# o mesmo cuidado do expandir.py.
+funcao disco_loop_definir_limite(fd, limite_bytes) {
+  seja atual = disco_loop_status(fd)
+  seja bruto = atual["bruto"]
+  seja novo = sis_fatia(bruto, 0, 32) + empacotar("<Q", limite_bytes) + sis_fatia(bruto, 40, 192)
+  ioctl(fd, LOOP_SET_STATUS64, novo)
+  retorne verdadeiro
+}
+
+# LOOP_SET_CAPACITY: manda o kernel reler o tamanho do
+# dispositivo de tras (apos o arquivo crescer).
+funcao disco_loop_capacidade(fd) {
+  ioctl(fd, LOOP_SET_CAPACITY, 0)
+  retorne verdadeiro
+}
+
+# ------------- acesso posicional (sem lseek) -------------
+# A ponte da SPEC nao tem lseek - de proposito (a lista de
+# primitivas e fechada). O acesso posicional se faz NA
+# BIBLIOTECA: abrir o dispositivo e AVANCAR lendo (a posicao
+# do fd anda junto), depois ler/escrever no ponto. Para a
+# GPT primaria (setores 0..33) e trivial; para a GPT de
+# backup, no fim do disco, o avanco le o disco inteiro -
+# correto, mas O(disco): fica registrado como o preco da
+# ponte fechada (um expandir de producao em disco de TB
+# pagaria minutos aqui; a logica continua sendo texto).
+
+funcao disco_avancar(fd, nbytes) {
+  # Nota: ler_bytes faz UMA leitura; em dispositivo de bloco
+  # o kernel devolve a conta inteira (ou EOF), entao avancar
+  # por descarte e exato aqui. Quem le valida o que recebeu
+  # (a GPT confere a assinatura "EFI PART" antes de agir).
+  seja resta = nbytes
+  enquanto resta > 0 {
+    seja passo = resta
+    se passo > 1048576 {
+      passo = 1048576
+    }
+    seja lido = ler_bytes(fd, passo)
+    se lido == "" {
+      retorne falso
+    }
+    resta = resta - passo
+  }
+  retorne verdadeiro
+}
+
+# Le n_setores a partir do setor dado (fd novo, fecha no fim).
+funcao disco_ler_em(caminho, setor, n_setores) {
+  seja fd = abrir(caminho, "leitura")
+  disco_avancar(fd, setor * 512)
+  seja dados = ler_bytes(fd, n_setores * 512)
+  fechar_fd(fd)
+  retorne dados
+}
+
+# Escreve dados (nbytes) a partir do setor dado (fd novo).
+funcao disco_escrever_em(caminho, setor, dados, nbytes) {
+  seja fd = abrir(caminho, "leitura-escrita")
+  disco_avancar(fd, setor * 512)
+  seja n = escrever_bytes(fd, dados)
+  fechar_fd(fd)
+  retorne n == nbytes
+}
+
+# --- /sys/class/block ---
+funcao disco_lista() {
+  retorne sis_listar("/sys/class/block")
+}
+
+# Setores de 512 que o KERNEL enxerga para o dispositivo -
+# a leitura que prova (ou desmente) um BLKPG: antes/depois.
+funcao disco_setores(nome) {
+  retorne sis_ler_numero("/sys/class/block/" + nome + "/size")
+}
+
+funcao disco_inicio_setor(nome) {
+  retorne sis_ler_numero("/sys/class/block/" + nome + "/start")
+}
+
+funcao disco_eh_particao(nome) {
+  retorne sis_existe("/sys/class/block/" + nome + "/partition")
+}
+
+funcao disco_numero_particao(nome) {
+  retorne sis_ler_numero("/sys/class/block/" + nome + "/partition")
+}
+
+funcao disco_removivel(nome) {
+  retorne sis_ler_numero("/sys/class/block/" + nome + "/removable")
+}
+
+# Nome do disco-pai de uma particao (sda1 -> sda,
+# nvme0n1p2 -> nvme0n1, loop0p1 -> loop0) pelo readlink do
+# sysfs: ".../block/sda/sda1" -> penultimo trecho.
+funcao disco_pai(nome) {
+  seja alvo = executar_cmd(["readlink", "/sys/class/block/" + nome])
+  seja partes = dividir(alvo, "/")
+  se tamanho(partes) >= 2 {
+    retorne partes[tamanho(partes) - 2]
+  }
+  retorne ""
+}

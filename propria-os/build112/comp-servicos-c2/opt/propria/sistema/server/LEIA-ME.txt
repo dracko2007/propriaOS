@@ -1,0 +1,41 @@
+Propria OS Server (Etapa 8) - desenho rapido
+=============================================
+
+Edicao = componentes OTA, sem imagem nova. Pecas:
+
+- shell 9.4.0: comando 'usuarios' (sistema/usuarios.py). A senha e
+  pedida pelo proprio shell no console (stty -echo + leia() duas
+  vezes) e entregue ao script por arquivo temporario apagado ao
+  fim - nunca por argv, log ou evento.
+- servicos 9.3.0:
+  * 05-usuarios.start recria os usuarios da lista persistente
+    (dados/.config/usuarios-lista.txt + usuarios.shadow) a cada
+    boot, porque /etc e RAM.
+  * 50-webui.start mantem o link arquivos/usuarios -> ../usuarios
+    e grava o root do banco do painel; cada usuario do painel tem
+    escopo /usuarios/<nome> (provado: listar a pasta alheia = 404).
+  * smb.conf ganha o compartilhamento [usuarios] (grupo
+    propriausers); o isolamento real e o modo 700 de cada pasta.
+  * propria.nft: 3389 (RDP) e 8083 (Nextcloud) so rede local.
+  * 40-midia.start (starter da imagem) lanca no fim
+    sistema/server/servidor.sh: instala os .apk dos fechamentos
+    (opt/propria/pacotes-server e pacotes-nextcloud) uma vez por
+    boot com guarda 'apk info -e' - a raiz e RAM, entao "instalar"
+    e por boot mesmo - e sobe xrdp (3389), php-fpm + nginx com o
+    Nextcloud (8083). Configs proprias em sistema/server/ (os
+    arquivos de fabrica dos pacotes sao sobrescritos a cada boot
+    a partir dos modelos guardados aqui).
+  * A sessao RDP e a Propria UX do usuario: xrdp/Xvnc chama
+    /etc/xrdp/startwm.sh -> sistema/server/sessao-remota.sh, que
+    roda COMO o usuario, com HOME=dados/usuarios/<nome>, IceWM de
+    sistema + PCManFM aberto na pasta dele + o laco do
+    desktop_sessao.propria. Limitacao honesta: apps que gravam
+    fora da pasta do usuario (VPN/Compartilhar escrevem em dados/
+    como root no console) falham a gravacao na sessao remota; a
+    falha e em segundo plano e nao derruba a sessao.
+- Nextcloud 28 (php82 + sqlite, nginx proprio na 8083): admin com
+  senha aleatoria em dados/.config/nextcloud-admin.txt (600);
+  usuarios do comando 'usuarios' ganham conta com a mesma senha e
+  o armazenamento proprio do Nextcloud (dados/.sistema/nextcloud/
+  data). SEM editor de documentos: OnlyOffice/Collabora nao tem
+  pacote limpo no Alpine 3.21 - lacuna assumida, ver NOTAS.md.
