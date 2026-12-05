@@ -1,0 +1,49 @@
+# Teste da GUI v9.14 (build129, porte Luna): as primitivas
+# novas do pacote XP Luna do dono portadas para o motor atual -
+# rotulo_cor, botao_cor, caixa, gradiente, caixa_arredondada e
+# area_clique com cor_hover - montadas JUNTO das da v9.8
+# (cartao/barra_progresso, tipos 7/8 nao podem colidir com os
+# tipos 9/10/11 novos) e da lista com selecionar_lista (v9.13).
+# O temporizador fecha a janela sozinho: montar tudo sem erro
+# e encerrar limpo e a prova. Quem confere e o testar-gui8.sh.
+
+seja jan = 0
+
+funcao ao_botao_cor() {
+    mostre "botao_cor clicado"
+}
+
+funcao ao_botao() {
+    mostre "botao comum clicado"
+}
+
+funcao ao_area(arg) {
+    mostre "area clicada: " + arg
+}
+
+funcao tique() {
+    salvar("marcador-luna.txt", "luna=ok\n")
+    fechar(jan)
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+jan = janela("Luna v9.14", 640, 420)
+gradiente(jan, 0, 0, 640, 420, "#5b8cc0", "#3a6ea5")
+caixa(jan, 0, 380, 640, 40, "#245edb")
+caixa_arredondada(jan, 24, 24, 592, 120, "#ece9d8", "#aca899", 10)
+rotulo_cor(jan, "Titulo Luna (rotulo_cor)", 44, 44, "#003399")
+rotulo(jan, "Rotulo comum do tema", 44, 74)
+botao_cor(jan, "Iniciar", 44, 96, 120, 40, "#4e9a06", "#ffffff", ao_botao_cor)
+botao_cor(jan, "Curto", 180, 96, "#245edb", "#ffffff", ao_botao_cor)
+cartao(jan, 24, 164, 280, 90, "#ece9d8", "#aca899")
+rotulo(jan, "Cartao v9.8 intacto", 40, 180)
+seja barra = barra_progresso(jan, 40, 210, 240, 18, 40)
+mudar_progresso(barra, 70)
+seja lst = lista(jan, ["um", "dois", "tres"], 340, 164, 260, 90, ao_area)
+selecionar_lista(lst, 1)
+area_clique(jan, 24, 280, 300, 60, ao_area, "zona-luna", "#7ba7d9")
+rotulo(jan, "Area com cor_hover (v9.14)", 40, 300)
+botao(jan, "Botao comum", 360, 292, ao_botao)
+temporizador(800, tique)
+mostrar(jan)
+mostre "luna encerrado"

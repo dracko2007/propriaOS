@@ -35,6 +35,8 @@ RECUSADOS = {
     "posicao", "imagem", "tela", "tema", "painel",
     # GUI v9.8 (porte Fluent, build118 - idem: so no motor C interpretado)
     "cartao", "barra_progresso", "mudar_progresso",
+    # GUI v9.14 (build129, porte Luna - idem)
+    "rotulo_cor", "botao_cor", "caixa", "gradiente", "caixa_arredondada",
     # GUI v9.9 (build119: clique direito da sessao - idem)
     "clique_botao",
     # GUI v9.10 (build125: arrasto na area_clique + medicao

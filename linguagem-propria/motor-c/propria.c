@@ -96,6 +96,15 @@
 // indice) restaura a selecao apos remontagens e rola ate o
 // item; a linha selecionada da lista ganha contorno de 2 px
 // na cor de destaque (#e95420) - selecionado VISIVEL.
+// v9.14 (build129, rodada Luna): o visual XP Luna do pacote do
+// dono PORTADO para cima desta linha (regra Fluent: nunca uma
+// linha paralela). Entram rotulo_cor()/botao_cor() (cores por
+// elemento), caixa() (fundo solido desenhado na janela),
+// gradiente() (degrade vertical por linhas RGB), caixa_
+// arredondada() (fundo + borda com raio) e os estados hover/
+// pressionado de botao_cor e de area_clique com cor_hover
+// opcional (8o argumento). Os tipos novos sao 9/10/11: os tipos
+// 7/8 continuam cartao/barra_progresso da v9.8, sem colisao.
 #define _POSIX_C_SOURCE 200809L
 #define _DEFAULT_SOURCE 1
 #include <stdio.h>
@@ -1275,7 +1284,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
 #define GUI_MAX_JANELAS 32
 #define GUI_MAX_WIDGETS 128
 typedef struct {
-    int tipo;              // 1 = rotulo, 2 = botao, 3 = campo, 4 = lista, 5 = imagem, 6 = area de clique (v9.5), 7 = cartao (v9.8), 8 = barra_progresso (v9.8)
+    int tipo;              // 1 = rotulo, 2 = botao, 3 = campo, 4 = lista, 5 = imagem, 6 = area de clique (v9.5), 7 = cartao (v9.8), 8 = barra_progresso (v9.8), 9 = caixa (v9.14), 10 = gradiente (v9.14), 11 = caixa_arredondada (v9.14)
     int id;                // id global do elemento (v9.1)
     Window xwin;           // elemento filho: janela filha; rotulo: 0 (desenha no pai)
     int x, y, larg, alt;   // geometria; rotulo: posicao e tamanho do texto
@@ -1289,6 +1298,17 @@ typedef struct {
     int rolagem;           // lista: primeiro item visivel (v9.9: rolagem com a roda do mouse + barra de rolagem desenhada)
     unsigned long cor_fundo, cor_borda; // cartao (tipo 7) e barra (tipo 8) - v9.8
     int valor_pct;         // barra_progresso (tipo 8): 0..100 - v9.8
+    // v9.14 (Luna): cores/estado por elemento. cor_texto vale
+    // para rotulo_cor/botao_cor; cor_fundo2 e o fim do gradiente;
+    // bg*/bg2* guardam o RGB das duas pontas (o degrade e feito
+    // por linhas no visual TrueColor); raio e da caixa_arredon-
+    // dada; hover/pressionado sao alimentados por Enter/Leave e
+    // ButtonPress/Release de botao_cor e area_clique.
+    unsigned long cor_texto, cor_fundo2;
+    int tem_cor_fundo, tem_cor_texto, tem_cor_borda;
+    int bg_r, bg_g, bg_b, bg2_r, bg2_g, bg2_b;
+    int raio, hover, pressionado;
+    char hex_texto[32];
 } GuiWidget;
 typedef struct {
     int ativa, mostrada, fechar_pedido;
@@ -1378,6 +1398,37 @@ static unsigned long gui_cor(const char *nome, unsigned long padrao) {
     if (XParseColor(gui_dpy, cm, nome, &c) && XAllocColor(gui_dpy, cm, &c)) return c.pixel;
     return padrao;
 }
+// v9.14 (Luna): utilitarios de cor do porte. O degrade precisa
+// do RGB numerico das pontas (nao basta o pixel alocado), e em
+// visual TrueColor o pixel e montado direto das mascaras.
+static int gui_clamp255(int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
+static int gui_parse_hex(const char *s, int *r, int *g, int *b) {
+    if (!s || s[0] != '#' || strlen(s) < 7) return 0;
+    unsigned int rv = 0, gv = 0, bv = 0;
+    if (sscanf(s + 1, "%2x%2x%2x", &rv, &gv, &bv) != 3) return 0;
+    *r = (int)rv; *g = (int)gv; *b = (int)bv;
+    return 1;
+}
+static unsigned long gui_pixel_rgb(Visual *vis, int r, int g, int b);  // definida na secao de imagens (v9.8)
+static void gui_desenhar_gradiente(Drawable d, int x, int y, int w, int h,
+                                   int r1, int g1, int b1,
+                                   int r2, int g2, int b2,
+                                   unsigned long fallback) {
+    if (w <= 0 || h <= 0) return;
+    Visual *vis = DefaultVisual(gui_dpy, DefaultScreen(gui_dpy));
+    if (vis->class == TrueColor && h > 1) {
+        for (int row = 0; row < h; row++) {
+            int cr = gui_clamp255(r1 + (r2 - r1) * row / (h - 1));
+            int cg = gui_clamp255(g1 + (g2 - g1) * row / (h - 1));
+            int cb = gui_clamp255(b1 + (b2 - b1) * row / (h - 1));
+            XSetForeground(gui_dpy, gui_gc, gui_pixel_rgb(vis, cr, cg, cb));
+            XDrawLine(gui_dpy, d, gui_gc, x, y + row, x + w - 1, y + row);
+        }
+    } else {
+        XSetForeground(gui_dpy, gui_gc, fallback);
+        XFillRectangle(gui_dpy, d, gui_gc, x, y, w, h);
+    }
+}
 static char *gui_latin1(const char *s);
 static void gui_xft_recor(void) {
     // (Re)aloca a cor de texto do Xft a partir do hex atual do tema.
@@ -1387,10 +1438,28 @@ static void gui_xft_recor(void) {
     if (gui_xft_cor_ok) XftColorFree(gui_dpy, vis, cm, &gui_xft_cor);
     gui_xft_cor_ok = XftColorAllocName(gui_dpy, vis, cm, gui_tema_texto, &gui_xft_cor);
 }
+// v9.14 (build129): erros X NAO podem matar o processo. O
+// handler padrao da Xlib encerra o app em qualquer erro -
+// inclusive um BadWindow benigno: uma janela que some entre
+// a leitura do _NET_CLIENT_LIST e a do titulo dela (corrida
+// real quando os slots da barra Luna consultam as janelas a
+// cada tique e um painel se fecha no mesmo instante - foi
+// assim que a sessao grafica morreu no aceite da build129).
+// Com o handler proprio, o erro e so contado e a chamada
+// que falhou devolve o seu status (as leituras conferem o
+// retorno). O erro de E/S (o servidor X morreu) continua
+// fatal pelo handler de IO padrao, como deve ser.
+static int gui_erros_x = 0;
+static int gui_x_erro(Display *d, XErrorEvent *e) {
+    (void)d; (void)e;
+    gui_erros_x++;
+    return 0;
+}
 static void gui_abrir(int linha) {
     if (gui_dpy) return;
     gui_dpy = XOpenDisplay(NULL);
     if (!gui_dpy) die(linha, "nao consegui abrir a tela grafica (X11): verifique a variavel DISPLAY");
+    XSetErrorHandler(gui_x_erro);
     // v9.4: Xft primeiro (texto UTF-8 antialiased via fontconfig);
     // se a fonte Xft nao abrir, a fonte core segue como fallback.
     gui_xft_fonte = XftFontOpenName(gui_dpy, DefaultScreen(gui_dpy), "DejaVu Sans:size=11");
@@ -1440,10 +1509,19 @@ static int gui_larg_trecho(XftFont *f, const char *s, int n) {
     XftTextExtentsUtf8(gui_dpy, f, (const FcChar8 *)s, n, &ext);
     return ext.xOff;
 }
-static void gui_texto(Drawable d, int x, int ybase, const char *utf8) {
+static void gui_texto_hex(Drawable d, int x, int ybase, const char *utf8, const char *hex_cor) {
     if (gui_xft_fonte && gui_xft_cor_ok) {
         int tela = DefaultScreen(gui_dpy);
-        XftDraw *xd = XftDrawCreate(gui_dpy, d, DefaultVisual(gui_dpy, tela), DefaultColormap(gui_dpy, tela));
+        Visual *vis = DefaultVisual(gui_dpy, tela);
+        Colormap cm = DefaultColormap(gui_dpy, tela);
+        XftColor cor_tmp;
+        XftColor *cor_usar = &gui_xft_cor;
+        int alocou_tmp = 0;
+        if (hex_cor && hex_cor[0] && XftColorAllocName(gui_dpy, vis, cm, hex_cor, &cor_tmp)) {
+            cor_usar = &cor_tmp;
+            alocou_tmp = 1;
+        }
+        XftDraw *xd = XftDrawCreate(gui_dpy, d, vis, cm);
         if (xd) {
             // Desenha em trechos de mesma fonte (principal ou CJK).
             const unsigned char *p = (const unsigned char *)utf8;
@@ -1464,16 +1542,21 @@ static void gui_texto(Drawable d, int x, int ybase, const char *utf8) {
                     p += l2;
                 }
                 int n = (int)(p - ini);
-                XftDrawStringUtf8(xd, &gui_xft_cor, f, cx, ybase, (const FcChar8 *)ini, n);
+                XftDrawStringUtf8(xd, cor_usar, f, cx, ybase, (const FcChar8 *)ini, n);
                 cx += gui_larg_trecho(f, (const char *)ini, n);
             }
             XftDrawDestroy(xd);
+            if (alocou_tmp) XftColorFree(gui_dpy, vis, cm, &cor_tmp);
             return;
         }
+        if (alocou_tmp) XftColorFree(gui_dpy, vis, cm, &cor_tmp);
     }
     char *l1 = gui_latin1(utf8);
     XDrawString(gui_dpy, d, gui_gc, x, ybase, l1, (int)strlen(l1));
     valor_decref(v_str(l1));
+}
+static void gui_texto(Drawable d, int x, int ybase, const char *utf8) {
+    gui_texto_hex(d, x, ybase, utf8, NULL);
 }
 // Os textos da Propria sao UTF-8; o desenho basico do X11 (fontes core)
 // trabalha em Latin-1. Converte: o que cabe em Latin-1 vai direto (cobre
@@ -1585,7 +1668,9 @@ static void gui_desenhar_barra(Drawable d, GuiWidget *w) {
     gui_draw_round_rect(d, w->x, w->y, w->larg, w->alt, 4);
 }
 static void gui_desenhar_rotulos(GuiJanela *j) {
-    // 1) v9.8: cartoes (tipo 7) e barras (tipo 8) atras dos rotulos
+    // 1) Fundos atras dos rotulos: cartoes (7) e barras (8) da
+    // v9.8; caixa (9), gradiente (10), caixa_arredondada (11) e
+    // o realce hover das areas de clique (6) da v9.14 (Luna).
     for (int i = 0; i < j->n_widgets; i++) {
         GuiWidget *w = &j->widgets[i];
         if (w->tipo == 7) {
@@ -1595,17 +1680,71 @@ static void gui_desenhar_rotulos(GuiJanela *j) {
             gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 8);
         } else if (w->tipo == 8) {
             gui_desenhar_barra(j->xwin, w);
+        } else if (w->tipo == 9) {
+            XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
+            XFillRectangle(gui_dpy, j->xwin, gui_gc, w->x, w->y, w->larg, w->alt);
+        } else if (w->tipo == 10) {
+            gui_desenhar_gradiente(j->xwin, w->x, w->y, w->larg, w->alt,
+                                   w->bg_r, w->bg_g, w->bg_b,
+                                   w->bg2_r, w->bg2_g, w->bg2_b, w->cor_fundo);
+        } else if (w->tipo == 11) {
+            XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
+            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, w->raio);
+            if (w->tem_cor_borda) {
+                XSetForeground(gui_dpy, gui_gc, w->cor_borda);
+                gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, w->raio);
+            }
+        } else if (w->tipo == 6 && (w->hover || w->pressionado) && w->tem_cor_fundo) {
+            XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
+            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 6);
+            XSetForeground(gui_dpy, gui_gc, w->tem_cor_borda ? w->cor_borda : gui_cor_borda);
+            gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 6);
         }
     }
-    // 2) Rotulos (tipo 1)
-    XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
+    // 2) Rotulos (tipo 1) - v9.14: rotulo_cor usa a cor propria.
     for (int i = 0; i < j->n_widgets; i++) {
         GuiWidget *w = &j->widgets[i];
         if (w->tipo != 1) continue;
-        gui_texto(j->xwin, w->x, w->y + gui_ascent(), w->texto);
+        XSetForeground(gui_dpy, gui_gc, w->tem_cor_texto ? w->cor_texto : gui_cor_texto);
+        gui_texto_hex(j->xwin, w->x, w->y + gui_ascent(), w->texto,
+                      w->tem_cor_texto ? w->hex_texto : NULL);
     }
 }
 static void gui_desenhar_botao(GuiWidget *w) {
+    if (w->tem_cor_fundo) {
+        // v9.14 (Luna): botao_cor - degrade vertical a partir da
+        // cor de fundo propria, brilho no hover, afundado quando
+        // pressionado, borda arredondada e texto na cor propria.
+        Visual *vis = DefaultVisual(gui_dpy, DefaultScreen(gui_dpy));
+        int boost = w->pressionado ? -18 : (w->hover ? 22 : 0);
+        int r_top = w->bg_r + boost + (w->pressionado ? -8 : 26);
+        int g_top = w->bg_g + boost + (w->pressionado ? -8 : 26);
+        int b_top = w->bg_b + boost + (w->pressionado ? -8 : 26);
+        int r_bot = w->bg_r + boost + (w->pressionado ? 14 : -18);
+        int g_bot = w->bg_g + boost + (w->pressionado ? 14 : -18);
+        int b_bot = w->bg_b + boost + (w->pressionado ? 14 : -18);
+        gui_desenhar_gradiente(w->xwin, 0, 0, w->larg, w->alt,
+                               r_top, g_top, b_top, r_bot, g_bot, b_bot,
+                               w->cor_fundo);
+        if (vis->class == TrueColor) {
+            unsigned long borda = w->hover
+                ? gui_pixel_rgb(vis, 248, 184, 78)
+                : gui_pixel_rgb(vis, gui_clamp255(w->bg_r - 35), gui_clamp255(w->bg_g - 35), gui_clamp255(w->bg_b - 35));
+            XSetForeground(gui_dpy, gui_gc, borda);
+            gui_draw_round_rect(w->xwin, 0, 0, w->larg, w->alt, 5);
+            XSetForeground(gui_dpy, gui_gc, gui_pixel_rgb(vis, gui_clamp255(w->bg_r + 48), gui_clamp255(w->bg_g + 48), gui_clamp255(w->bg_b + 48)));
+            if (w->larg > 8) XDrawLine(gui_dpy, w->xwin, gui_gc, 4, 1, w->larg - 5, 1);
+        } else {
+            XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
+            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+        }
+        int tw2 = gui_larg_texto(w->texto);
+        int tx2 = (w->larg - tw2) / 2 + (w->pressionado ? 1 : 0); if (tx2 < 2) tx2 = 2;
+        int ty2 = (w->alt - (gui_ascent() + gui_descent())) / 2 + gui_ascent() + (w->pressionado ? 1 : 0);
+        XSetForeground(gui_dpy, gui_gc, w->tem_cor_texto ? w->cor_texto : gui_cor_texto);
+        gui_texto_hex(w->xwin, tx2, ty2, w->texto, w->tem_cor_texto ? w->hex_texto : NULL);
+        return;
+    }
     XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
     XFillRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg, w->alt);
     XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
@@ -1981,6 +2120,15 @@ static GuiJanela *gui_janela_de(Window xw) {
         if (gui_janelas[i].ativa && gui_janelas[i].xwin == xw) return &gui_janelas[i];
     return NULL;
 }
+static GuiJanela *gui_dono_por_xwin(Window xw) {
+    for (int i = 0; i < gui_n_janelas; i++) {
+        GuiJanela *j = &gui_janelas[i];
+        if (!j->ativa) continue;
+        for (int k = 0; k < j->n_widgets; k++)
+            if (j->widgets[k].xwin && j->widgets[k].xwin == xw) return j;
+    }
+    return NULL;
+}
 static GuiWidget *gui_widget_por_xwin(Window xw) {
     for (int i = 0; i < gui_n_janelas; i++) {
         GuiJanela *j = &gui_janelas[i];
@@ -2014,11 +2162,31 @@ static void gui_despachar(XEvent *ev, int linha) {
         else if (w->tipo == 3) gui_desenhar_campo(w);
         else if (w->tipo == 4) gui_desenhar_lista(w);
         else if (w->tipo == 5) gui_desenhar_imagem(w);
+    } else if (ev->type == EnterNotify || ev->type == LeaveNotify) {
+        // v9.14 (Luna): hover de botao_cor e de area_clique com
+        // cor_hover. Enter/Leave so mudam o ESTADO visual -
+        // nenhum callback da linguagem e chamado por passar o
+        // mouse (o contrato de clique segue pressionar/soltar/
+        // arrastar, como a build128 provou).
+        GuiWidget *w = gui_widget_por_xwin(ev->xcrossing.window);
+        if (w && (w->tipo == 2 || w->tipo == 6)) {
+            int novo = (ev->type == EnterNotify) ? 1 : 0;
+            if (w->hover != novo) {
+                w->hover = novo;
+                if (w->tipo == 2) {
+                    if (w->tem_cor_fundo) { gui_desenhar_botao(w); XFlush(gui_dpy); }
+                } else {
+                    GuiJanela *dono = gui_dono_por_xwin(ev->xcrossing.window);
+                    if (dono) { gui_desenhar_rotulos(dono); XFlush(gui_dpy); }
+                }
+            }
+        }
     } else if (ev->type == ButtonPress) {
         gui_ultimo_botao = (int)ev->xbutton.button;  // v9.9: clique_botao()
         GuiWidget *w = gui_widget_por_xwin(ev->xbutton.window);
         if (!w) return;
         if (w->tipo == 2) {
+            if (w->tem_cor_fundo) { w->pressionado = 1; gui_desenhar_botao(w); XFlush(gui_dpy); }
             if (w->callback) chamar(w->callback, NULL, 0, w->env_cb, linha);
         } else if (w->tipo == 3) {
             gui_focar(w);
@@ -2043,6 +2211,11 @@ static void gui_despachar(XEvent *ev, int linha) {
             gui_ultimo_tipo = 1;
             gui_arr_x = ev->xbutton.x;
             gui_arr_y = ev->xbutton.y;
+            if (w->tem_cor_fundo && !w->pressionado) {
+                w->pressionado = 1;
+                GuiJanela *dono6 = gui_dono_por_xwin(ev->xbutton.window);
+                if (dono6) { gui_desenhar_rotulos(dono6); XFlush(gui_dpy); }
+            }
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
                 chamar(w->callback, &arg, 1, w->env_cb, linha);
@@ -2084,7 +2257,17 @@ static void gui_despachar(XEvent *ev, int linha) {
         // escutam ButtonRelease - nem vao escutar: o contrato
         // deles e o clique (pressionar) de sempre.
         GuiWidget *w = gui_widget_por_xwin(ev->xbutton.window);
+        if (w && w->tipo == 2 && w->tem_cor_fundo) {
+            // v9.14: soltar um botao_cor so restaura o visual.
+            if (w->pressionado) { w->pressionado = 0; gui_desenhar_botao(w); XFlush(gui_dpy); }
+            return;
+        }
         if (w && w->tipo == 6) {
+            if (w->pressionado) {
+                w->pressionado = 0;
+                GuiJanela *dono6r = gui_dono_por_xwin(ev->xbutton.window);
+                if (dono6r) { gui_desenhar_rotulos(dono6r); XFlush(gui_dpy); }
+            }
             gui_ultimo_botao = (int)ev->xbutton.button;
             gui_ultimo_x = ev->xbutton.x;
             gui_ultimo_y = ev->xbutton.y;
@@ -2940,10 +3123,12 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         if (gui_alguma_aberta()) gui_exibir(j);
         return v_int(jan_idx + 1);
     }
-    if (strcmp(nome, "rotulo") == 0) {
-        if (nargs != 4) die(linha, "rotulo() espera 4 argumentos: janela, texto, x, y");
+    if (strcmp(nome, "rotulo") == 0 || strcmp(nome, "rotulo_cor") == 0) {
+        int com_cor = (strcmp(nome, "rotulo_cor") == 0);
+        if (!com_cor && nargs != 4) die(linha, "rotulo() espera 4 argumentos: janela, texto, x, y");
+        if (com_cor && nargs != 5) die(linha, "rotulo_cor() espera 5 argumentos: janela, texto, x, y, cor_texto");
         gui_abrir(linha);
-        GuiJanela *j = gui_pegar(args[0], linha, "rotulo");
+        GuiJanela *j = gui_pegar(args[0], linha, com_cor ? "rotulo_cor" : "rotulo");
         if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "rotulo(): limite de elementos na janela");
         GuiWidget *w = &j->widgets[j->n_widgets];
         memset(w, 0, sizeof *w);
@@ -2952,31 +3137,151 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->selecionado = -1;
         w->x = (int)como_float(args[2]); w->y = (int)como_float(args[3]);
         w->texto = fmt(args[1]);
+        if (com_cor) {
+            char *cor = fmt(args[4]);
+            int r, g, b;
+            if (cor[0]) {
+                w->tem_cor_texto = 1;
+                w->cor_texto = gui_cor(cor, gui_cor_texto);
+                snprintf(w->hex_texto, sizeof w->hex_texto, "%s", cor);
+                if (gui_parse_hex(cor, &r, &g, &b)) { w->bg_r = r; w->bg_g = g; w->bg_b = b; }
+            }
+            valor_decref(v_str(cor));
+        }
         w->larg = gui_larg_texto(w->texto);
         w->alt = gui_ascent() + gui_descent();
         j->n_widgets++;
         return v_int(w->id);
     }
-    if (strcmp(nome, "botao") == 0) {
-        if (nargs != 5) die(linha, "botao() espera 5 argumentos: janela, texto, x, y, funcao");
+    // --- GUI v9.14 (Luna): caixa(), gradiente() e
+    // caixa_arredondada() - fundos desenhados na janela
+    // (xwin = 0), atras dos rotulos, na ordem de criacao
+    // (o mesmo contrato do cartao da v9.8). ---
+    if (strcmp(nome, "caixa") == 0) {
+        if (nargs != 6) die(linha, "caixa() espera 6 argumentos: janela, x, y, largura, altura, cor");
         gui_abrir(linha);
-        GuiJanela *j = gui_pegar(args[0], linha, "botao");
-        if (args[4].t != V_STR) die(linha, "botao(): o ultimo argumento precisa ser o nome da funcao (texto ou identificador)");
-        if (!achar_funcao(args[4].s)) die_fmt(linha, "botao(): funcao nao definida: %s", args[4].s);
+        GuiJanela *j = gui_pegar(args[0], linha, "caixa");
+        if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "caixa(): limite de elementos na janela");
+        int larg = (int)como_float(args[3]), alt = (int)como_float(args[4]);
+        if (larg <= 0 || alt <= 0) die(linha, "caixa(): largura e altura precisam ser positivas");
+        GuiWidget *w = &j->widgets[j->n_widgets++];
+        memset(w, 0, sizeof *w);
+        w->tipo = 9;
+        w->id = gui_prox_id++;
+        w->selecionado = -1;
+        w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
+        w->larg = larg; w->alt = alt;
+        char *cor = fmt(args[5]);
+        w->cor_fundo = gui_cor(cor, gui_cor_fundo);
+        w->tem_cor_fundo = 1;
+        valor_decref(v_str(cor));
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_int(w->id);
+    }
+    if (strcmp(nome, "gradiente") == 0) {
+        if (nargs != 7) die(linha, "gradiente() espera 7 argumentos: janela, x, y, largura, altura, cor_topo, cor_base");
+        gui_abrir(linha);
+        GuiJanela *j = gui_pegar(args[0], linha, "gradiente");
+        if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "gradiente(): limite de elementos na janela");
+        int larg = (int)como_float(args[3]), alt = (int)como_float(args[4]);
+        if (larg <= 0 || alt <= 0) die(linha, "gradiente(): largura e altura precisam ser positivas");
+        char *ct = fmt(args[5]); char *cb = fmt(args[6]);
+        int r1, g1, b1, r2, g2, b2;
+        if (!gui_parse_hex(ct, &r1, &g1, &b1) || !gui_parse_hex(cb, &r2, &g2, &b2)) {
+            valor_decref(v_str(ct)); valor_decref(v_str(cb));
+            die(linha, "gradiente(): as cores precisam ser hex \"#rrggbb\"");
+        }
+        GuiWidget *w = &j->widgets[j->n_widgets++];
+        memset(w, 0, sizeof *w);
+        w->tipo = 10;
+        w->id = gui_prox_id++;
+        w->selecionado = -1;
+        w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
+        w->larg = larg; w->alt = alt;
+        w->bg_r = r1; w->bg_g = g1; w->bg_b = b1;
+        w->bg2_r = r2; w->bg2_g = g2; w->bg2_b = b2;
+        w->cor_fundo = gui_cor(ct, gui_cor_fundo);
+        w->cor_fundo2 = gui_cor(cb, gui_cor_fundo);
+        w->tem_cor_fundo = 1;
+        valor_decref(v_str(ct)); valor_decref(v_str(cb));
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_int(w->id);
+    }
+    if (strcmp(nome, "caixa_arredondada") == 0) {
+        if (nargs != 8) die(linha, "caixa_arredondada() espera 8 argumentos: janela, x, y, largura, altura, raio, cor_fundo, cor_borda");
+        gui_abrir(linha);
+        GuiJanela *j = gui_pegar(args[0], linha, "caixa_arredondada");
+        if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "caixa_arredondada(): limite de elementos na janela");
+        int larg = (int)como_float(args[3]), alt = (int)como_float(args[4]);
+        if (larg <= 0 || alt <= 0) die(linha, "caixa_arredondada(): largura e altura precisam ser positivas");
+        int raio = (int)como_float(args[5]); if (raio < 0) raio = 0;
+        GuiWidget *w = &j->widgets[j->n_widgets++];
+        memset(w, 0, sizeof *w);
+        w->tipo = 11;
+        w->id = gui_prox_id++;
+        w->selecionado = -1;
+        w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
+        w->larg = larg; w->alt = alt;
+        w->raio = raio;
+        char *cf = fmt(args[6]); char *cb = fmt(args[7]);
+        w->cor_fundo = gui_cor(cf, gui_cor_fundo);
+        w->tem_cor_fundo = 1;
+        if (cb[0]) { w->cor_borda = gui_cor(cb, gui_cor_borda); w->tem_cor_borda = 1; }
+        valor_decref(v_str(cf)); valor_decref(v_str(cb));
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_int(w->id);
+    }
+    if (strcmp(nome, "botao") == 0 || strcmp(nome, "botao_cor") == 0) {
+        int com_cor = (strcmp(nome, "botao_cor") == 0);
+        // v9.14: botao_cor tem DUAS formas - a curta (7 args,
+        // tamanho automatico como o botao) e a do pacote Luna
+        // do dono (9 args, com largura/altura explicitas:
+        // janela, texto, x, y, largura, altura, cor_fundo,
+        // cor_texto, funcao). Os apps dele usam a de 9.
+        int icb = com_cor ? (nargs == 9 ? 8 : 6) : 4;
+        if (!com_cor && nargs != 5) die(linha, "botao() espera 5 argumentos: janela, texto, x, y, funcao");
+        if (com_cor && nargs != 7 && nargs != 9) die(linha, "botao_cor() espera 7 ou 9 argumentos: janela, texto, x, y, [largura, altura,] cor_fundo, cor_texto, funcao");
+        gui_abrir(linha);
+        GuiJanela *j = gui_pegar(args[0], linha, com_cor ? "botao_cor" : "botao");
+        if (args[icb].t != V_STR) die(linha, "botao(): o ultimo argumento precisa ser o nome da funcao (texto ou identificador)");
+        if (!achar_funcao(args[icb].s)) die_fmt(linha, "botao(): funcao nao definida: %s", args[icb].s);
         if (j->n_widgets >= GUI_MAX_WIDGETS) die(linha, "botao(): limite de elementos na janela");
         char *texto = fmt(args[1]);
+        unsigned long cor_f = gui_cor_botao, cor_t = gui_cor_texto;
+        int br = 0, bg = 0, bb = 0, tem_f = 0;
+        char hex[32] = "";
+        if (com_cor) {
+            char *cf = fmt(args[icb - 2]); char *ct = fmt(args[icb - 1]);
+            cor_f = gui_cor(cf, gui_cor_botao);
+            if (gui_parse_hex(cf, &br, &bg, &bb)) tem_f = 1;
+            cor_t = gui_cor(ct, gui_cor_texto);
+            snprintf(hex, sizeof hex, "%s", ct);
+            valor_decref(v_str(cf)); valor_decref(v_str(ct));
+        }
         GuiWidget *w = &j->widgets[j->n_widgets];
         memset(w, 0, sizeof *w);
         w->tipo = 2;
         w->x = (int)como_float(args[2]); w->y = (int)como_float(args[3]);
-        w->larg = gui_larg_texto(texto) + 28; if (w->larg < 80) w->larg = 80;
-        w->alt = 30;
+        if (com_cor && nargs == 9) {
+            w->larg = (int)como_float(args[4]);
+            w->alt = (int)como_float(args[5]);
+        } else {
+            w->larg = gui_larg_texto(texto) + 28; if (w->larg < 80) w->larg = 80;
+            w->alt = 30;
+        }
         w->id = gui_prox_id++;
         w->selecionado = -1;
-        w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, w->larg, w->alt, 1, gui_cor_borda, gui_cor_botao);
-        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask);
+        w->cor_fundo = cor_f; w->cor_texto = cor_t;
+        w->tem_cor_fundo = tem_f;
+        w->tem_cor_texto = (com_cor && hex[0]) ? 1 : 0;
+        w->bg_r = br; w->bg_g = bg; w->bg_b = bb;
+        snprintf(w->hex_texto, sizeof w->hex_texto, "%s", hex);
+        w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, w->larg, w->alt, 1, gui_cor_borda, com_cor ? cor_f : gui_cor_botao);
+        XSelectInput(gui_dpy, w->xwin, com_cor
+            ? (ExposureMask | ButtonPressMask | ButtonReleaseMask | EnterWindowMask | LeaveWindowMask)
+            : (ExposureMask | ButtonPressMask));
         w->texto = texto;
-        w->callback = xstrdup(args[4].s);
+        w->callback = xstrdup(args[icb].s);
         w->env_cb = env;
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
@@ -3092,7 +3397,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
     // icone de 32x32. Criar a area DEPOIS do desenho que ela cobre:
     // entre irmaos, quem nasce por ultimo fica por cima. ---
     if (strcmp(nome, "area_clique") == 0) {
-        if (nargs != 7) die(linha, "area_clique() espera 7 argumentos: janela, x, y, largura, altura, funcao, argumento");
+        if (nargs != 7 && nargs != 8) die(linha, "area_clique() espera 7 ou 8 argumentos: janela, x, y, largura, altura, funcao, argumento[, cor_hover]");
         gui_abrir(linha);
         GuiJanela *j = gui_pegar(args[0], linha, "area_clique");
         if (args[5].t != V_STR) die(linha, "area_clique(): o sexto argumento precisa ser o nome da funcao (texto ou identificador)");
@@ -3110,6 +3415,14 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->texto = fmt(args[6]);   // fica com a referencia: e o argumento do clique
         w->callback = xstrdup(args[5].s);
         w->env_cb = env;
+        if (nargs == 8) {
+            // v9.14 (Luna): cor_hover opcional - a area ganha
+            // realce arredondado no hover/pressionado (desenho
+            // do pai em gui_desenhar_rotulos).
+            char *ch = fmt(args[7]);
+            if (ch[0]) { w->cor_fundo = gui_cor(ch, gui_cor_botao); w->tem_cor_fundo = 1; }
+            valor_decref(v_str(ch));
+        }
         {
             XSetWindowAttributes at;
             memset(&at, 0, sizeof at);
@@ -3121,7 +3434,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
             // seguintes ate o soltar) garante que o arrastar e
             // o soltar cheguem a ESTA area mesmo se o ponteiro
             // sair dela no meio do gesto.
-            at.event_mask = ButtonPressMask | ButtonReleaseMask | Button1MotionMask;
+            at.event_mask = ButtonPressMask | ButtonReleaseMask | Button1MotionMask | EnterWindowMask | LeaveWindowMask;
             w->xwin = XCreateWindow(gui_dpy, j->xwin, w->x, w->y,
                                     (unsigned)larg, (unsigned)alt, 0, 0,
                                     InputOnly, CopyFromParent,
@@ -3617,11 +3930,12 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
 // funcao definida vira o nome dela em texto (funcoes nao sao valores).
 static int gui_arg_callback(const char *nome_fn, int nargs, int i) {
     if (strcmp(nome_fn, "botao") == 0) return nargs == 5 && i == 4;
+    if (strcmp(nome_fn, "botao_cor") == 0) return (nargs == 7 && i == 6) || (nargs == 9 && i == 8);
     if (strcmp(nome_fn, "lista") == 0) return nargs == 7 && i == 6;
     if (strcmp(nome_fn, "ao_enviar") == 0) return nargs == 2 && i == 1;
     if (strcmp(nome_fn, "temporizador") == 0) return nargs == 2 && i == 1;
     if (strcmp(nome_fn, "imagem") == 0) return nargs == 7 && i == 6;
-    if (strcmp(nome_fn, "area_clique") == 0) return nargs == 7 && i == 5;
+    if (strcmp(nome_fn, "area_clique") == 0) return (nargs == 7 || nargs == 8) && i == 5;
     return 0;
 }
 
@@ -3789,7 +4103,7 @@ static int executar(No *bloco, Env *env) {
 }
 
 int main(int argc, char **argv) {
-    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.13 (motor nativo em C)\n"); return 0; }
+    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.14 (motor nativo em C)\n"); return 0; }
     if (argc < 2) { fprintf(stderr, "Uso: propria-c arquivo.propria [argumentos...]\n"); return 1; }
     const char *lim = getenv("PROPRIA_LIMITE_PASSOS");
     if (lim) limite_passos = strtoll(lim, NULL, 10);

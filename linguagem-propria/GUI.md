@@ -30,6 +30,11 @@ fallback CJK por glifo e fallback core se o Xft falhar),
 | `janela(titulo, largura, altura)` | Cria uma janela (ainda invisível) | id da janela (inteiro) |
 | `rotulo(janela, texto, x, y)` | Texto fixo na posição (x, y) | id do elemento |
 | `botao(janela, texto, x, y, funcao)` | Botão clicável; o tamanho vem do texto (mín. 80×30) | id do elemento |
+| `rotulo_cor(janela, texto, x, y, cor_texto)` | Texto fixo com cor própria (hex `"#rrggbb"`) — v9.14 | id do elemento |
+| `botao_cor(janela, texto, x, y, cor_fundo, cor_texto, funcao)` ou `botao_cor(janela, texto, x, y, largura, altura, cor_fundo, cor_texto, funcao)` | Botão com cores próprias: degradê vertical, borda arredondada, hover e pressionado — v9.14 (a forma com largura/altura é a dos apps do pacote Luna) | id do elemento |
+| `caixa(janela, x, y, largura, altura, cor)` | Retângulo sólido desenhado no fundo da janela — v9.14 | id do elemento |
+| `gradiente(janela, x, y, largura, altura, cor_topo, cor_base)` | Retângulo com degradê vertical desenhado no fundo da janela — v9.14 | id do elemento |
+| `caixa_arredondada(janela, x, y, largura, altura, raio, cor_fundo, cor_borda)` | Retângulo arredondado no fundo da janela; `cor_borda` `""` = sem borda — v9.14 | id do elemento |
 | `campo(janela, x, y, largura)` | Campo de texto de uma linha (altura fixa 28) | id do elemento |
 | `ao_enviar(campo, funcao)` | Registra a função chamada quando apertam Enter no campo | — |
 | `lista(janela, itens, x, y, largura, altura, funcao)` | Lista de textos; clicar seleciona e chama a função com o item | id do elemento |
@@ -47,6 +52,7 @@ fallback CJK por glifo e fallback core se o Xft falhar),
 | `painel(janela)` | Marca a janela como **barra**: classe WM `propria-barra`/`PropriaBarra` (o winoptions do IceWM põe essa classe na camada Dock). Sem `_NET_WM_WINDOW_TYPE_DOCK`: medido, o IceWM move janelas com esse tipo para a borda superior. Chamar logo após `janela()`, antes do `mostrar()` | — |
 
 - Coordenadas em pixels, a partir do canto superior esquerdo da janela.
+- Fundos e cores por elemento (v9.14, porte Luna): `caixa`, `gradiente` e `caixa_arredondada` desenham na janela, atrás dos rótulos, na ordem de criação; `rotulo_cor`/`botao_cor` dão cor própria a texto e botão; `area_clique` aceita um 8º argumento opcional `cor_hover` (hex) — com ele, a área ganha realce arredondado ao passar o mouse e ao pressionar. Passar o mouse **nunca** chama função da linguagem: hover/pressionado são só estado visual do motor.
 - Cores do tema: o padrão é o azul-escuro `#1e3a4c` (a cor do
   Propria OS), texto claro, botões em azul `#2f5d75`, borda clara —
   e desde a v9.4 a paleta muda em runtime com `tema()`.
