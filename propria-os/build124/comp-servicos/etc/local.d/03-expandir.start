@@ -1,0 +1,4 @@
+#!/bin/sh
+# Propria OS 9.0: expansao automatica da particao PROPRIA_DADOS no
+# primeiro boot (ver sistema/ota/expandir.py). Idempotente.
+python3 /opt/propria/sistema/ota/expandir.py 2>&1

@@ -1,0 +1,1103 @@
+# IA Propria - conversa com o bonequinho (build122, item 6 da
+# rodada do dono; build123: zero jargao, Tentar de novo e os
+# tres estados do modelo; build124: Frentes 2 e 4 da rodada).
+#
+# build124 - FRENTE 2 (a conversa como um chat de verdade):
+#   - mensagens em BALOES: a fala do dono a direita (balao
+#     verde), a da IA a esquerda (balao azul), cada uma com o
+#     nome de quem falou e comeco/fim claros - acabou a lista
+#     corrida em que nao se sabia onde uma mensagem terminava;
+#   - COPIAR: botoes "Copiar conversa" e "Copiar resposta"
+#     poem o texto na area de transferencia (ajudante
+#     sistema/ia/ia_janela.py, ctypes/libX11 como o
+#     barra_strut) e tambem salvam IA-conversa.txt /
+#     IA-resposta.txt nos arquivos do dono - ele precisou
+#     tirar varios prints para mostrar um codigo da IA;
+#   - REDIMENSIONAR DE VERDADE: o motor nao expoe o tamanho
+#     da janela, entao o ajudante le a geometria real (X11) a
+#     cada ~3 tiques e o app REMONTA o layout no tamanho novo:
+#     maximizar ou arrastar a borda faz a conversa ocupar a
+#     janela toda (antes a janela crescia e a conversa ficava
+#     do mesmo tamanho, no canto).
+#
+# build124 - FRENTE 4 (gestao de modelos, tela Modelos):
+#   - SUGERIDOS: os modelos oficiais da Qwen no Hugging Face
+#     (0.6B/1.7B/4B/8B), com o link oficial VISIVEL e copiavel,
+#     o tamanho e o custo nesta CPU em linguagem simples, e o
+#     botao Baixar com progresso (instalar-modelo.sh
+#     generalizado na servicos 9.4.22);
+#   - INSTALADOS: a estante (dados/.sistema/ia/modelos/) com
+#     "Usar este" - trocar o ativo NAO baixa nada (o ia.py
+#     aponta o symlink e derruba o servidor; a conversa acorda
+#     com o modelo novo, sob demanda como sempre);
+#   - PROCURAR: o dono aponta um .gguf que ele baixou; o ia.py
+#     valida (extensao + assinatura GGUF + tamanho) e importa
+#     para a estante, ou recusa em linguagem simples.
+#
+# O caminho da conversa e o de sempre: a pergunta vai por
+# ARQUIVO (pergunta-atual.txt, 'ia.py perguntar @arquivo') -
+# aspas e $ do texto do usuario nao viram comando de shell.
+# Fechar pelo X encerra (a regra da casa): botoes marcam
+# 'acao' e fecham; mostrar() voltar sem acao = X = sair.
+
+seja IA_DIR = "dados/.sistema/ia"
+seja ARQ_MODELO = "/opt/propria/dados/.sistema/ia/modelo.gguf"
+seja ARQ_INFO = "dados/.sistema/ia/modelo-info.txt"
+seja ARQ_PERGUNTA = "dados/.sistema/ia/pergunta-atual.txt"
+seja ARQ_RESPOSTA = "dados/.sistema/ia/resposta-atual.txt"
+seja ARQ_RESPOSTA_FIM = "dados/.sistema/ia/resposta.fim"
+seja ARQ_ACORDAR_FIM = "dados/.sistema/ia/acordar.fim"
+seja ARQ_ACORDAR_LOG = "dados/.sistema/ia/acordar.log"
+seja ARQ_DL_ATUAL = "dados/.sistema/ia/download-atual.txt"
+seja ARQ_DL_FIM = "dados/.sistema/ia/download.fim"
+seja ARQ_IMP_TXT = "dados/.sistema/ia/importar.txt"
+seja ARQ_IMP_FIM = "dados/.sistema/ia/importar.fim"
+seja ARQ_IMP_CAMINHO = "dados/.sistema/ia/importar-caminho.txt"
+seja ARQ_COPIA = "dados/.sistema/ia/conversa-copia.txt"
+seja IA_PY = "/opt/propria/sistema/ia/ia.py"
+seja IA_JANELA = "/opt/propria/sistema/ia/ia_janela.py"
+seja INSTALAR_MODELO = "/opt/propria/sistema/ia/instalar-modelo.sh"
+
+seja sair = falso
+seja acao = ""
+seja jan = 0
+seja tela = "conversa"
+seja fase = "iniciando"
+seja modelo_antigo = falso
+seja servidor_falhou = falso
+seja mensagens = []
+seja campo_pergunta = 0
+seja campo_txt = ""
+seja rot_status = 0
+seja aviso_txt = ""
+seja pergunta_em_voo = ""
+
+# ---------- tamanho da janela (Frente 2) ----------
+seja tam_l = 680
+seja tam_a = 580
+seja jan_x = 343
+seja jan_y = 80
+seja titulo_jan = "IA Propria - conversa"
+seja tiques_tam = 0
+
+# ---------- baloes (Frente 2) ----------
+seja seguir_fim = verdadeiro
+seja pag_ini = 0
+seja vis_ini = 0
+seja vis_fim = 0
+
+# ---------- modelos (Frente 4) ----------
+seja modelos_inst = []
+seja ativo_nome = ""
+seja ativo_rotulo = ""
+seja mod_sel = -1
+seja mod_linhas = []
+seja sug_sel = -1
+seja sug_linhas = []
+seja mod_aviso = ""
+seja dl_rotulo = ""
+seja dl_total = 0
+seja dl_ativar = falso
+seja dl_volta = "conversa"
+seja proc_itens = []
+seja proc_linhas = []
+seja proc_sel = -1
+seja campo_proc = 0
+seja proc_aviso = ""
+seja proc_importado = ""
+
+# Sugestoes: SO repositorios oficiais da Qwen no Hugging
+# Face, GGUF compativel com o llama.cpp embarcado. Nomes,
+# tamanhos e links conferidos na API do HF em 2026-12-04
+# (o 1.7B oficial so existe em Q8_0 - build122).
+seja SUGESTOES = [
+    {"nome": "Qwen3-0.6B-Q8_0.gguf", "rotulo": "Qwen3-0.6B (Q8_0)", "tam_txt": "610 MB", "bytes": 639446688, "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf", "nota": "O mais leve e rapido desta lista. Respostas mais simples."},
+    {"nome": "Qwen3-1.7B-Q8_0.gguf", "rotulo": "Qwen3-1.7B (Q8_0) - o padrao", "tam_txt": "1,8 GB", "bytes": 1834426016, "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", "nota": "O equilibrio desta maquina: costuma responder em menos de um minuto."},
+    {"nome": "Qwen3-4B-Q4_K_M.gguf", "rotulo": "Qwen3-4B (Q4_K_M)", "tam_txt": "2,5 GB", "bytes": 2497280256, "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "nota": "Mais esperto, mas bem mais lento nesta CPU: cada resposta pode levar minutos."},
+    {"nome": "Qwen3-8B-Q4_K_M.gguf", "rotulo": "Qwen3-8B (Q4_K_M)", "tam_txt": "5,0 GB", "bytes": 5027783488, "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf", "nota": "O mais capaz da lista - e o mais pesado: usa uns 5 GB de memoria e demora bastante nesta CPU."}
+]
+
+# ---------- utilidades ----------
+
+funcao existe_abs(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f " + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao existe_rel(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f /opt/propria/" + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao quebrar(texto, limite) {
+    # Quebra o texto em linhas de ate 'limite' caracteres,
+    # cortando nos espacos (palavra maior que o limite fica
+    # sozinha na linha dela).
+    seja linhas = []
+    para paragrafo em dividir(texto, "\n") {
+        seja atual = ""
+        para palavra em dividir(paragrafo, " ") {
+            se atual == "" {
+                atual = palavra
+            } senao {
+                se tamanho(atual) + 1 + tamanho(palavra) <= limite {
+                    atual = atual + " " + palavra
+                } senao {
+                    adicionar(linhas, atual)
+                    atual = palavra
+                }
+            }
+        }
+        adicionar(linhas, atual)
+    }
+    retorne linhas
+}
+
+funcao div_int(a, b) {
+    # Divisao inteira garantida: no motor, / so devolve
+    # inteiro quando a divisao e exata - o resto sai antes.
+    retorne (a - a % b) / b
+}
+
+funcao fmt_tamanho(b) {
+    # bytes -> "610 MB" / "1,8 GB" (conta inteira, virgula PT)
+    se b < 1048576 {
+        retorne texto(b) + " bytes"
+    }
+    se b < 1073741824 {
+        retorne texto(div_int(b, 1048576)) + " MB"
+    }
+    seja gi = div_int(b, 1073741824)
+    seja dec = div_int((b - gi * 1073741824) * 10, 1073741824)
+    retorne texto(gi) + "," + texto(dec) + " GB"
+}
+
+funcao adicionar_conversa(autor, texto) {
+    adicionar(mensagens, {"autor": autor, "texto": texto})
+    # Historico limitado: as ultimas 40 mensagens.
+    enquanto tamanho(mensagens) > 40 {
+        remover(mensagens, mensagens[0])
+    }
+    seguir_fim = verdadeiro
+}
+
+funcao conversa_texto() {
+    seja t = ""
+    para m em mensagens {
+        se m["autor"] == "voce" {
+            t = t + "Você: " + m["texto"] + "\n\n"
+        } senao {
+            t = t + "IA Propria: " + m["texto"] + "\n\n"
+        }
+    }
+    retorne t
+}
+
+funcao ultima_resposta() {
+    seja i = tamanho(mensagens) - 1
+    enquanto i >= 0 {
+        se mensagens[i]["autor"] == "ia" {
+            retorne mensagens[i]["texto"]
+        }
+        i = i - 1
+    }
+    retorne ""
+}
+
+# ---------- modelos: ler a estante (Frente 4) ----------
+
+funcao ler_modelos() {
+    modelos_inst = []
+    ativo_nome = ""
+    ativo_rotulo = ""
+    tentar {
+        seja out = executar_cmd(["python3", IA_PY, "modelos"])
+        para linha em dividir(out, "\n") {
+            seja p = dividir(aparar(linha), "|")
+            se tamanho(p) >= 2 e p[0] == "ATIVO" {
+                ativo_nome = aparar(p[1])
+            }
+            se tamanho(p) >= 5 e p[0] == "MODELO" {
+                adicionar(modelos_inst, {"nome": p[1], "bytes": numero(p[2]), "rotulo": p[3], "url": p[4]})
+            }
+        }
+    } erro {}
+    para m em modelos_inst {
+        se m["nome"] == ativo_nome {
+            ativo_rotulo = m["rotulo"]
+        }
+    }
+    se ativo_rotulo == "" e ativo_nome != "" {
+        ativo_rotulo = ativo_nome
+    }
+}
+
+funcao modelo_esta_instalado(nome) {
+    para m em modelos_inst {
+        se m["nome"] == nome {
+            retorne verdadeiro
+        }
+    }
+    retorne falso
+}
+
+# ---------- deteccao e acordar ----------
+
+funcao detectar() {
+    # Migracao pre-build124: um modelo.gguf solto (arquivo
+    # regular) entra para a estante na primeira abertura.
+    seja leg = aparar(executar_cmd(["/bin/sh", "-c", "if [ -f /opt/propria/dados/.sistema/ia/modelo.gguf ] && [ ! -L /opt/propria/dados/.sistema/ia/modelo.gguf ]; then echo sim; fi"]))
+    se leg == "sim" {
+        executar_cmd(["python3", IA_PY, "organizar"])
+    }
+    ler_modelos()
+    # Um download em voo de uma sessao anterior continua
+    # sendo vigiado (o script roda em nohup, sobrevive ao app).
+    se existe_rel(ARQ_DL_ATUAL) {
+        fase = "baixando"
+        dl_volta = "conversa"
+        dl_ativar = verdadeiro
+        tentar {
+            seja dl = dividir(carregar(ARQ_DL_ATUAL), "\n")
+            se tamanho(dl) >= 2 {
+                dl_rotulo = aparar(dl[1])
+            }
+        } erro {}
+        retorne 0
+    }
+    se nao existe_abs(ARQ_MODELO) {
+        fase = "sem-modelo"
+        retorne 0
+    }
+    seja info = ""
+    tentar {
+        info = carregar(ARQ_INFO)
+    } erro {}
+    # "Antigo" = o 0.5B de antes (ou algo fora da familia
+    # Qwen3): a conversa oferece o padrao atual, sem forcar.
+    modelo_antigo = nao contem(info, "Qwen3")
+    fase = "acordando"
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/ia; rm -f /opt/propria/dados/.sistema/ia/acordar.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py acordar > /opt/propria/dados/.sistema/ia/acordar.log 2>&1; echo fim > /opt/propria/dados/.sistema/ia/acordar.fim' >/dev/null 2>&1 &"])
+    retorne 0
+}
+
+# ---------- o tique (periodico, registrado UMA vez por montar) ----------
+# build122: o temporizador do motor e PERIODICO e tem 8 slots;
+# re-registrar a cada tique vaza slots e mata o app em esperas
+# longas. Aqui ele so e registrado no montar, uma vez.
+
+funcao tique() {
+    # Se a janela mudou de tamanho, o vigia fecha e remonta -
+    # o resto do tique nao pode tocar na janela morta.
+    se vigiar_tamanho() {
+        retorne 0
+    }
+    se fase == "acordando" {
+        se existe_rel(ARQ_ACORDAR_FIM) {
+            seja log = ""
+            tentar {
+                log = aparar(carregar(ARQ_ACORDAR_LOG))
+            } erro {}
+            servidor_falhou = nao contem(log, "pronta")
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "baixando" {
+        se existe_rel(ARQ_DL_FIM) {
+            seja res = ""
+            tentar {
+                res = aparar(carregar(ARQ_DL_FIM))
+            } erro {}
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/download.fim"])
+            ler_modelos()
+            se res == "ok" {
+                se dl_ativar {
+                    tela = "conversa"
+                    detectar()
+                } senao {
+                    mod_aviso = "Download pronto: " + dl_rotulo + " ja esta na estante."
+                    tela = dl_volta
+                    fase = "pronta"
+                }
+            } senao {
+                se dl_volta == "modelos" {
+                    mod_aviso = "O download nao terminou. Confira a internet e tente de novo."
+                    tela = "modelos"
+                } senao {
+                    tela = "conversa"
+                }
+                fase = "pronta"
+                se tela == "conversa" e nao existe_abs(ARQ_MODELO) {
+                    fase = "sem-modelo"
+                }
+            }
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        # Progresso: os MB ja baixados do .tmp em voo.
+        tentar {
+            seja dl = dividir(carregar(ARQ_DL_ATUAL), "\n")
+            se tamanho(dl) >= 1 e rot_status != 0 {
+                seja mb = aparar(executar_cmd(["/bin/sh", "-c", "B=$(wc -c < " + aparar(dl[0]) + " 2>/dev/null || echo 0); echo $((B / 1048576))"]))
+                se dl_total > 0 {
+                    mudar_texto(rot_status, "Baixando " + dl_rotulo + "... " + mb + " MB de ~" + texto(div_int(dl_total, 1048576)) + " MB (da fonte oficial Qwen).")
+                } senao {
+                    mudar_texto(rot_status, "Baixando " + dl_rotulo + "... " + mb + " MB.")
+                }
+            }
+        } erro {}
+        retorne 0
+    }
+    se fase == "importando" {
+        se existe_rel(ARQ_IMP_FIM) {
+            seja out = ""
+            tentar {
+                out = aparar(carregar(ARQ_IMP_TXT))
+            } erro {}
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/importar.fim"])
+            ler_modelos()
+            se comeca_com(out, "importado") {
+                seja ped = dividir(out, " ")
+                proc_importado = ped[1]
+                proc_aviso = "Importado: " + ped[1] + " (" + fmt_tamanho(numero(ped[2])) + "). Ele ja aparece na estante."
+            } senao {
+                se comeca_com(out, "ja-existe") {
+                    proc_importado = dividir(out, " ")[1]
+                    proc_aviso = "Esse modelo ja estava na estante: " + proc_importado + "."
+                } senao {
+                    proc_importado = ""
+                    proc_aviso = "Esse arquivo nao e um modelo de IA (.gguf) de verdade - nada foi importado. Confira o arquivo e tente de novo."
+                }
+            }
+            fase = "pronta"
+            tela = "procurar"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "pensando" {
+        se existe_rel(ARQ_RESPOSTA_FIM) {
+            seja resp = ""
+            tentar {
+                resp = aparar(carregar(ARQ_RESPOSTA))
+            } erro {}
+            se resp == "" {
+                resp = "(a IA nao devolveu texto - tente de novo)"
+            }
+            adicionar_conversa("ia", resp)
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    retorne 0
+}
+
+# ---------- redimensionar de verdade (Frente 2) ----------
+# O ajudante le a geometria REAL da janela (o IceWM pode
+# te-la maximizado ou esticado pela borda); mudou alem de
+# 12 px, o app remonta o layout no tamanho novo - o texto do
+# campo e preservado.
+
+funcao vigiar_tamanho() {
+    tiques_tam = tiques_tam + 1
+    se tiques_tam < 3 {
+        retorne 0
+    }
+    tiques_tam = 0
+    seja r = ""
+    tentar {
+        r = aparar(executar_cmd(["python3", IA_JANELA, "tamanho", titulo_jan]))
+    } erro {}
+    se r == "" ou r == "0 0 0 0" {
+        retorne 0
+    }
+    seja p = dividir(r, " ")
+    se tamanho(p) < 4 {
+        retorne 0
+    }
+    seja nl = numero(p[0])
+    seja na = numero(p[1])
+    seja nx = numero(p[2])
+    seja ny = numero(p[3])
+    se nl < 520 {
+        nl = 520
+    }
+    se na < 440 {
+        na = 440
+    }
+    se nl == tam_l e na == tam_a {
+        retorne 0
+    }
+    se nl - tam_l <= 12 e tam_l - nl <= 12 e na - tam_a <= 12 e tam_a - na <= 12 {
+        retorne 0
+    }
+    tam_l = nl
+    tam_a = na
+    jan_x = nx
+    jan_y = ny
+    se jan_x < 0 {
+        jan_x = 0
+    }
+    se jan_y < 0 {
+        jan_y = 0
+    }
+    se jan_x + tam_l > 1366 {
+        jan_x = 1366 - tam_l
+    }
+    se jan_y + tam_a > 728 {
+        jan_y = 728 - tam_a
+    }
+    se jan_x < 0 {
+        jan_x = 0
+    }
+    se jan_y < 0 {
+        jan_y = 0
+    }
+    se campo_pergunta != 0 {
+        campo_txt = valor(campo_pergunta)
+    }
+    acao = "atualizar"
+    fechar(jan)
+    retorne 1
+}
+
+# ---------- baloes (Frente 2) ----------
+
+funcao area_larg() {
+    retorne tam_l - 40
+}
+
+funcao balao_max() {
+    seja m = area_larg() - 120
+    se m < 260 {
+        m = 260
+    }
+    retorne m
+}
+
+funcao chars_linha() {
+    seja c = div_int(balao_max() - 24, 8)
+    se c < 20 {
+        c = 20
+    }
+    retorne c
+}
+
+funcao medir_msg(texto) {
+    # [linhas, altura, largura] do balao desta mensagem.
+    seja linhas = quebrar(texto, chars_linha())
+    seja maior = 0
+    para l em linhas {
+        se tamanho(l) > maior {
+            maior = tamanho(l)
+        }
+    }
+    seja larg = maior * 8 + 24
+    se larg > balao_max() {
+        larg = balao_max()
+    }
+    se larg < 130 {
+        larg = 130
+    }
+    retorne [linhas, 15 + tamanho(linhas) * 19 + 10, larg]
+}
+
+funcao calcular_visiveis(y0, y1) {
+    # Preenche vis_ini/vis_fim: as mensagens que cabem em
+    # [y0, y1). seguir_fim = as ultimas; senao, de pag_ini.
+    seja disp = y1 - y0
+    vis_ini = 0
+    vis_fim = tamanho(mensagens)
+    se seguir_fim {
+        seja i = tamanho(mensagens) - 1
+        seja usado = 0
+        vis_ini = tamanho(mensagens)
+        enquanto i >= 0 {
+            seja m = medir_msg(mensagens[i]["texto"])
+            se usado + m[1] + 6 > disp e vis_ini < tamanho(mensagens) {
+                i = -1
+            } senao {
+                usado = usado + m[1] + 6
+                vis_ini = i
+                i = i - 1
+            }
+        }
+        vis_fim = tamanho(mensagens)
+    } senao {
+        seja i = pag_ini
+        seja usado = 0
+        vis_ini = pag_ini
+        vis_fim = pag_ini
+        enquanto i < tamanho(mensagens) {
+            seja m = medir_msg(mensagens[i]["texto"])
+            se usado + m[1] + 6 > disp e vis_fim > vis_ini {
+                i = tamanho(mensagens)
+            } senao {
+                usado = usado + m[1] + 6
+                vis_fim = i + 1
+                i = i + 1
+            }
+        }
+    }
+}
+
+funcao desenhar_baloes(y0) {
+    seja y = y0
+    seja i = vis_ini
+    enquanto i < vis_fim {
+        seja msg = mensagens[i]
+        seja m = medir_msg(msg["texto"])
+        seja bx = 20
+        seja cor = "#2f5d75"
+        seja quem = "IA Propria"
+        se msg["autor"] == "voce" {
+            bx = 20 + area_larg() - m[2]
+            cor = "#2e5d3a"
+            quem = "Você"
+        }
+        rotulo(jan, quem, bx + 2, y)
+        cartao(jan, bx, y + 15, m[2], m[1] - 15, cor, "#e8f1f5")
+        seja ly = y + 21
+        para l em m[0] {
+            rotulo(jan, l, bx + 12, ly)
+            ly = ly + 19
+        }
+        y = y + m[1] + 6
+        i = i + 1
+    }
+}
+
+funcao ao_antigas() {
+    seguir_fim = falso
+    pag_ini = vis_ini - 3
+    se pag_ini < 0 {
+        pag_ini = 0
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_recentes() {
+    seguir_fim = verdadeiro
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- acoes da conversa ----------
+
+funcao ao_perguntar() {
+    seja q = aparar(valor(campo_pergunta))
+    se q == "" {
+        retorne 0
+    }
+    campo_txt = ""
+    aviso_txt = ""
+    pergunta_em_voo = q
+    adicionar_conversa("voce", q)
+    salvar(ARQ_PERGUNTA, q)
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/resposta.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py perguntar @/opt/propria/dados/.sistema/ia/pergunta-atual.txt > /opt/propria/dados/.sistema/ia/resposta-atual.txt 2>&1; echo fim > /opt/propria/dados/.sistema/ia/resposta.fim' >/dev/null 2>&1 &"])
+    fase = "pensando"
+    acao = "atualizar"
+    fechar(jan)
+    retorne 0
+}
+
+funcao ao_tentar() {
+    # build123: no estado "o modelo nao subiu", tentar acordar
+    # de novo (re-roda a deteccao).
+    servidor_falhou = falso
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao copiar_texto(txt, destino_txt, rotulo_ok) {
+    # Frente 2: o texto vai para a area de transferencia
+    # (ajudante X11) E para um arquivo nos arquivos do dono.
+    # O ajudante e lancado DESTACADO (nohup, como os demais
+    # fundos deste app): filho direto do processo grafico, o
+    # dono da selecao morria junto no remontar da janela -
+    # achado do aceite build124 (o mesmo comando, lancado do
+    # terminal ou de um programa sem janela, funcionava).
+    salvar(ARQ_COPIA, txt)
+    salvar(destino_txt, txt)
+    executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " copiar /opt/propria/dados/.sistema/ia/conversa-copia.txt >/dev/null 2>&1 &"])
+    aviso_txt = rotulo_ok
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_copiar_conversa() {
+    se tamanho(mensagens) == 0 {
+        aviso_txt = "Ainda nao ha conversa para copiar."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    copiar_texto(conversa_texto(), "dados/IA-conversa.txt", "Conversa copiada - e salva em IA-conversa.txt nos seus arquivos.")
+}
+
+funcao ao_copiar_resposta() {
+    seja r = ultima_resposta()
+    se r == "" {
+        aviso_txt = "Ainda nao ha resposta da IA para copiar."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    copiar_texto(r, "dados/IA-resposta.txt", "Resposta copiada - e salva em IA-resposta.txt nos seus arquivos.")
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao ao_nada(item) {}
+
+# ---------- downloads (Frente 4 + estados A/B) ----------
+
+funcao iniciar_download(nome, rotulo, url, bytes, ativar, substituir, volta) {
+    dl_rotulo = rotulo
+    dl_total = bytes
+    dl_ativar = ativar
+    dl_volta = volta
+    fase = "baixando"
+    # A tela de progresso do download mora na conversa (e o
+    # tique que vigia o fim so existe nela): sem trocar a
+    # tela, baixar pela tela de Modelos nao mostrava
+    # progresso nenhum - achado do aceite build124.
+    tela = "conversa"
+    seja cmd = "IA_MODELO_URL='" + url + "' IA_MODELO_NOME='" + nome + "' IA_MODELO_ROTULO='" + rotulo + "'"
+    se ativar {
+        cmd = cmd + " IA_MODELO_ATIVAR=1"
+    }
+    se substituir {
+        cmd = cmd + " IA_MODELO_SUBSTITUIR=1"
+    }
+    cmd = cmd + " nohup sh " + INSTALAR_MODELO + " > /opt/propria/dados/.sistema/ia/download-modelo.log 2>&1 &"
+    executar_cmd(["/bin/sh", "-c", cmd])
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_baixar() {
+    # Estado A (sem modelo): o padrao, ativando.
+    iniciar_download("Qwen3-1.7B-Q8_0.gguf", "Qwen3-1.7B (Q8_0)", "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", 1834426016, verdadeiro, falso, "conversa")
+}
+
+funcao ao_trocar() {
+    # Estado B (modelo antigo): o padrao novo, forcando.
+    iniciar_download("Qwen3-1.7B-Q8_0.gguf", "Qwen3-1.7B (Q8_0)", "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", 1834426016, verdadeiro, verdadeiro, "conversa")
+}
+
+funcao ao_abrir_modelos() {
+    ler_modelos()
+    mod_sel = -1
+    sug_sel = -1
+    tela = "modelos"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_voltar_conversa() {
+    tela = "conversa"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- tela Modelos: selecoes e acoes ----------
+
+funcao ao_mod_sel(item) {
+    seja i = 0
+    para l em mod_linhas {
+        se l == item {
+            mod_sel = i
+        }
+        i = i + 1
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_sug_sel(item) {
+    seja i = 0
+    para l em sug_linhas {
+        se l == item {
+            sug_sel = i
+        }
+        i = i + 1
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_usar_sel() {
+    se mod_sel < 0 ou mod_sel >= tamanho(modelos_inst) {
+        retorne 0
+    }
+    seja m = modelos_inst[mod_sel]
+    se m["nome"] == ativo_nome {
+        mod_aviso = "Esse ja e o modelo ativo."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # O ia.py aponta o symlink e derruba o servidor (ele esta
+    # com o modelo velho na memoria); a conversa acorda com o
+    # novo, sob demanda.
+    executar_cmd(["python3", IA_PY, "usar", m["nome"]])
+    ler_modelos()
+    modelo_antigo = nao contem(m["rotulo"], "Qwen3") e nao contem(m["nome"], "Qwen3")
+    tela = "conversa"
+    servidor_falhou = falso
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_baixar_sel() {
+    se sug_sel < 0 ou sug_sel >= tamanho(SUGESTOES) {
+        retorne 0
+    }
+    seja s = SUGESTOES[sug_sel]
+    se modelo_esta_instalado(s["nome"]) {
+        mod_aviso = "Esse modelo ja esta na estante (veja em Instalados)."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # Sem nenhum modelo ativo, baixar ja ativa; com um ativo,
+    # o novo so entra na estante (a troca e escolha dele).
+    seja ativar = nao existe_abs(ARQ_MODELO)
+    iniciar_download(s["nome"], s["rotulo"], s["url"], s["bytes"], ativar, falso, "modelos")
+}
+
+funcao ao_copiar_link() {
+    se sug_sel < 0 ou sug_sel >= tamanho(SUGESTOES) {
+        retorne 0
+    }
+    salvar(ARQ_COPIA, SUGESTOES[sug_sel]["url"])
+    executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " copiar /opt/propria/dados/.sistema/ia/conversa-copia.txt >/dev/null 2>&1 &"])
+    mod_aviso = "Link copiado: " + SUGESTOES[sug_sel]["rotulo"] + "."
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_abrir_procurar() {
+    proc_itens = []
+    proc_linhas = []
+    proc_sel = -1
+    tentar {
+        seja out = executar_cmd(["/bin/sh", "-c", "ls -1 /opt/propria/dados/downloads/*.gguf /opt/propria/dados/*.gguf 2>/dev/null"])
+        para l em dividir(out, "\n") {
+            seja p = aparar(l)
+            se p != "" {
+                adicionar(proc_itens, p)
+            }
+        }
+    } erro {}
+    para p em proc_itens {
+        seja partes = dividir(p, "/")
+        adicionar(proc_linhas, partes[tamanho(partes) - 1])
+    }
+    tela = "procurar"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_proc_sel(item) {
+    seja i = 0
+    para l em proc_linhas {
+        se l == item {
+            proc_sel = i
+        }
+        i = i + 1
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_importar() {
+    seja caminho = ""
+    se campo_proc != 0 {
+        caminho = aparar(valor(campo_proc))
+    }
+    se caminho == "" e proc_sel >= 0 e proc_sel < tamanho(proc_itens) {
+        caminho = proc_itens[proc_sel]
+    }
+    se caminho == "" {
+        proc_aviso = "Escolha um arquivo da lista ou digite o caminho dele."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # O caminho vai por ARQUIVO (o mesmo cuidado da pergunta):
+    # texto do usuario nao vira comando de shell.
+    salvar(ARQ_IMP_CAMINHO, caminho)
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/importar.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py importar \"$(cat /opt/propria/dados/.sistema/ia/importar-caminho.txt)\" > /opt/propria/dados/.sistema/ia/importar.txt 2>&1; echo fim > /opt/propria/dados/.sistema/ia/importar.fim' >/dev/null 2>&1 &"])
+    fase = "importando"
+    proc_aviso = "Importando..."
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_usar_importado() {
+    se proc_importado == "" {
+        retorne 0
+    }
+    executar_cmd(["python3", IA_PY, "usar", proc_importado])
+    ler_modelos()
+    proc_importado = ""
+    proc_aviso = ""
+    tela = "conversa"
+    servidor_falhou = falso
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_voltar_modelos() {
+    tela = "modelos"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- as telas ----------
+
+funcao cabecalho(titulo) {
+    jan = janela(titulo, tam_l, tam_a)
+    titulo_jan = titulo
+    posicao(jan, jan_x, jan_y)
+    imagem(jan, "icones/ia.png", 16, 10, 48, 48, ao_nada)
+    rotulo(jan, "IA Propria", 76, 14)
+    rotulo(jan, "O assistente local do Propria OS - roda nesta máquina, sob demanda.", 76, 38)
+}
+
+funcao montar_conversa() {
+    cabecalho("IA Propria - conversa")
+    se fase == "sem-modelo" {
+        rotulo(jan, "O modelo da IA ainda NÃO está nesta máquina.", 20, 92)
+        rotulo(jan, "Sem ele, a conversa não funciona: é o cérebro local (Qwen3-1.7B,", 20, 122)
+        rotulo(jan, "fonte oficial Qwen, ~1,8 GB, uma vez só). O download é pelo", 20, 144)
+        rotulo(jan, "caminho do sistema (instalar-modelo) e precisa de internet.", 20, 166)
+        botao(jan, "Baixar o modelo agora", 20, 206, ao_baixar)
+        botao(jan, "Modelos e outras opções", 20, 252, ao_abrir_modelos)
+        rotulo(jan, "Se preferir, feche e baixe depois - o bonequinho espera.", 20, 298)
+    }
+    se fase == "baixando" {
+        rot_status = rotulo(jan, "Baixando o modelo...", 20, 92)
+        rotulo(jan, "Pode deixar esta janela aberta: quando o download termina,", 20, 122)
+        rotulo(jan, "a conversa continua sozinha. Fechar a janela não cancela", 20, 144)
+        rotulo(jan, "o download - ele segue em segundo plano.", 20, 166)
+        temporizador(900, tique)
+    }
+    se fase == "acordando" {
+        rot_status = rotulo(jan, "Acordando a IA... (o serviço local sobe só agora, sob demanda)", 20, 92)
+        rotulo(jan, "Carregar o modelo pode levar um minuto na primeira vez.", 20, 122)
+        temporizador(900, tique)
+    }
+    se fase == "pronta" ou fase == "pensando" {
+        seja ytopo = 84
+        se modelo_antigo {
+            rotulo(jan, "Modelo antigo no disco (anterior ao Qwen3). Ele responde, mas o", 20, ytopo)
+            rotulo(jan, "padrão atual é o Qwen3-1.7B - a troca é sua escolha:", 20, ytopo + 20)
+            botao(jan, "Trocar pelo Qwen3 1.7B", 470, ytopo - 6, ao_trocar)
+            ytopo = ytopo + 52
+        }
+        se servidor_falhou {
+            rotulo(jan, "O modelo não subiu nesta máquina; as respostas vêm dos trechos", 20, ytopo)
+            rotulo(jan, "dos documentos (RAG, com as fontes citadas).", 20, ytopo + 20)
+            botao(jan, "Tentar de novo", 470, ytopo + 14, ao_tentar)
+            ytopo = ytopo + 46
+        }
+        se ativo_rotulo != "" {
+            rotulo(jan, "Modelo ativo: " + ativo_rotulo, 20, ytopo)
+            ytopo = ytopo + 26
+        }
+        seja y_nav = tam_a - 128
+        calcular_visiveis(ytopo, y_nav - 6)
+        se tamanho(mensagens) == 0 {
+            rotulo(jan, "Pergunte alguma coisa - sobre os seus documentos ou qualquer assunto.", 20, ytopo + 6)
+        } senao {
+            desenhar_baloes(ytopo)
+        }
+        # Linha de aviso/navegacao: o aviso (copia etc.) tem a
+        # vez; sem aviso, os botoes de paginas da conversa.
+        se aviso_txt != "" {
+            rotulo(jan, aviso_txt, 20, y_nav + 6)
+        } senao {
+            se vis_ini > 0 {
+                botao(jan, "▲ Mais antigas", tam_l - 330, y_nav, ao_antigas)
+            }
+            se nao seguir_fim {
+                botao(jan, "▼ Recentes", tam_l - 180, y_nav, ao_recentes)
+            }
+        }
+        seja y_in = tam_a - 92
+        se fase == "pensando" {
+            rot_status = rotulo(jan, "Pensando... (a IA local está respondendo)", 20, y_in + 4)
+        } senao {
+            campo_pergunta = campo(jan, 20, y_in, tam_l - 230)
+            se campo_txt != "" {
+                mudar_texto(campo_pergunta, campo_txt)
+            }
+            ao_enviar(campo_pergunta, ao_perguntar)
+            botao(jan, "Perguntar", tam_l - 190, y_in - 4, ao_perguntar)
+        }
+        botao(jan, "Modelos", 120, tam_a - 48, ao_abrir_modelos)
+        botao(jan, "Copiar conversa", 240, tam_a - 48, ao_copiar_conversa)
+        botao(jan, "Copiar resposta", 420, tam_a - 48, ao_copiar_resposta)
+        temporizador(900, tique)
+    }
+    botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+}
+
+funcao montar_modelos() {
+    cabecalho("IA Propria - modelos")
+    ler_modelos()
+    seja y = 76
+    se ativo_nome == "" {
+        rotulo(jan, "Modelo ativo: nenhum nesta máquina.", 20, y)
+    } senao {
+        rotulo(jan, "Modelo ativo: " + ativo_rotulo, 20, y)
+    }
+    y = y + 30
+    rotulo(jan, "Instalados nesta máquina (toque numa linha para escolher):", 20, y)
+    y = y + 22
+    mod_linhas = []
+    para m em modelos_inst {
+        seja l = m["rotulo"] + " - " + fmt_tamanho(m["bytes"])
+        se m["nome"] == ativo_nome {
+            l = l + " (ativo)"
+        }
+        adicionar(mod_linhas, l)
+    }
+    se tamanho(mod_linhas) == 0 {
+        rotulo(jan, "(nenhum modelo instalado ainda)", 20, y + 6)
+        y = y + 30
+    } senao {
+        lista(jan, mod_linhas, 20, y, tam_l - 40, 76, ao_mod_sel)
+        y = y + 84
+    }
+    botao(jan, "Usar o selecionado", 20, y, ao_usar_sel)
+    se mod_sel >= 0 e mod_sel < tamanho(modelos_inst) {
+        rotulo(jan, "Selecionado: " + modelos_inst[mod_sel]["rotulo"], 250, y + 4)
+    }
+    y = y + 42
+    rotulo(jan, "Sugeridos - oficiais da Qwen no Hugging Face:", 20, y)
+    y = y + 22
+    sug_linhas = []
+    para s em SUGESTOES {
+        seja l = s["rotulo"] + " - " + s["tam_txt"]
+        se modelo_esta_instalado(s["nome"]) {
+            l = l + " (ja na estante)"
+        }
+        adicionar(sug_linhas, l)
+    }
+    lista(jan, sug_linhas, 20, y, tam_l - 40, 76, ao_sug_sel)
+    y = y + 84
+    se sug_sel >= 0 e sug_sel < tamanho(SUGESTOES) {
+        seja s = SUGESTOES[sug_sel]
+        rotulo(jan, "Link oficial (botão Copiar o link, abaixo):", 20, y)
+        y = y + 20
+        para l em quebrar(s["url"], 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+        para l em quebrar(s["nota"], 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+        y = y + 4
+    }
+    botao(jan, "Baixar o selecionado", 20, y, ao_baixar_sel)
+    botao(jan, "Copiar o link", 250, y, ao_copiar_link)
+    y = y + 42
+    botao(jan, "Procurar um arquivo .gguf", 20, y, ao_abrir_procurar)
+    y = y + 36
+    se mod_aviso != "" {
+        rotulo(jan, mod_aviso, 20, y)
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_conversa)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+}
+
+funcao montar_procurar() {
+    cabecalho("IA Propria - procurar")
+    se fase == "importando" {
+        rotulo(jan, "Importando o modelo para a estante...", 20, 92)
+        rotulo(jan, "A cópia pode levar um pouco em arquivos grandes.", 20, 122)
+        temporizador(900, tique)
+        botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+        retorne 0
+    }
+    seja y = 76
+    rotulo(jan, "Procurar um modelo (.gguf) que você já baixou:", 20, y)
+    y = y + 26
+    rotulo(jan, "Arquivos .gguf achados em Downloads e na pasta principal:", 20, y)
+    y = y + 22
+    se tamanho(proc_linhas) == 0 {
+        rotulo(jan, "(nenhum .gguf encontrado nessas pastas)", 20, y + 6)
+        y = y + 30
+    } senao {
+        lista(jan, proc_linhas, 20, y, tam_l - 40, 110, ao_proc_sel)
+        y = y + 118
+    }
+    rotulo(jan, "Ou digite o caminho completo do arquivo:", 20, y)
+    y = y + 22
+    campo_proc = campo(jan, 20, y, tam_l - 190)
+    botao(jan, "Importar", tam_l - 150, y - 4, ao_importar)
+    y = y + 44
+    se proc_aviso != "" {
+        para l em quebrar(proc_aviso, 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+        y = y + 6
+    }
+    se proc_importado != "" {
+        botao(jan, "Usar agora", 20, y, ao_usar_importado)
+        botao(jan, "Agora não", 170, y, ao_voltar_modelos)
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_modelos)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+}
+
+funcao montar() {
+    campo_pergunta = 0
+    campo_proc = 0
+    rot_status = 0
+    se tela == "modelos" {
+        montar_modelos()
+        retorne 0
+    }
+    se tela == "procurar" {
+        montar_procurar()
+        retorne 0
+    }
+    montar_conversa()
+}
+
+# ---------- fluxo principal ----------
+
+detectar()
+enquanto nao sair {
+    montar()
+    mostrar(jan)
+    se acao == "" e nao sair {
+        sair = verdadeiro
+    }
+    acao = ""
+}
+mostre "ia conversa encerrada"

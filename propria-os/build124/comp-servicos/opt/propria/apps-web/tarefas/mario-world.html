@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Super Mario 64 — Aventura Matemática 3D</title>
+<link rel="icon" href="icon.svg">
+<style>
+  :root {
+    --mario-red: #e52521;
+    --mario-blue: #0038ce;
+    --coin-gold: #ffd700;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    font-family: "M PLUS Rounded 1c", "Trebuchet MS", system-ui, sans-serif;
+    overflow: hidden; background: #000; user-select: none;
+  }
+  #webgl-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; z-index: 1;
+  }
+
+  /* ---------- HUD TOP BAR ---------- */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 18px; color: #fff; font-weight: 900;
+    text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+    font-size: 15px; letter-spacing: 0.5px;
+    pointer-events: none;
+  }
+  .hud-item {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(0, 0, 0, 0.65); border: 2px solid rgba(255, 255, 255, 0.4);
+    padding: 6px 14px; border-radius: 999px; white-space: nowrap; backdrop-blur: 6px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: auto;
+  }
+  .coin-icon {
+    width: 18px; height: 22px; display: inline-block;
+    background: radial-gradient(circle at 35% 30%, #fffde0, var(--coin-gold) 60%, #b8860b);
+    border-radius: 50%; border: 2px solid #805b00;
+    box-shadow: inset 1px 1px 2px #fff, 0 2px 4px rgba(0,0,0,0.4);
+    animation: coinSpin 1.4s infinite linear;
+  }
+  @keyframes coinSpin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.2); } }
+
+  #progress-wrap {
+    flex: 1; max-width: 380px; height: 16px;
+    background: rgba(0, 0, 0, 0.6); border-radius: 999px;
+    overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.5);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.6); pointer-events: auto;
+  }
+  #progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd700, #ff5000);
+    border-radius: 999px; transition: width 0.35s ease;
+  }
+  .hud-btn {
+    background: rgba(0,0,0,0.65); color: #fff;
+    border: 2px solid rgba(255,255,255,0.4); border-radius: 999px;
+    padding: 6px 14px; font-weight: 900; cursor: pointer;
+    font-size: 14px; text-shadow: 2px 2px 0 #000; pointer-events: auto;
+    transition: transform 0.1s, background 0.1s;
+  }
+  .hud-btn:hover { background: rgba(0,0,0,0.85); transform: translateY(-1px); }
+  .hud-btn:active { transform: translateY(1px); }
+
+  /* ---------- QUESTION CARD (MODERN SAAS/HUD) ---------- */
+  #question-panel {
+    position: absolute; left: 50%; top: 72px; transform: translate(-50%, -20px);
+    width: min(92vw, 420px); background: rgba(255, 255, 255, 0.95);
+    border: 4px solid #2b2b2b; border-radius: 24px;
+    padding: 16px 20px 18px;
+    box-shadow: 0 12px 0 rgba(0,0,0,0.35), 0 22px 50px rgba(0,0,0,0.45);
+    z-index: 60; opacity: 0; pointer-events: none;
+    backdrop-blur: 8px;
+    transition: opacity 0.25s cubic-bezier(0.2,0.9,0.4,1), transform 0.25s cubic-bezier(0.2,0.9,0.4,1);
+  }
+  #question-panel.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  #q-count {
+    text-align: center; font-weight: 900; color: #e52521;
+    font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px;
+  }
+  #q-text {
+    font-size: 38px; font-weight: 900; text-align: center; color: #1c1c1e;
+    margin: 6px 0 12px;
+  }
+  #q-form { display: flex; gap: 10px; justify-content: center; }
+  #q-input {
+    width: 120px; font-size: 28px; font-weight: 900; text-align: center;
+    padding: 8px; border-radius: 14px; border: 3px solid #2b2b2b;
+    outline: none; background: #f8f9fa; color: #111;
+  }
+  #q-input:focus { border-color: #e52521; background: #fff; }
+  #q-submit {
+    font-size: 18px; font-weight: 900; padding: 10px 20px; border-radius: 14px;
+    border: 3px solid #8a1512; background: linear-gradient(180deg, #ff4d40, #c41410);
+    color: #fff; cursor: pointer; box-shadow: 0 5px 0 #700c0a;
+    transition: transform 0.08s, box-shadow 0.08s;
+  }
+  #q-submit:active { transform: translateY(3px); box-shadow: 0 2px 0 #700c0a; }
+  #q-feedback { text-align: center; font-weight: 800; font-size: 15px; min-height: 22px; margin-top: 8px; }
+  #q-feedback.ok { color: #2f9e44; }
+  #q-feedback.bad { color: #e03131; }
+
+  #timer-track {
+    margin-top: 10px; height: 12px; border-radius: 999px;
+    background: #e9ecef; border: 2px solid #2b2b2b; overflow: hidden;
+  }
+  #timer-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #40c057, #ffd700); border-radius: 999px; }
+  #timer-fill.danger { background: linear-gradient(90deg, #ff922b, #e03131); animation: dangerBlink 0.35s ease-in-out infinite alternate; }
+  @keyframes dangerBlink { 0% { opacity: 0.7; } 100% { opacity: 1; } }
+
+  /* ---------- LEVEL TRANSITION BANNER ---------- */
+  #level-card {
+    position: absolute; inset: 0; z-index: 80;
+    background: rgba(0, 0, 0, 0.88);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #ffd700; opacity: 0; pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  #level-card.show { opacity: 1; pointer-events: auto; }
+  #level-card h2 {
+    font-size: clamp(34px, 8vw, 56px); margin: 0;
+    text-shadow: 4px 4px 0 #c41410, 8px 8px 0 #000; letter-spacing: 2px;
+  }
+  #level-card p { font-size: 22px; color: #fff; margin-top: 10px; font-weight: 800; }
+
+  /* ---------- OVERLAYS (MENU & FINAL) ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 100;
+    background: radial-gradient(circle at center, rgba(20, 30, 60, 0.94) 0%, rgba(10, 15, 30, 0.98) 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; text-align: center; padding: 24px; overflow-y: auto;
+  }
+  .overlay h1 {
+    font-size: clamp(28px, 6vw, 48px); margin: 0 0 10px;
+    color: #ffd700; text-shadow: 3px 3px 0 #c41410, 6px 6px 0 #000;
+  }
+  .overlay p { font-size: 16px; max-width: 560px; color: #e9ecef; line-height: 1.5; }
+  .big-cta {
+    margin-top: 24px; font-size: 20px; font-weight: 900; padding: 14px 36px;
+    border-radius: 16px; background: linear-gradient(180deg, #40c057, #2b8a3e);
+    color: #fff; border: 3px solid #1c5c29; cursor: pointer;
+    box-shadow: 0 6px 0 #13421d, 0 10px 24px rgba(0,0,0,0.45);
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+  .big-cta:hover { transform: translateY(-2px); box-shadow: 0 8px 0 #13421d; }
+  .big-cta:active { transform: translateY(3px); box-shadow: 0 2px 0 #13421d; }
+
+  .opt-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 14px; }
+  .opt-btn {
+    padding: 10px 18px; border-radius: 12px; border: 3px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.1); color: #fff; font-weight: 800; cursor: pointer;
+    font-size: 15px; transition: all 0.15s ease;
+  }
+  .opt-btn:hover { background: rgba(255,255,255,0.2); }
+  .opt-btn.active {
+    background: #ffd700; color: #2b1f00; border-color: #b8860b;
+    box-shadow: 0 4px 0 #7a5800; transform: translateY(-2px);
+  }
+
+  #player-grid { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; max-width: 680px; margin-top: 20px; }
+  .player-card {
+    width: 140px; padding: 16px 10px; border-radius: 20px;
+    border: 3px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08);
+    cursor: pointer; transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+  .player-card:hover { transform: translateY(-5px); background: rgba(255,255,255,0.18); border-color: #ffd700; }
+  .player-avatar {
+    width: 54px; height: 54px; border-radius: 50%;
+    margin: 0 auto 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 28px; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+  }
+  .player-name { font-weight: 900; font-size: 15px; }
+  .player-star { font-size: 12px; opacity: 0.85; margin-top: 4px; color: #ffd700; }
+</style>
+</head>
+<body>
+
+<!-- 3D WEBGL ENGINE CANVAS -->
+<canvas id="webgl-canvas"></canvas>
+
+<!-- HUD -->
+<div id="hud" style="display:none;">
+  <div class="hud-item"><span class="coin-icon"></span><span id="hud-coins">0</span></div>
+  <div class="hud-item">❤️ <span id="hud-lives">3</span></div>
+  <div id="progress-wrap"><div id="progress-bar"></div></div>
+  <div class="hud-item" id="hud-count">1 / 50</div>
+  <div class="hud-item" id="hud-world">🌍 Mundo 1</div>
+  <button id="btn-sound" class="hud-btn" title="Ativar/Desativar Som">🔊 Som: ON</button>
+  <button id="btn-exit" class="hud-btn">Sair ⏻</button>
+</div>
+
+<!-- LEVEL TRANSITION BANNER -->
+<div id="level-card">
+  <h2 id="level-card-title">MUNDO 1 - 1</h2>
+  <p id="level-card-sub">Yoshi's Island</p>
+</div>
+
+<!-- QUESTION PANEL -->
+<div id="question-panel">
+  <div id="q-count">CONTA 1 DE 50</div>
+  <div id="q-text">2 + 2 = ?</div>
+  <form id="q-form">
+    <input id="q-input" type="number" inputmode="numeric" autocomplete="off" placeholder="?">
+    <button id="q-submit" type="submit">Pular & Destruir Inimigo! 🐢⭐</button>
+  </form>
+  <div id="q-feedback"></div>
+  <div id="timer-track"><div id="timer-fill"></div></div>
+</div>
+
+<!-- OVERLAY 1: ESCOLHER ALUNO -->
+<div id="overlay-players" class="overlay">
+  <h1>🍄 Super Mario 64</h1>
+  <p>Aventura 3D Interativa! Escolha seu personagem para jogar:</p>
+  <div id="player-grid"></div>
+  <p id="no-players" style="display:none;">Nenhum aluno cadastrado. Volte ao app principal para criar um perfil.</p>
+  <button class="big-cta" id="btn-back-app" style="display:none;">⬅ Voltar aos Estudos</button>
+</div>
+
+<!-- OVERLAY 2: ESCOLHER DIFICULDADE -->
+<div id="overlay-start" class="overlay" style="display:none;">
+  <h1 id="hello-player">🍄 Vamos lá!</h1>
+  <p>O Mario corre continuamente pela fase 3D! Cuidado com os Goombas: se bater neles você perde vida! Ao acertar a conta matemática, Mario pula alto, quebra os blocos [?], coleta as moedas e chuta o casco verde varrendo os inimigos até a bandeira do castelo!</p>
+  <div>
+    <p style="margin-bottom:6px;font-weight:900;color:#ffd700;">Escolha a Dificuldade:</p>
+    <div class="opt-row" id="diff-row">
+      <button class="opt-btn active" data-diff="facil">🌱 Fácil (Soma e Subtração até 10)</button>
+      <button class="opt-btn" data-diff="medio">🌿 Médio (Contas até 20)</button>
+      <button class="opt-btn" data-diff="dificil">🌳 Difícil (Multiplicação e Divisão)</button>
+    </div>
+  </div>
+  <button class="big-cta" id="btn-start">Iniciar Aventura 3D ▶</button>
+</div>
+
+<!-- OVERLAY 3: VITÓRIA / GAME OVER -->
+<div id="overlay-end" class="overlay" style="display:none;">
+  <h1 id="end-title">🏆 Fase Completa!</h1>
+  <div class="stars" id="end-stars" style="font-size:42px;margin:12px 0;color:#ffd700;">⭐⭐⭐</div>
+  <p id="end-summary"></p>
+  <p id="end-xp" style="color:#ffd700;font-weight:900;font-size:18px;"></p>
+  <button class="big-cta" id="btn-restart">Jogar Novamente 🔁</button>
+</div>
+
+<!-- THREE.JS MODULE SCRIPT -->
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+/* ================= 16-BIT AUDIO SYNTHESIZER ================= */
+let audioCtx = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioClass = window.AudioContext || window.webkitAudioContext;
+    if (AudioClass) audioCtx = new AudioClass();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+}
+
+function playSfx(type) {
+  if (!soundEnabled || !audioCtx) return;
+  try {
+    const t = audioCtx.currentTime;
+    if (type === "coin") {
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o1.type = "square"; o2.type = "square";
+      o1.frequency.setValueAtTime(987.77, t);
+      o2.frequency.setValueAtTime(1318.51, t + 0.08);
+      g.gain.setValueAtTime(0.12, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+      o1.start(t); o1.stop(t + 0.08);
+      o2.start(t + 0.08); o2.stop(t + 0.45);
+    } else if (type === "jump") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(180, t);
+      o.frequency.exponentialRampToValueAtTime(720, t + 0.24);
+      g.gain.setValueAtTime(0.14, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.25);
+    } else if (type === "bump") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(240, t);
+      o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.14);
+    } else if (type === "break") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(360, t);
+      o.frequency.linearRampToValueAtTime(90, t + 0.18);
+      g.gain.setValueAtTime(0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.2);
+    } else if (type === "pipe") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.setValueAtTime(120, t + 0.1);
+      o.frequency.setValueAtTime(95, t + 0.2);
+      o.frequency.setValueAtTime(70, t + 0.3);
+      g.gain.setValueAtTime(0.22, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.45);
+    } else if (type === "flagpole") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(650, t);
+      o.frequency.linearRampToValueAtTime(130, t + 0.7);
+      g.gain.setValueAtTime(0.18, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.75);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.75);
+    } else if (type === "stomp") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "square";
+      o.frequency.setValueAtTime(450, t);
+      o.frequency.exponentialRampToValueAtTime(120, t + 0.14);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.15);
+    } else if (type === "wrong") {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(200, t);
+      o.frequency.setValueAtTime(140, t + 0.12);
+      g.gain.setValueAtTime(0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + 0.35);
+    } else if (type === "fanfare") {
+      const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+      notes.forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = "triangle";
+        o.frequency.setValueAtTime(f, t + i * 0.12);
+        g.gain.setValueAtTime(0.16, t + i * 0.12);
+        g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.12 + 0.35);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t + i * 0.12); o.stop(t + i * 0.12 + 0.35);
+      });
+    }
+  } catch (_) {}
+}
+
+/* ================= APP REGISTRY & XP ================= */
+const REG_KEY = "shougaku_profiles_v1";
+const progKey = (id) => `shougaku_prog_${id}`;
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+};
+
+function loadRegistry(){
+  try {
+    const raw = localStorage.getItem(REG_KEY);
+    if (raw) { const reg = JSON.parse(raw); if (reg && Array.isArray(reg.profiles)) return reg; }
+  } catch {}
+  return null;
+}
+function freshDay(){ return { key:todayKey(), xpToday:0, frozen:false, blockedPhone:false, errorsToday:0, minutesToday:0, goalMet:false, ytLeft:0 }; }
+function emptyProgress(){ return { xp:0, stars:{}, bestTime:{}, mastery:{}, day:freshDay(), history:{}, historyStats:{}, log:[], srs:{}, missed:[], tiers:{}, unlockAll:false }; }
+
+function loadProgress(id){
+  const base = emptyProgress();
+  try {
+    const raw = localStorage.getItem(progKey(id));
+    if (raw) {
+      const saved = JSON.parse(raw);
+      Object.assign(base, saved);
+      base.xp = Number(saved.xp) || 0;
+      base.history = (saved.history && typeof saved.history === "object") ? saved.history : {};
+      base.historyStats = (saved.historyStats && typeof saved.historyStats === "object") ? saved.historyStats : {};
+      base.day = (saved.day && typeof saved.day === "object") ? saved.day : freshDay();
+    }
+  } catch {}
+  if (base.day.key !== todayKey()){
+    base.history[base.day.key] = base.day.xpToday;
+    base.historyStats[base.day.key] = { e: base.day.errorsToday||0, m: base.day.minutesToday||0 };
+    base.day = freshDay();
+  }
+  return base;
+}
+
+function awardXp(id, coinsEarned){
+  if (!id || coinsEarned <= 0) return;
+  const prog = loadProgress(id);
+  prog.xp = (prog.xp||0) + coinsEarned;
+  prog.day.xpToday = (prog.day.xpToday||0) + coinsEarned;
+  prog.updatedAt = Date.now();
+  try { localStorage.setItem(progKey(id), JSON.stringify(prog)); } catch {}
+  try {
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+    fetch(`http://127.0.0.1:9000/api/progress/${encodeURIComponent(id)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(prog),
+    }).catch(()=>{});
+  } catch {}
+  const reg = loadRegistry();
+  if (reg) { reg.activeId = id; try { localStorage.setItem(REG_KEY, JSON.stringify(reg)); } catch {} }
+}
+
+/* ================= 3D PLATFORMER ENGINE ================= */
+const TOTAL_Q = 50, QPW = 10, WORLDS = 5;
+const $ = id => document.getElementById(id);
+
+const canvas = $('webgl-canvas');
+const qPanel = $('question-panel');
+const qText = $('q-text');
+const qCount = $('q-count');
+const qInput = $('q-input');
+const qForm = $('q-form');
+const qFeedback = $('q-feedback');
+const timerFill = $('timer-fill');
+const hudCoins = $('hud-coins');
+const hudLives = $('hud-lives');
+const hudCount = $('hud-count');
+const hudWorld = $('hud-world');
+const progressBar = $('progress-bar');
+const levelCard = $('level-card');
+const levelCardTitle = $('level-card-title');
+const levelCardSub = $('level-card-sub');
+const btnSound = $('btn-sound');
+
+const WORLD_THEMES = [
+  { name:"Yoshi's Island 3D", sub:"Fase 1-1: Ilha dos Dinossauros", sky:0x5c94fc, ground:0x3ea824 },
+  { name:"Caverna Subterrânea 3D", sub:"Fase 1-2: Caverna dos Cristais", sky:0x081226, ground:0x28344c },
+  { name:"Dunas do Deserto 3D", sub:"Fase 1-3: Pirâmide Dourada", sky:0xf5a842, ground:0xd8a442 },
+  { name:"Céu das Nuvens 3D", sub:"Fase 1-4: Plataforma Flutuante", sky:0x2b7fe0, ground:0x8cd6ff },
+  { name:"Castelo do Bowser 3D", sub:"Fase 1-5: Fortaleza Final", sky:0x281832, ground:0x4a2a46 },
+];
+
+let selectedPlayerId = null;
+let difficulty = "facil";
+let idx = 0;
+let worldIdx = 0;
+let qInWorld = 0;
+let coins = 0;
+let lives = 3;
+let running = false;
+let awaitingAnswer = false;
+let currentAnswer = 0;
+let resolved = false;
+let isInvulnerable = false;
+
+// Three.js Scene Setup
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x5c94fc);
+scene.fog = new THREE.Fog(0x5c94fc, 25, 95);
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 200);
+camera.position.set(0, 2.6, 9.5);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+// Lights
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xfffaed, 1.8);
+dirLight.position.set(12, 18, 14);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(1024, 1024);
+scene.add(dirLight);
+
+const stageGroup = new THREE.Group();
+scene.add(stageGroup);
+
+// Terrain Mesh
+const groundGeo = new THREE.BoxGeometry(140, 4, 12);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x3ea824, roughness: 0.7 });
+const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+groundMesh.position.set(0, -2, 0);
+groundMesh.receiveShadow = true;
+scene.add(groundMesh);
+
+// Background Hills
+const hillsGroup = new THREE.Group();
+for (let i = 0; i < 16; i++) {
+  const hillRadius = 4 + (i % 3) * 2;
+  const hillGeo = new THREE.SphereGeometry(hillRadius, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const hillMat = new THREE.MeshStandardMaterial({ color: i % 2 ? 0x2b8a3e : 0x38b04a, roughness: 0.8 });
+  const hillMesh = new THREE.Mesh(hillGeo, hillMat);
+  hillMesh.position.set(i * 14 - 40, -1, -12 - (i % 2) * 4);
+  hillsGroup.add(hillMesh);
+}
+scene.add(hillsGroup);
+
+/* ================= 3D MARIO (COMPACT & PROPORTIONAL) ================= */
+const marioGroup = new THREE.Group();
+marioGroup.position.set(0, 0, 0);
+// Compact, perfectly sized scale matching N64 proportions!
+marioGroup.scale.set(0.48, 0.48, 0.48);
+scene.add(marioGroup);
+
+const redMat = new THREE.MeshStandardMaterial({ color: 0xe52521, roughness: 0.35 });
+const blueMat = new THREE.MeshStandardMaterial({ color: 0x0038ce, roughness: 0.45 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd1a4, roughness: 0.6 });
+const brownMat = new THREE.MeshStandardMaterial({ color: 0x5a280e, roughness: 0.5 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 });
+
+// Torso / Overalls
+const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 0.65), blueMat);
+torsoMesh.position.y = 1.05;
+torsoMesh.castShadow = true;
+marioGroup.add(torsoMesh);
+
+const shirtMesh = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.45, 0.66), redMat);
+shirtMesh.position.y = 1.35;
+marioGroup.add(shirtMesh);
+
+// Yellow Overall Buttons
+const btnL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 12), goldMat);
+btnL.rotation.x = Math.PI / 2;
+btnL.position.set(-0.25, 1.25, 0.34);
+marioGroup.add(btnL);
+
+const btnR = btnL.clone();
+btnR.position.x = 0.25;
+marioGroup.add(btnR);
+
+// Head
+const headGroup = new THREE.Group();
+headGroup.position.set(0, 1.9, 0);
+marioGroup.add(headGroup);
+
+const face = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), skinMat);
+face.castShadow = true;
+headGroup.add(face);
+
+const nose = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), skinMat);
+nose.position.set(0.35, 0, 0);
+headGroup.add(nose);
+
+const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.6), brownMat);
+mustache.position.set(0.32, -0.15, 0);
+headGroup.add(mustache);
+
+const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.52, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), redMat);
+capDome.position.y = 0.05;
+headGroup.add(capDome);
+
+const capVisor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 0.62), redMat);
+capVisor.position.set(0.36, 0.12, 0);
+headGroup.add(capVisor);
+
+const capBadge = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16), whiteMat);
+capBadge.rotation.y = Math.PI / 2;
+capBadge.position.set(0.49, 0.26, 0);
+headGroup.add(capBadge);
+
+// Limbs
+const leftArm = new THREE.Group();
+leftArm.position.set(0, 1.45, 0.45);
+marioGroup.add(leftArm);
+const armLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.6, 0.26), redMat);
+armLMesh.position.y = -0.3;
+leftArm.add(armLMesh);
+const gloveL = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), whiteMat);
+gloveL.position.y = -0.6;
+leftArm.add(gloveL);
+
+const rightArm = new THREE.Group();
+rightArm.position.set(0, 1.45, -0.45);
+marioGroup.add(rightArm);
+const armRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.6, 0.26), redMat);
+armRMesh.position.y = -0.3;
+rightArm.add(armRMesh);
+const gloveR = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), whiteMat);
+gloveR.position.y = -0.6;
+rightArm.add(gloveR);
+
+// Legs & Boots
+const leftLeg = new THREE.Group();
+leftLeg.position.set(0, 0.65, 0.24);
+marioGroup.add(leftLeg);
+const legLMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.32), blueMat);
+legLMesh.position.y = -0.28;
+leftLeg.add(legLMesh);
+const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.26, 0.38), brownMat);
+bootL.position.set(0.1, -0.55, 0);
+bootL.castShadow = true;
+leftLeg.add(bootL);
+
+const rightLeg = new THREE.Group();
+rightLeg.position.set(0, 0.65, -0.24);
+marioGroup.add(rightLeg);
+const legRMesh = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.32), blueMat);
+legRMesh.position.y = -0.28;
+rightLeg.add(legRMesh);
+const bootR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.26, 0.38), brownMat);
+bootR.position.set(0.1, -0.55, 0);
+bootR.castShadow = true;
+rightLeg.add(bootR);
+
+// Shell
+const shell3D = new THREE.Group();
+const shellMesh = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), new THREE.MeshStandardMaterial({ color: 0x00a800, roughness: 0.3 }));
+shellMesh.scale.set(1.1, 0.8, 0.9);
+shell3D.add(shellMesh);
+shell3D.position.set(0, 0.3, 0);
+shell3D.visible = false;
+scene.add(shell3D);
+
+/* ================= 3D STAGE ELEMENTS ================= */
+let blocks3D = [];
+let coins3D = [];
+let pipes3D = [];
+let goombas3D = [];
+let debris3D = [];
+let flagpole3D = null;
+let castle3D = null;
+
+function createQuestionTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fca048';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.strokeStyle = '#5a2800';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(4, 4, 120, 120);
+  ctx.fillStyle = '#5a2800';
+  ctx.font = 'bold 84px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('?', 64, 66);
+  return new THREE.CanvasTexture(c);
+}
+
+const qTexture = createQuestionTexture();
+const qBlockMat = new THREE.MeshStandardMaterial({ map: qTexture, roughness: 0.3 });
+const usedBlockMat = new THREE.MeshStandardMaterial({ color: 0x8a7050, roughness: 0.6 });
+const brickMat = new THREE.MeshStandardMaterial({ color: 0xc85018, roughness: 0.7 });
+
+/* 3D Goomba Generator */
+function createGoomba3D(x) {
+  const gGroup = new THREE.Group();
+
+  const capMat = new THREE.MeshStandardMaterial({ color: 0x8b3a0e, roughness: 0.6 });
+  const capMesh = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), capMat);
+  capMesh.position.y = 0.42;
+  capMesh.castShadow = true;
+  gGroup.add(capMesh);
+
+  const stemMat = new THREE.MeshStandardMaterial({ color: 0xffd1a4, roughness: 0.7 });
+  const stemMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.38, 16), stemMat);
+  stemMesh.position.y = 0.22;
+  gGroup.add(stemMesh);
+
+  const eyeGeo = new THREE.BoxGeometry(0.06, 0.16, 0.06);
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+  eyeL.position.set(-0.24, 0.3, 0.14);
+  gGroup.add(eyeL);
+  const eyeR = eyeL.clone();
+  eyeR.position.z = -0.14;
+  gGroup.add(eyeR);
+
+  const footMat = new THREE.MeshStandardMaterial({ color: 0x3a1e08, roughness: 0.8 });
+  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.24), footMat);
+  footL.position.set(0, 0.08, 0.2);
+  gGroup.add(footL);
+  const footR = footL.clone();
+  footR.position.z = -0.2;
+  gGroup.add(footR);
+
+  gGroup.position.set(x, 0, 0);
+  stageGroup.add(gGroup);
+
+  return {
+    mesh: gGroup,
+    footL,
+    footR,
+    alive: true,
+    speed: 0.9
+  };
+}
+
+function buildWorldStage() {
+  blocks3D.forEach(b => stageGroup.remove(b.mesh));
+  coins3D.forEach(c => stageGroup.remove(c.mesh));
+  pipes3D.forEach(p => stageGroup.remove(p.mesh));
+  goombas3D.forEach(g => stageGroup.remove(g.mesh));
+  if (flagpole3D) stageGroup.remove(flagpole3D);
+  if (castle3D) stageGroup.remove(castle3D);
+  blocks3D = []; coins3D = []; pipes3D = []; goombas3D = [];
+
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x00a800, roughness: 0.3, metalness: 0.1 });
+  const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.85, roughness: 0.2 });
+
+  // Generate 4 Pipes
+  for (let i = 0; i < 4; i++) {
+    const px = 18 + i * 22;
+    const ph = 1.4 + (i % 3) * 0.5;
+    const pipeGroup = new THREE.Group();
+    const pipeBody = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, ph, 24), pipeMat);
+    pipeBody.position.y = ph / 2;
+    pipeBody.castShadow = true;
+    pipeGroup.add(pipeBody);
+
+    const pipeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.38, 24), pipeMat);
+    pipeRim.position.y = ph;
+    pipeGroup.add(pipeRim);
+
+    pipeGroup.position.set(px, 0, 0);
+    stageGroup.add(pipeGroup);
+    pipes3D.push({ mesh: pipeGroup, x: px, height: ph });
+
+    // Coin arc over pipe
+    for (let c = 0; c < 5; c++) {
+      const coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16), coinMat);
+      coinMesh.rotation.x = Math.PI / 2;
+      const cx = px - 1.8 + c * 0.9;
+      const cy = (ph + 1.0) + Math.sin((c / 4) * Math.PI) * 1.2;
+      coinMesh.position.set(cx, cy, 0);
+      stageGroup.add(coinMesh);
+      coins3D.push({ mesh: coinMesh, collected: false });
+    }
+  }
+
+  // Exit Warp Pipe for Level Transition
+  const exitPipe = new THREE.Group();
+  const epBody = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 24), pipeMat);
+  epBody.position.y = 0.9;
+  exitPipe.add(epBody);
+  const epRim = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.45, 24), pipeMat);
+  epRim.position.y = 1.8;
+  exitPipe.add(epRim);
+  exitPipe.position.set(100, 0, 0);
+  stageGroup.add(exitPipe);
+  pipes3D.push({ mesh: exitPipe, x: 100, height: 1.8, isExit: true });
+
+  // Generate Blocks (Questions & Bricks)
+  for (let i = 0; i < 10; i++) {
+    const bx = 10 + i * 9.2;
+    const by = 2.0 + (i % 3) * 0.8;
+    const isQ = (i % 2 === 0);
+
+    const blockMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 0.85), isQ ? qBlockMat : brickMat);
+    blockMesh.position.set(bx, by, 0);
+    blockMesh.castShadow = true;
+    stageGroup.add(blockMesh);
+    blocks3D.push({ mesh: blockMesh, x: bx, y: by, isQ, hit: false });
+
+    // Coin above block
+    const coinMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16), coinMat);
+    coinMesh.rotation.x = Math.PI / 2;
+    coinMesh.position.set(bx, by + 1.0, 0);
+    stageGroup.add(coinMesh);
+    coins3D.push({ mesh: coinMesh, collected: false });
+  }
+
+// Os Goombas 3D são spawnados a cada nova questão via spawnQuestionGoomba()
+
+  // Flagpole & Castle
+  flagpole3D = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 7.0, 12), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.8 }));
+  pole.position.y = 3.5;
+  flagpole3D.add(pole);
+
+  const goldBall = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), goldMat);
+  goldBall.position.y = 7.0;
+  flagpole3D.add(goldBall);
+
+  const flagCloth = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.04), new THREE.MeshStandardMaterial({ color: 0x00a800 }));
+  flagCloth.position.set(0.44, 6.4, 0);
+  flagpole3D.add(flagCloth);
+  flagpole3D.flagCloth = flagCloth;
+
+  flagpole3D.position.set(118, 0, 0);
+  stageGroup.add(flagpole3D);
+
+  // Castle
+  castle3D = new THREE.Group();
+  const castleWall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 4.2, 3.8), new THREE.MeshStandardMaterial({ color: 0x8a7a99, roughness: 0.8 }));
+  castleWall.position.set(126, 2.1, 0);
+  castle3D.add(castleWall);
+
+  const castleDoor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.0, 0.2), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+  castleDoor.position.set(126, 1.0, 1.95);
+  castle3D.add(castleDoor);
+
+  stageGroup.add(castle3D);
+}
+
+buildWorldStage();
+
+function shatterBrick3D(block) {
+  playSfx("break");
+  const pos = block.mesh.position;
+  const debrisGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+
+  const dirs = [
+    { vx: -2.2, vy: 5.0, vz: 0.9 },
+    { vx: 2.2, vy: 5.0, vz: 0.9 },
+    { vx: -1.5, vy: 3.2, vz: -0.9 },
+    { vx: 1.5, vy: 3.2, vz: -0.9 },
+  ];
+
+  dirs.forEach(d => {
+    const frag = new THREE.Mesh(debrisGeo, brickMat);
+    frag.position.copy(pos);
+    scene.add(frag);
+    debris3D.push({ mesh: frag, ...d, life: 1.1 });
+  });
+
+  stageGroup.remove(block.mesh);
+  block.hit = true;
+}
+
+/* ================= CONTROLS & PHYSICS ================= */
+let runSpeed = 2.4; // Velocidade ajustada: ritmo agradável e mais calmo!
+let isJumping = false;
+let jumpVelocityY = 0;
+let marioY = 0;
+let isWarping = false;
+let clock = new THREE.Clock();
+
+function updateHud(){
+  hudCoins.textContent = coins;
+  hudLives.textContent = lives;
+  hudCount.textContent = `${idx + 1} / ${TOTAL_Q}`;
+  progressBar.style.width = Math.min(100, (idx / TOTAL_Q) * 100) + "%";
+}
+
+function randInt(min, max){ return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function makeQuestion(){
+  let a, b, op, answer;
+  if (difficulty === "facil"){
+    op = Math.random() < 0.5 ? "+" : "-";
+    if (op === "+"){ a = randInt(1, 10); b = randInt(1, 10); answer = a + b; }
+    else { a = randInt(1, 10); b = randInt(0, a); answer = a - b; }
+  } else if (difficulty === "medio"){
+    const r = Math.random();
+    if (r < 0.5){ op = "+"; a = randInt(5, 20); b = randInt(5, 20); answer = a + b; }
+    else { op = "-"; a = randInt(10, 20); b = randInt(0, a); answer = a - b; }
+  } else {
+    const r = Math.random();
+    if (r < 0.35){ op = "×"; a = randInt(2, 9); b = randInt(2, 9); answer = a * b; }
+    else if (r < 0.7){ op = "÷"; b = randInt(2, 9); answer = randInt(2, 9); a = b * answer; }
+    else { op = Math.random() < 0.5 ? "+" : "-"; a = randInt(10, 50); b = op === "+" ? randInt(10, 50) : randInt(0, a); answer = op === "+" ? a + b : a - b; }
+  }
+  currentAnswer = answer;
+  return `${a} ${op} ${b} = ?`;
+}
+
+function spawnQuestionGoomba() {
+  // Limpa goombas anteriores da cena
+  goombas3D.forEach(g => stageGroup.remove(g.mesh));
+  goombas3D = [];
+
+  // Spawna Goomba 3D à frente do Mario a cada nova questão!
+  const spawnX = marioGroup.position.x + 14.0;
+  const g = createGoomba3D(spawnX);
+  g.speed = (difficulty === "facil" ? 0.45 : difficulty === "medio" ? 0.65 : 0.85);
+  goombas3D.push(g);
+
+  if (difficulty === "dificil") {
+    const g2 = createGoomba3D(spawnX + 3.5);
+    g2.speed = g.speed;
+    goombas3D.push(g2);
+  }
+}
+
+function showQuestion(){
+  if (idx >= TOTAL_Q) return;
+  resolved = false;
+  qText.textContent = makeQuestion();
+  qCount.textContent = `Conta ${idx + 1} de ${TOTAL_Q}`;
+  qFeedback.textContent = "";
+  qFeedback.className = "";
+  qInput.value = "";
+  qPanel.classList.add("show");
+  awaitingAnswer = true;
+  updateHud();
+
+  // Spawna inimigo para esta pergunta!
+  spawnQuestionGoomba();
+
+  setTimeout(() => qInput.focus(), 150);
+}
+
+function showLevelTransition(cb) {
+  const t = WORLD_THEMES[worldIdx];
+  levelCardTitle.textContent = `MUNDO 1 - ${worldIdx + 1}`;
+  levelCardSub.textContent = t.sub;
+  levelCard.classList.add("show");
+  playSfx("fanfare");
+  setTimeout(() => {
+    levelCard.classList.remove("show");
+    if (cb) cb();
+  }, 1900);
+}
+
+/* Acerto da conta: Mario salta, quebra bloco e lança casco */
+function winQuestion(){
+  if (resolved) return;
+  resolved = true;
+  awaitingAnswer = false;
+  qPanel.classList.remove("show");
+
+  // Salto alto do Mario
+  playSfx("jump");
+  isJumping = true;
+  jumpVelocityY = 11.0;
+
+  // Interação com bloco acima
+  const targetX = marioGroup.position.x + 0.8;
+  const targetBlock = blocks3D.find(b => !b.hit && Math.abs(b.mesh.position.x - targetX) < 1.8);
+
+  setTimeout(() => {
+    if (targetBlock) {
+      if (!targetBlock.isQ) {
+        shatterBrick3D(targetBlock);
+        coins += 10;
+        updateHud();
+      } else {
+        targetBlock.hit = true;
+        targetBlock.mesh.material = usedBlockMat;
+        targetBlock.mesh.position.y += 0.3;
+        setTimeout(() => targetBlock.mesh.position.y -= 0.3, 160);
+        playSfx("bump");
+        playSfx("coin");
+        coins += 15;
+        updateHud();
+      }
+    } else {
+      playSfx("coin");
+      coins += 5;
+      updateHud();
+    }
+  }, 220);
+
+  // Lança casco verde para varrer inimigos à frente!
+  setTimeout(() => {
+    playSfx("kick");
+    shell3D.position.set(marioGroup.position.x + 0.8, 0.3, 0);
+    shell3D.visible = true;
+
+    const shellInterval = setInterval(() => {
+      shell3D.position.x += 0.65;
+      shell3D.rotation.y += 0.4;
+
+      // Destrói Goombas no caminho
+      goombas3D.forEach(g => {
+        if (g.alive && Math.abs(g.mesh.position.x - shell3D.position.x) < 0.9) {
+          g.alive = false;
+          playSfx("stomp");
+          // Efeito de tombo
+          g.mesh.scale.set(1.2, 0.2, 1.2);
+          coins += 10;
+          updateHud();
+          setTimeout(() => stageGroup.remove(g.mesh), 350);
+        }
+      });
+
+      if (shell3D.position.x > marioGroup.position.x + 18) {
+        clearInterval(shellInterval);
+        shell3D.visible = false;
+      }
+    }, 20);
+  }, 280);
+
+  idx++; qInWorld++;
+  updateHud();
+
+  setTimeout(() => {
+    if (qInWorld >= QPW && worldIdx < WORLDS - 1) {
+      triggerPhaseWarp();
+    } else if (idx >= TOTAL_Q) {
+      triggerCastleFinale();
+    } else {
+      setTimeout(showQuestion, 300);
+    }
+  }, 700);
+}
+
+/* Transição de cano: pula no topo, agacha e desce */
+function triggerPhaseWarp() {
+  isWarping = true;
+  const exitPipe = pipes3D.find(p => p.isExit);
+  if (exitPipe) {
+    marioGroup.position.x = exitPipe.x;
+  }
+  playSfx("jump");
+  marioGroup.position.y = 1.8;
+
+  setTimeout(() => {
+    playSfx("pipe");
+    const descendInterval = setInterval(() => {
+      marioGroup.position.y -= 0.08;
+      if (marioGroup.position.y <= -0.5) {
+        clearInterval(descendInterval);
+        worldIdx++;
+        qInWorld = 0;
+        applyWorldTheme3D();
+        marioGroup.position.set(0, 0, 0);
+        isWarping = false;
+        showLevelTransition(() => {
+          showQuestion();
+        });
+      }
+    }, 25);
+  }, 350);
+}
+
+/* Mastro final e entrada no castelo */
+function triggerCastleFinale() {
+  isWarping = true;
+  marioGroup.position.x = 118; // Pára no mastro! Não atravessa!
+  playSfx("jump");
+  marioGroup.position.y = 6.4;
+
+  setTimeout(() => {
+    playSfx("flagpole");
+    const slideInterval = setInterval(() => {
+      marioGroup.position.y -= 0.2;
+      if (flagpole3D && flagpole3D.flagCloth) {
+        flagpole3D.flagCloth.position.y -= 0.2;
+      }
+      if (marioGroup.position.y <= 0) {
+        clearInterval(slideInterval);
+        marioGroup.position.y = 0;
+
+        // Caminha até o portal do castelo
+        const walkInterval = setInterval(() => {
+          marioGroup.position.x += 0.12;
+          if (marioGroup.position.x >= 126) {
+            clearInterval(walkInterval);
+            marioGroup.visible = false; // Entrou no castelo! Não atravessa a parede!
+            playSfx("fanfare");
+            setTimeout(() => finishGame(true), 1400);
+          }
+        }, 30);
+      }
+    }, 30);
+  }, 400);
+}
+
+function applyWorldTheme3D() {
+  const t = WORLD_THEMES[worldIdx];
+  scene.background.setHex(t.sky);
+  scene.fog.color.setHex(t.sky);
+  groundMat.color.setHex(t.ground);
+  hudWorld.textContent = `🌍 ${t.name}`;
+  buildWorldStage();
+}
+
+function finishGame(won){
+  running = false;
+  qPanel.classList.remove("show");
+  $('hud').style.display = "none";
+  const overlay = $('overlay-end');
+  const title = $('end-title');
+  const stars = $('end-stars');
+  const summary = $('end-summary');
+  const xpLine = $('end-xp');
+
+  if (won){
+    title.textContent = "🏆 Vitória no Super Mario 64!";
+    const starCount = lives >= 3 ? 3 : lives >= 2 ? 2 : 1;
+    stars.textContent = "⭐".repeat(starCount) + "☆".repeat(3 - starCount);
+    summary.textContent = `Sensacional! Você resolveu todas as ${TOTAL_Q} contas matemáticas, derrotou os inimigos e conquistou o castelo com ${coins} moedas!`;
+  } else {
+    title.textContent = "💀 Game Over";
+    stars.textContent = "☆☆☆";
+    summary.textContent = `Você perdeu suas 3 vidas enfrentando os Goombas. Chegou até a conta ${idx + 1} de ${TOTAL_Q}. Vamos tentar de novo?`;
+  }
+  if (selectedPlayerId){
+    awardXp(selectedPlayerId, coins);
+    xpLine.textContent = `+${coins} XP creditado no seu perfil de estudos!`;
+  }
+  overlay.style.display = "flex";
+}
+
+/* Eventos do Formulário */
+qForm.addEventListener("submit", function(e){
+  e.preventDefault();
+  if (!awaitingAnswer || !running || resolved) return;
+  const val = parseInt(qInput.value, 10);
+  if (Number.isNaN(val)) { qInput.focus(); return; }
+  if (val === currentAnswer){
+    qFeedback.textContent = "Acertou em cheio! 🐢⭐";
+    qFeedback.className = "ok";
+    winQuestion();
+  } else {
+    playSfx("wrong");
+    qFeedback.textContent = "Ops! Resposta incorreta!";
+    qFeedback.className = "bad";
+    qInput.value = "";
+    qInput.focus();
+  }
+});
+
+/* ================= 60FPS THREE.JS RENDER LOOP COM FÍSICA E COLISÃO ================= */
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  const time = clock.getElapsedTime();
+
+  if (running && !isWarping) {
+    const nextX = marioGroup.position.x + runSpeed * dt;
+
+    // 1. COLISÃO SÓLIDA COM CANOS (Não atravessa o cano!)
+    let blocked = false;
+    let floorY = 0;
+    for (const p of pipes3D) {
+      const pLeft = p.x - 0.75;
+      const pRight = p.x + 0.75;
+
+      if (nextX >= pLeft && nextX <= pRight) {
+        if (marioY < p.height - 0.15) {
+          // Bateu na parede do cano: Pára o Mario!
+          marioGroup.position.x = pLeft;
+          blocked = true;
+          break;
+        } else {
+          // Mario está em cima do cano
+          floorY = Math.max(floorY, p.height);
+        }
+      }
+    }
+
+    // 2. COLISÃO COM MASTRO E CASTELO (Não atravessa!)
+    if (nextX >= 118 && worldIdx === WORLDS - 1) {
+      triggerCastleFinale();
+      blocked = true;
+    }
+
+    if (!blocked) {
+      marioGroup.position.x = nextX;
+    }
+
+    // Câmera acompanha
+    camera.position.x = marioGroup.position.x + 3.0;
+    groundMesh.position.x = marioGroup.position.x;
+
+    // 3. ANIMAÇÃO DE CORRIDA SUAVE NAS PERNAS
+    if (!isJumping) {
+      leftLeg.rotation.x = Math.sin(time * 15) * 0.65;
+      rightLeg.rotation.x = -Math.sin(time * 15) * 0.65;
+      leftArm.rotation.x = -Math.sin(time * 15) * 0.6;
+      rightArm.rotation.x = Math.sin(time * 15) * 0.6;
+    } else {
+      leftLeg.rotation.x = 0.35;
+      rightLeg.rotation.x = -0.3;
+      rightArm.rotation.x = -2.1;
+    }
+
+    // 4. FÍSICA DE SALTO E GRAVIDADE
+    if (isJumping) {
+      marioY += jumpVelocityY * dt;
+      jumpVelocityY -= 26 * dt;
+      if (marioY <= floorY) {
+        marioY = floorY;
+        isJumping = false;
+      }
+      marioGroup.position.y = marioY;
+    } else if (marioY > floorY) {
+      // Cai se desceu do cano
+      marioY -= 14 * dt;
+      if (marioY <= floorY) marioY = floorY;
+      marioGroup.position.y = marioY;
+    }
+
+    // 5. INIMIGOS (GOOMBAS) ANDAM E COLIDEM COM O MARIO
+    goombas3D.forEach(g => {
+      if (g.alive) {
+        g.mesh.position.x -= g.speed * dt;
+        g.footL.position.y = 0.08 + Math.abs(Math.sin(time * 10)) * 0.06;
+        g.footR.position.y = 0.08 + Math.abs(Math.cos(time * 10)) * 0.06;
+
+        const dist = Math.abs(g.mesh.position.x - marioGroup.position.x);
+        if (dist < 0.65) {
+          if (isJumping && jumpVelocityY < 0 && marioY > 0.3) {
+            // PISOU NO GOOMBA!
+            g.alive = false;
+            playSfx("stomp");
+            g.mesh.scale.set(1.4, 0.15, 1.4);
+            jumpVelocityY = 6.5; // Mario quica pra cima!
+            coins += 5;
+            updateHud();
+            setTimeout(() => stageGroup.remove(g.mesh), 450);
+          } else if (marioY < 0.4 && !isInvulnerable) {
+            // TOMOU DANO! PERDE VIDA!
+            lives--;
+            updateHud();
+            playSfx("wrong");
+            isInvulnerable = true;
+
+            // Pisca Mario
+            let b = 0;
+            const blink = setInterval(() => {
+              marioGroup.visible = !marioGroup.visible;
+              b++;
+              if (b > 6) {
+                clearInterval(blink);
+                marioGroup.visible = true;
+                isInvulnerable = false;
+              }
+            }, 140);
+
+            if (lives <= 0) {
+              finishGame(false);
+            }
+          }
+        }
+      }
+    });
+
+    // 6. COLETA DE MOEDAS NO AR
+    coins3D.forEach(c => {
+      if (!c.collected && Math.abs(c.mesh.position.x - marioGroup.position.x) < 0.9 && Math.abs(c.mesh.position.y - (marioGroup.position.y + 1.0)) < 1.4) {
+        c.collected = true;
+        stageGroup.remove(c.mesh);
+        coins += 2;
+        updateHud();
+        playSfx("coin");
+      }
+    });
+
+    // Transição de fase
+    if (marioGroup.position.x >= 99 && !isWarping && qInWorld >= QPW) {
+      triggerPhaseWarp();
+    }
+  }
+
+  // Rotação das moedas 3D
+  coins3D.forEach(c => {
+    if (!c.collected) c.mesh.rotation.y += 3.5 * dt;
+  });
+
+  // Física de estilhaços de tijolos
+  for (let i = debris3D.length - 1; i >= 0; i--) {
+    const d = debris3D[i];
+    d.mesh.position.x += d.vx * dt;
+    d.mesh.position.y += d.vy * dt;
+    d.mesh.position.z += d.vz * dt;
+    d.vy -= 18 * dt;
+    d.mesh.rotation.x += 8 * dt;
+    d.mesh.rotation.y += 8 * dt;
+    d.life -= dt;
+    if (d.life <= 0) {
+      scene.remove(d.mesh);
+      debris3D.splice(i, 1);
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+function renderPlayers(){
+  const reg = loadRegistry();
+  const grid = $('player-grid');
+  grid.innerHTML = "";
+  const kids = reg ? reg.profiles.filter(p => !p.admin) : [];
+  if (!kids.length){
+    $('no-players').style.display = "block";
+    $('btn-back-app').style.display = "inline-block";
+    return;
+  }
+  kids.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "player-card";
+    card.innerHTML = `
+      <div class="player-avatar" style="background:${p.color || '#e52521'}">${p.avatar || '🍄'}</div>
+      <div class="player-name">${p.name}</div>
+      <div class="player-star">Entrar na Aventura 3D ▶</div>`;
+    card.onclick = () => {
+      initAudio();
+      selectedPlayerId = p.id;
+      $('hello-player').textContent = `🍄 Vamos lá, ${p.name}!`;
+      $('overlay-players').style.display = "none";
+      $('overlay-start').style.display = "flex";
+    };
+    grid.appendChild(card);
+  });
+}
+
+$('btn-back-app').addEventListener("click", () => { window.location.href = "index.html"; });
+
+$('diff-row').addEventListener("click", (e) => {
+  const btn = e.target.closest(".opt-btn");
+  if (!btn) return;
+  initAudio();
+  playSfx("jump");
+  document.querySelectorAll("#diff-row .opt-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  difficulty = btn.dataset.diff;
+});
+
+btnSound.addEventListener("click", () => {
+  initAudio();
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? "🔊 Som: ON" : "🔇 Som: OFF";
+});
+
+function startGame(){
+  initAudio();
+  $('overlay-start').style.display = "none";
+  $('overlay-end').style.display = "none";
+  $('hud').style.display = "flex";
+  idx = 0; coins = 0; lives = 3; worldIdx = 0; qInWorld = 0;
+  marioGroup.position.set(0, 0, 0);
+  marioGroup.visible = true;
+  applyWorldTheme3D();
+  updateHud();
+  running = true;
+  showLevelTransition(() => {
+    showQuestion();
+  });
+}
+
+$('btn-start').addEventListener("click", startGame);
+$('btn-restart').addEventListener("click", () => {
+  initAudio();
+  $('overlay-players').style.display = "flex";
+  $('overlay-end').style.display = "none";
+  renderPlayers();
+});
+
+$('btn-exit').addEventListener("click", () => {
+  if (running && coins > 0 && selectedPlayerId) awardXp(selectedPlayerId, coins);
+  if (window.history.length > 1) window.history.back();
+  else window.location.href = "index.html";
+});
+
+renderPlayers();
+</script>
+</body>
+</html>

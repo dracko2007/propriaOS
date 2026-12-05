@@ -1,0 +1,2 @@
+event=button/lid.*
+action=/opt/propria/sistema/acpi-handler.sh %e

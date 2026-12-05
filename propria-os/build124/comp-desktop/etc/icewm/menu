@@ -1,0 +1,7 @@
+prog "Firefox" firefox-esr firefox-esr
+prog "Arquivos" pcmanfm pcmanfm
+prog "Terminal" xterm xterm
+separator
+prog "Painel do NAS" firefox-esr firefox-esr http://127.0.0.1:8082
+separator
+prog "Reiniciar IceWM" restart
