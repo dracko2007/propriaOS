@@ -1,0 +1,112 @@
+# ============================================================
+# brilho.propria - brilho da tela 100% em Propria (build112).
+# Uso: importar "../modulos/brilho.propria"
+#      (importa sis.propria junto - ver a primeira linha)
+#
+# E a migracao do sistema/brilho.sh (build106): a MESMA logica
+# (descobrir /sys/class/backlight/*, passo de 10%, travar nos
+# limites, imprimir o percentual), sem shell nem processo
+# externo - a sessao do desktop chama as funcoes direto.
+#
+# Contrato (identico ao do brilho.sh):
+#  - sem backlight: percentual devolve -1 e as funcoes de
+#    escrita devolvem -1 sem tocar em nada (quem chama some
+#    com o controle, como o desktop ja fazia).
+#  - com backlight: devolve sempre o percentual resultante.
+#
+# Para teste: a variavel de ambiente PROPRIA_SYSFS_BRILHO
+# aponta o diretorio do backlight (um sysfs falso serve).
+# ============================================================
+
+importar "sis.propria"
+
+funcao brilho_dir() {
+  seja forcar = ambiente("PROPRIA_SYSFS_BRILHO")
+  se forcar != "" {
+    retorne forcar
+  }
+  para d em sis_listar("/sys/class/backlight") {
+    se sis_existe("/sys/class/backlight/" + d + "/brightness") {
+      retorne "/sys/class/backlight/" + d
+    }
+  }
+  retorne ""
+}
+
+funcao brilho_maximo() {
+  seja d = brilho_dir()
+  se d == "" {
+    retorne 0
+  }
+  retorne sis_ler_numero(d + "/max_brightness")
+}
+
+funcao brilho_atual() {
+  seja d = brilho_dir()
+  se d == "" {
+    retorne -1
+  }
+  retorne sis_ler_numero(d + "/brightness")
+}
+
+# Percentual atual (0-100) ou -1 sem backlight.
+funcao brilho_percentual() {
+  seja maximo = brilho_maximo()
+  se maximo <= 0 {
+    retorne -1
+  }
+  seja atual = brilho_atual()
+  se atual < 0 {
+    retorne -1
+  }
+  retorne sis_div_int(atual * 100, maximo)
+}
+
+# Vai para o percentual pedido (0-100). Devolve o percentual
+# resultante ou -1 sem backlight.
+funcao brilho_definir(p) {
+  seja d = brilho_dir()
+  se d == "" {
+    retorne -1
+  }
+  seja maximo = sis_ler_numero(d + "/max_brightness")
+  se maximo <= 0 {
+    retorne -1
+  }
+  se p < 0 { p = 0 }
+  se p > 100 { p = 100 }
+  seja novo = sis_div_int(maximo * p, 100)
+  tentar {
+    sis_escrever_numero(d + "/brightness", novo)
+  } erro {
+    retorne -1
+  }
+  retorne p
+}
+
+# Um passo de ~10% para cima ("+") ou para baixo ("-"), como
+# as teclas FN e os botoes da bandeja faziam via brilho.sh.
+funcao brilho_passo(direcao) {
+  seja d = brilho_dir()
+  se d == "" {
+    retorne -1
+  }
+  seja maximo = sis_ler_numero(d + "/max_brightness")
+  seja atual = sis_ler_numero(d + "/brightness")
+  se maximo <= 0 ou atual < 0 {
+    retorne -1
+  }
+  seja passo = sis_div_int(maximo, 10)
+  se passo < 1 { passo = 1 }
+  seja novo = atual
+  se direcao == "+" { novo = atual + passo }
+  se direcao == "-" { novo = atual - passo }
+  se novo > maximo { novo = maximo }
+  se novo < 0 { novo = 0 }
+  tentar {
+    sis_escrever_numero(d + "/brightness", novo)
+  } erro {
+    retorne -1
+  }
+  retorne sis_div_int(novo * 100, maximo)
+}

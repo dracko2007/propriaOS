@@ -1,0 +1,282 @@
+# IA Propria - conversa com o bonequinho (build122, item 6 da
+# rodada do dono). Ate a build121 a IA so existia pela shell
+# (comando 'ia'); o dono pediu um mascote clicavel estilo
+# assistente. Este app e a janela de conversa:
+#
+#   - historico da conversa, campo de pergunta e botao Perguntar;
+#   - fala com o MESMO caminho do comando 'ia' da shell: o
+#     ia.py do Nucleo IA (RAG com citacao de fontes + o
+#     llama-server local na 8084, quando ele sobe);
+#   - a IA continua SOB DEMANDA (build119): abrir a conversa
+#     acorda o servico se ele estiver parado ('ia.py acordar'),
+#     com o aviso "Acordando a IA..." na tela; NADA volta a
+#     subir no boot por causa deste app, e fechar a conversa
+#     nao mata o servico na hora (ele fica para a proxima
+#     pergunta, como no uso pela shell);
+#   - sem o arquivo do modelo na maquina, a janela diz isso com
+#     clareza e oferece o download pelo caminho do sistema
+#     (instalar-modelo.sh - o padrao da build122 e o Qwen3-1.7B
+#     oficial, ~1,8 GB); modelo ANTIGO no disco (o 0.5B de
+#     antes) continua utilizavel, e a troca pelo novo e
+#     oferecida - nunca forcada.
+#
+# A pergunta NAO viaja por linha de comando de shell: o app a
+# grava em pergunta-atual.txt e chama 'ia.py perguntar
+# @arquivo' (o ia.py le a pergunta do arquivo) - aspas e $ do
+# texto do usuario nao viram comando. A resposta volta por
+# resposta-atual.txt + resposta.fim, vigiados pelo
+# temporizador (o mesmo desenho do Atualizador).
+#
+# Fechar pelo X: o laco segue a regra da casa (build119/122) -
+# botoes marcam 'acao' e fecham; mostrar() voltar sem acao =
+# a janela foi fechada por fora (X) = encerrar.
+
+seja IA_DIR = "dados/.sistema/ia"
+seja ARQ_MODELO = "/opt/propria/dados/.sistema/ia/modelo.gguf"
+seja ARQ_INFO = "dados/.sistema/ia/modelo-info.txt"
+seja ARQ_PERGUNTA = "dados/.sistema/ia/pergunta-atual.txt"
+seja ARQ_RESPOSTA = "dados/.sistema/ia/resposta-atual.txt"
+seja ARQ_RESPOSTA_FIM = "dados/.sistema/ia/resposta.fim"
+seja ARQ_ACORDAR_FIM = "dados/.sistema/ia/acordar.fim"
+seja ARQ_ACORDAR_LOG = "dados/.sistema/ia/acordar.log"
+
+seja sair = falso
+seja acao = ""
+seja jan = 0
+seja fase = "iniciando"
+seja modelo_antigo = falso
+seja servidor_falhou = falso
+seja conversa = []
+seja campo_pergunta = 0
+seja rot_status = 0
+seja pergunta_em_voo = ""
+
+# ---------- utilidades ----------
+
+funcao existe_abs(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f " + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao existe_rel(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f /opt/propria/" + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao quebrar(texto, limite) {
+    # Quebra o texto em linhas de ate 'limite' caracteres,
+    # cortando nos espacos (palavra maior que o limite fica
+    # sozinha na linha dela).
+    seja linhas = []
+    para paragrafo em dividir(texto, "\n") {
+        seja atual = ""
+        para palavra em dividir(paragrafo, " ") {
+            se atual == "" {
+                atual = palavra
+            } senao {
+                se tamanho(atual) + 1 + tamanho(palavra) <= limite {
+                    atual = atual + " " + palavra
+                } senao {
+                    adicionar(linhas, atual)
+                    atual = palavra
+                }
+            }
+        }
+        adicionar(linhas, atual)
+    }
+    retorne linhas
+}
+
+funcao adicionar_conversa(prefixo, texto) {
+    seja linhas = quebrar(texto, 62)
+    seja i = 0
+    para l em linhas {
+        se i == 0 {
+            adicionar(conversa, prefixo + l)
+        } senao {
+            adicionar(conversa, l)
+        }
+        i = i + 1
+    }
+    # Historico limitado: as ultimas 44 linhas (remover tira a
+    # primeira ocorrencia do valor - a linha mais antiga).
+    enquanto tamanho(conversa) > 44 {
+        remover(conversa, conversa[0])
+    }
+}
+
+# ---------- deteccao e acordar ----------
+
+funcao detectar() {
+    se nao existe_abs(ARQ_MODELO) {
+        fase = "sem-modelo"
+        retorne 0
+    }
+    seja info = ""
+    tentar {
+        info = carregar(ARQ_INFO)
+    } erro {}
+    modelo_antigo = nao contem(info, "Qwen3-1.7B")
+    fase = "acordando"
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/ia; rm -f /opt/propria/dados/.sistema/ia/acordar.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py acordar > /opt/propria/dados/.sistema/ia/acordar.log 2>&1; echo fim > /opt/propria/dados/.sistema/ia/acordar.fim' >/dev/null 2>&1 &"])
+    retorne 0
+}
+
+# O tique NAO re-registra o temporizador: no motor, o
+# temporizador e PERIODICO (registrado uma vez no montar) e
+# cada registro novo ocupa um dos 8 slots ate a janela fechar
+# - re-registrar a cada tique mata o app em esperas longas
+# (licao da build122, vista na secao Drivers).
+funcao tique() {
+    se fase == "acordando" {
+        se existe_rel(ARQ_ACORDAR_FIM) {
+            seja log = ""
+            tentar {
+                log = aparar(carregar(ARQ_ACORDAR_LOG))
+            } erro {}
+            servidor_falhou = nao contem(log, "pronta")
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "baixando" ou fase == "trocando" {
+        se existe_abs(ARQ_MODELO) e nao existe_abs(ARQ_MODELO + ".tmp") {
+            detectar()
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        seja mb = "0"
+        tentar {
+            mb = aparar(executar_cmd(["/bin/sh", "-c", "B=$(wc -c < /opt/propria/dados/.sistema/ia/modelo.gguf.tmp 2>/dev/null || echo 0); echo $((B / 1048576))"]))
+        } erro {}
+        se rot_status != 0 {
+            mudar_texto(rot_status, "Baixando o modelo Qwen3-1.7B... " + mb + " MB de ~1.830 MB (da fonte oficial Qwen).")
+        }
+        retorne 0
+    }
+    se fase == "pensando" {
+        se existe_rel(ARQ_RESPOSTA_FIM) {
+            seja resp = ""
+            tentar {
+                resp = aparar(carregar(ARQ_RESPOSTA))
+            } erro {}
+            se resp == "" {
+                resp = "(a IA nao devolveu texto - tente de novo)"
+            }
+            adicionar_conversa("IA: ", resp)
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    retorne 0
+}
+
+# ---------- acoes ----------
+
+funcao ao_baixar() {
+    fase = "baixando"
+    acao = "atualizar"
+    executar_cmd(["/bin/sh", "-c", "nohup sh /opt/propria/sistema/ia/instalar-modelo.sh > /opt/propria/dados/.sistema/ia/download-modelo.log 2>&1 &"])
+    fechar(jan)
+}
+
+funcao ao_trocar() {
+    fase = "trocando"
+    acao = "atualizar"
+    executar_cmd(["/bin/sh", "-c", "IA_MODELO_SUBSTITUIR=1 nohup sh /opt/propria/sistema/ia/instalar-modelo.sh > /opt/propria/dados/.sistema/ia/download-modelo.log 2>&1 &"])
+    fechar(jan)
+}
+
+funcao ao_perguntar() {
+    seja q = aparar(valor(campo_pergunta))
+    se q == "" {
+        retorne 0
+    }
+    pergunta_em_voo = q
+    adicionar_conversa("Você: ", q)
+    salvar(ARQ_PERGUNTA, q)
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/resposta.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py perguntar @/opt/propria/dados/.sistema/ia/pergunta-atual.txt > /opt/propria/dados/.sistema/ia/resposta-atual.txt 2>&1; echo fim > /opt/propria/dados/.sistema/ia/resposta.fim' >/dev/null 2>&1 &"])
+    fase = "pensando"
+    acao = "atualizar"
+    fechar(jan)
+    retorne 0
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao ao_nada(item) {}
+
+# ---------- a tela ----------
+
+funcao montar() {
+    jan = janela("IA Propria - conversa", 680, 580)
+    posicao(jan, 343, 80)
+    imagem(jan, "icones/ia.png", 16, 10, 48, 48, ao_nada)
+    rotulo(jan, "IA Propria", 76, 14)
+    rotulo(jan, "O assistente local do Propria OS - roda nesta máquina, sob demanda.", 76, 38)
+    se fase == "sem-modelo" {
+        rotulo(jan, "O modelo da IA ainda NÃO está nesta máquina.", 20, 92)
+        rotulo(jan, "Sem ele, a conversa não funciona: é o cérebro local (Qwen3-1.7B,", 20, 122)
+        rotulo(jan, "fonte oficial Qwen, ~1,8 GB, uma vez só). O download é pelo", 20, 144)
+        rotulo(jan, "caminho do sistema (instalar-modelo) e precisa de internet.", 20, 166)
+        botao(jan, "Baixar o modelo agora", 20, 206, ao_baixar)
+        rotulo(jan, "Se preferir, feche e baixe depois - o bonequinho espera.", 20, 252)
+    }
+    se fase == "baixando" ou fase == "trocando" {
+        rot_status = rotulo(jan, "Baixando o modelo Qwen3-1.7B... 0 MB de ~1.830 MB (da fonte oficial Qwen).", 20, 92)
+        rotulo(jan, "Pode deixar esta janela aberta: quando o download termina,", 20, 122)
+        rotulo(jan, "a conversa acorda a IA sozinha.", 20, 144)
+        temporizador(900, tique)
+    }
+    se fase == "acordando" {
+        rot_status = rotulo(jan, "Acordando a IA... (o serviço local sobe só agora, sob demanda)", 20, 92)
+        rotulo(jan, "Carregar o modelo pode levar um minuto na primeira vez.", 20, 122)
+        temporizador(900, tique)
+    }
+    se fase == "pronta" ou fase == "pensando" {
+        seja ytopo = 84
+        se modelo_antigo {
+            rotulo(jan, "Modelo antigo no disco (anterior ao Qwen3). Ele responde, mas o", 20, ytopo)
+            rotulo(jan, "padrão atual é o Qwen3-1.7B - a troca é sua escolha:", 20, ytopo + 20)
+            botao(jan, "Trocar pelo Qwen3 1.7B", 470, ytopo - 6, ao_trocar)
+            ytopo = ytopo + 52
+        }
+        se servidor_falhou {
+            rotulo(jan, "O modelo não subiu nesta máquina; as respostas vêm dos trechos", 20, ytopo)
+            rotulo(jan, "dos documentos (RAG, com as fontes citadas).", 20, ytopo + 20)
+            ytopo = ytopo + 46
+        }
+        lista(jan, conversa, 20, ytopo, 640, 300, ao_nada)
+        se fase == "pensando" {
+            rot_status = rotulo(jan, "Pensando... (a IA local está respondendo)", 20, ytopo + 316)
+            temporizador(900, tique)
+        } senao {
+            campo_pergunta = campo(jan, 20, ytopo + 316, 470)
+            botao(jan, "Perguntar", 510, ytopo + 312, ao_perguntar)
+        }
+    }
+    botao(jan, "Fechar", 20, 536, ao_fechar_app)
+}
+
+# ---------- fluxo principal ----------
+
+detectar()
+enquanto nao sair {
+    montar()
+    mostrar(jan)
+    se acao == "" e nao sair {
+        sair = verdadeiro
+    }
+    acao = ""
+}
+mostre "ia conversa encerrada"

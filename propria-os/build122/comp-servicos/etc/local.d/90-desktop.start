@@ -1,0 +1,30 @@
+#!/bin/sh
+# Propria OS 8.8: sobe a area de trabalho (Xorg + IceWM) no vt7.
+# O shell Propria continua no tty1 (Ctrl+Alt+F1); a area de trabalho
+# fica no Ctrl+Alt+F7. Se nao houver Xorg instalado, nao faz nada.
+[ -x /usr/bin/Xorg ] || { echo "desktop: Xorg nao instalado; pulando"; exit 0; }
+# Entrada (teclado/mouse/touchpad) via udev + libinput: o mdev cuida do
+# console; o udevd sobe so para a sessao grafica.
+if [ -x /usr/sbin/udevd ]; then
+  grep -q mdev /proc/sys/kernel/hotplug 2>/dev/null && \
+    echo "" > /proc/sys/kernel/hotplug
+  /usr/sbin/udevd --daemon >/dev/null 2>&1
+  /usr/bin/udevadm trigger --action=add >/dev/null 2>&1
+  /usr/bin/udevadm settle >/dev/null 2>&1
+fi
+mkdir -p /var/log /var/lib/dbus
+[ -x /usr/bin/dbus-uuidgen ] && dbus-uuidgen --ensure >/dev/null 2>&1
+# build119 (servicos 9.4.11 + desktop 9.4.7): quem sobe o X e o
+# LACO de sessao (/etc/propria/sessao-loop.sh, do componente
+# desktop): quando o "Sair" do menu mata o Xorg, o laco relanca
+# o xinit e o X novo mostra a TELA DE LOGIN antes da sessao -
+# logout de verdade. Sem o script (desktop antigo), o xinit
+# sobe uma unica vez, como sempre foi.
+if [ -f /etc/propria/sessao-loop.sh ]; then
+  nohup /bin/sh /etc/propria/sessao-loop.sh >/dev/null 2>&1 &
+  echo "desktop iniciado no vt7 (Ctrl+Alt+F7) com laco de sessao (login no Sair)"
+else
+  nohup xinit /etc/propria/xinitrc -- /usr/bin/Xorg :0 vt7 \
+    >/var/log/desktop.log 2>&1 &
+  echo "desktop iniciado no vt7 (Ctrl+Alt+F7)"
+fi
