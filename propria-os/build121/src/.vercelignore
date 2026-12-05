@@ -1,0 +1,11 @@
+node_modules
+mobile
+dist
+data
+server.js
+db.js
+.env
+.claude
+*.bat
+*.sh
+*.desktop

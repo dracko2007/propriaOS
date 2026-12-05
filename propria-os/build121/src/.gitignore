@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+data/tts/
+data/progress/
+data/students.json
+*.log
+
+# dados dos alunos e progresso (não vão para o GitHub nem para a Vercel)
+data/
+.claude/settings.local.json
+dist-site/
+app.js
+whisper.js

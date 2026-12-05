@@ -1,0 +1,217 @@
+# ============================================================
+# rede2.propria - rede pelo netlink, 100% em Propria
+# (build112, SPEC-userspace-propria.md). Uso:
+#   importar "../modulos/rede2.propria"
+#
+# PARCIAL, como manda a SPEC: rotas/interfaces (NETLINK_ROUTE)
+# e uevents do kernel (NETLINK_KOBJECT_UEVENT). nl80211 fica
+# FORA desta rodada - o Wi-Fi segue com o wpa_supplicant.
+#
+# Tudo e montado/desmontado com empacotar/desempacotar sobre
+# o soquete da ponte: o motor nao sabe o que e uma interface.
+# ============================================================
+
+importar "sis.propria"
+
+seja NLMSG_ERROR = 2
+seja NLMSG_DONE = 3
+seja RTM_NEWLINK = 16
+seja RTM_GETLINK = 18
+seja NLM_F_REQUEST = 1
+seja NLM_F_DUMP = 768        # 0x300 (ROOT|MATCH)
+seja IFLA_ADDRESS = 1
+seja IFLA_IFNAME = 3
+seja IFLA_MTU = 4
+
+funcao rede2_alinhar(n) {
+  se n % 4 == 0 { retorne n }
+  retorne n + (4 - n % 4)
+}
+
+# Um pedido netlink generico: nlmsghdr + corpo empacotado
+# (tam_corpo entra explicito: o comprimento em bytes de um
+# buffer binario nao se mede com tamanho(), que conta texto).
+funcao rede2_pedido(tipo, flags, seq, corpo, tam_corpo) {
+  retorne empacotar("<IHHII", 16 + tam_corpo, tipo, flags, seq, 0) + corpo
+}
+
+# Le UMA mensagem da resposta (a partir do deslocamento).
+# Devolve {"tipo", "tamanho", "proxima"} - proxima e o
+# deslocamento da mensagem seguinte (ou -1 se acabou).
+funcao rede2_cabecalho(dados, pos) {
+  tentar {
+    seja v = desempacotar("<IHHII", dados, pos)
+    retorne {"tamanho": v[0], "tipo": v[1], "flags": v[2],
+             "seq": v[3]}
+  } erro {
+    retorne {"tamanho": 0, "tipo": -1, "flags": 0, "seq": 0}
+  }
+}
+
+# Atributos (rtattr) de uma mensagem: dict tipo -> bytes.
+funcao rede2_atributos(dados, pos) {
+  seja attrs = {}
+  seja seguir = verdadeiro
+  enquanto seguir {
+    tentar {
+      seja cab = desempacotar("<HH", dados, pos)
+      se cab[0] < 4 {
+        seguir = falso
+      } senao {
+        attrs["" + cab[1]] = sis_fatia(dados, pos + 4, cab[0] - 4)
+        pos = pos + rede2_alinhar(cab[0])
+      }
+    } erro {
+      seguir = falso
+    }
+  }
+  retorne attrs
+}
+
+funcao rede2_mac(bytes) {
+  se bytes == "" {
+    retorne ""
+  }
+  seja partes = []
+  seja i = 0
+  tentar {
+    enquanto i < 6 {
+      adicionar(partes, sis_hexbyte(sis_byte(bytes, i)))
+      i = i + 1
+    }
+  } erro {
+  }
+  retorne juntar(partes, ":")
+}
+
+# Lista as interfaces pelo NETLINK_ROUTE (dump RTM_GETLINK):
+# [{"indice", "nome", "mac", "mtu", "flags"}].
+funcao rede2_interfaces() {
+  seja s = soquete("netlink", "datagrama", 0)
+  # ifinfomsg zerado (familia 0) = dump de todas
+  seja corpo = empacotar("<BBHiII", 0, 0, 0, 0, 0, 0)
+  escrever_bytes(s, rede2_pedido(RTM_GETLINK, NLM_F_REQUEST + NLM_F_DUMP, 11, corpo, 16))
+  seja interfaces = []
+  seja seguir = verdadeiro
+  enquanto seguir {
+    se tamanho(poll([s], 3000)) == 0 {
+      seguir = falso
+    } senao {
+      seja dados = ler_bytes(s, 32768)
+      seja pos = 0
+      seja na_resposta = verdadeiro
+      enquanto na_resposta {
+        seja cab = rede2_cabecalho(dados, pos)
+        se cab["tipo"] == -1 ou cab["tamanho"] < 16 {
+          na_resposta = falso
+          seguir = falso
+        } senao {
+          se cab["tipo"] == NLMSG_DONE ou cab["tipo"] == NLMSG_ERROR {
+            na_resposta = falso
+            seguir = falso
+          } senao {
+            se cab["tipo"] == RTM_NEWLINK {
+              seja info = desempacotar("<BBHiII", dados, pos + 16)
+              seja attrs = rede2_atributos(dados, pos + 32)
+              seja nome = ""
+              se tem_chave(attrs, "" + IFLA_IFNAME) {
+                nome = rede2_campo(attrs["" + IFLA_IFNAME], 0)[0]
+              }
+              seja mac = ""
+              se tem_chave(attrs, "" + IFLA_ADDRESS) {
+                mac = rede2_mac(attrs["" + IFLA_ADDRESS])
+              }
+              seja mtu = 0
+              se tem_chave(attrs, "" + IFLA_MTU) {
+                mtu = desempacotar("<I", attrs["" + IFLA_MTU])[0]
+              }
+              adicionar(interfaces, {"indice": info[3], "nome": nome,
+                                     "mac": mac, "mtu": mtu,
+                                     "flags": info[4]})
+            }
+            pos = pos + rede2_alinhar(cab["tamanho"])
+          }
+        }
+      }
+    }
+  }
+  fechar_fd(s)
+  retorne interfaces
+}
+
+# --- uevents (NETLINK_KOBJECT_UEVENT, protocolo 15) ---
+
+# Abre o ouvido de uevents (grupo 1 = todos os do kernel).
+funcao rede2_uevent_abrir() {
+  retorne soquete("netlink", "datagrama", 15, 1)
+}
+
+# Texto entre dois NULs a partir de uma posicao do datagrama.
+funcao rede2_campo(dados, pos) {
+  seja texto = ""
+  seja seguir = verdadeiro
+  enquanto seguir {
+    tentar {
+      seja b = sis_byte(dados, pos)
+      se b == 0 {
+        seguir = falso
+      } senao {
+        texto = texto + empacotar("<B", b)
+        pos = pos + 1
+      }
+    } erro {
+      seguir = falso
+    }
+  }
+  retorne [texto, pos + 1]
+}
+
+# Espera um uevent ate timeout_ms e devolve os campos como
+# dict ("ACTION", "DEVPATH", "SUBSYSTEM", ... e "_inicio" =
+# o "acao@caminho" bruto). Devolve {} se nada chegou.
+funcao rede2_uevent_ler(fd, timeout_ms) {
+  se tamanho(poll([fd], timeout_ms)) == 0 {
+    retorne {}
+  }
+  seja dados = ler_bytes(fd, 8192)
+  seja campos = {}
+  seja primeiro = rede2_campo(dados, 0)
+  campos["_inicio"] = primeiro[0]
+  seja pos = primeiro[1]
+  seja seguir = verdadeiro
+  enquanto seguir {
+    tentar {
+      seja par = rede2_campo(dados, pos)
+      se par[0] == "" {
+        seguir = falso
+      } senao {
+        # chave=valor, cortando SO no primeiro '=' (o valor
+        # pode conter '=' - ex.: PRODUCT=1a2b/3c/1)
+        seja texto = par[0]
+        seja chave = ""
+        seja valor = ""
+        seja no_valor = falso
+        seja i = 0
+        enquanto i < tamanho(texto) {
+          se no_valor {
+            valor = valor + texto[i]
+          } senao {
+            se texto[i] == "=" {
+              no_valor = verdadeiro
+            } senao {
+              chave = chave + texto[i]
+            }
+          }
+          i = i + 1
+        }
+        se no_valor {
+          campos[chave] = valor
+        }
+        pos = par[1]
+      }
+    } erro {
+      seguir = falso
+    }
+  }
+  retorne campos
+}

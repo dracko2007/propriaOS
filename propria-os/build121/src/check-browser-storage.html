@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Verificar localStorage - Dados de Alunos</title>
+    <style>
+        body { font-family: monospace; white-space: pre-wrap; padding: 20px; background: #f5f5f5; }
+        .key { color: #d63031; font-weight: bold; }
+        .value { color: #0984e3; }
+        h2 { color: #6c5ce7; margin-top: 20px; }
+        pre { background: white; padding: 10px; border-radius: 5px; overflow-x: auto; }
+        .missing { color: #d63031; }
+        .found { color: #27ae60; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Verificador de localStorage - Dados de Alunos</h1>
+    <h2>Chaves Esperadas:</h2>
+    <pre>
+✅ shougaku_profiles_v1      → Lista de perfis (Naoto, Eliza, etc)
+✅ shougaku_prog_{id}        → Progresso de cada aluno
+✅ shougaku_math_v1          → Backup legado (v1)
+✅ shougaku_subject_v1       → Matéria atual
+    </pre>
+
+    <h2>Dados Encontrados em localStorage:</h2>
+    <pre id="output"></pre>
+
+    <h2>Ações Disponíveis:</h2>
+    <button onclick="exportData()">📥 Exportar Todos Dados (JSON)</button>
+    <button onclick="listProfiles()">👥 Listar Perfis</button>
+    <button onclick="clearAllData()">🗑️ LIMPAR TUDO (cuidado!)</button>
+    
+    <h2>Resultado:</h2>
+    <pre id="result"></pre>
+
+    <script>
+        function output(msg) {
+            const el = document.getElementById('output');
+            el.innerHTML += msg + '\n';
+        }
+
+        function result(msg) {
+            const el = document.getElementById('result');
+            el.innerHTML += msg + '\n';
+        }
+
+        // Verificar localStorage na inicialização
+        window.addEventListener('load', () => {
+            output('=== VERIFICAÇÃO DE localStorage ===\n');
+            
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                const value = localStorage.getItem(key);
+                const preview = value.substring(0, 100) + (value.length > 100 ? '...' : '');
+                output(`<span class="key">${key}</span>: ${preview}`);
+            }
+
+            if (localStorage.length === 0) {
+                output('<span class="missing">❌ localStorage VAZIO - Nenhum dado de aluno!</span>');
+            } else {
+                output(`\n<span class="found">✅ Encontrados ${localStorage.length} itens</span>`);
+            }
+        });
+
+        function listProfiles() {
+            const profiles = localStorage.getItem('shougaku_profiles_v1');
+            if (!profiles) {
+                result('<span class="missing">❌ Perfis não encontrados!</span>');
+                return;
+            }
+            const data = JSON.parse(profiles);
+            result(`<span class="found">✅ Perfis encontrados:</span>\n${JSON.stringify(data, null, 2)}`);
+        }
+
+        function exportData() {
+            const backup = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                backup[key] = localStorage.getItem(key);
+            }
+            const json = JSON.stringify(backup, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'localStorage-backup-' + new Date().toISOString().split('T')[0] + '.json';
+            a.click();
+            result('<span class="found">✅ Backup exportado!</span>');
+        }
+
+        function clearAllData() {
+            if (confirm('⚠️ REALMENTE limpar TODOS os dados? Isso não pode ser desfeito!')) {
+                localStorage.clear();
+                result('<span class="missing">🗑️ localStorage LIMPO</span>');
+                window.location.reload();
+            }
+        }
+    </script>
+</body>
+</html>
