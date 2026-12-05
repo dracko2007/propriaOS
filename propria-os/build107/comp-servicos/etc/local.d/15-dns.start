@@ -1,0 +1,21 @@
+#!/bin/sh
+# Propria OS 8.9: DNS de reserva no /etc/resolv.conf.
+#
+# O resolv.conf e escrito pelo udhcpc a partir do DHCP (correto na
+# rede de referencia: "nameserver 10.0.2.3" no QEMU). Mas quando o
+# DNS oferecido pelo DHCP nao responde - caso classico: o proxy
+# DNS do NAT do VirtualBox repassando um resolvedor local do host
+# (127.0.0.53) - o sistema fica sem resolver nomes: o Firefox
+# disfarca usando DNS-over-HTTPS, mas o apk e os demais programas
+# falham com "DNS lookup error" (relato do usuario na 8.8.1).
+#
+# Correcao: garantir resolvedores publicos como reserva, depois do
+# DNS do DHCP (que continua sendo o primeiro da lista). Se o DNS do
+# DHCP funciona, os de reserva nem sao consultados na pratica; se
+# ele esta morto, a resolucao cai para eles. Nao substitui o
+# resolv.conf - so acrescenta as linhas que faltam.
+RESOLV=/etc/resolv.conf
+[ -f "$RESOLV" ] || : > "$RESOLV"
+grep -q "^nameserver 1\.1\.1\.1" "$RESOLV" || echo "nameserver 1.1.1.1" >> "$RESOLV"
+grep -q "^nameserver 8\.8\.8\.8" "$RESOLV" || echo "nameserver 8.8.8.8" >> "$RESOLV"
+echo "dns: resolv.conf ajustado ($(grep -c '^nameserver' $RESOLV) servidores)"

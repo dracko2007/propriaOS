@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "resize2fs simulado ok"
+exit 0

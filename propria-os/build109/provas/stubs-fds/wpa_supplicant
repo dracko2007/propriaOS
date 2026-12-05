@@ -1,0 +1,7 @@
+#!/bin/sh
+ANT=""
+for a in "$@"; do
+  if [ "$ANT" = "-c" ]; then cp "$a" /h109/wpa-gerado.conf; fi
+  ANT="$a"
+done
+exit 0

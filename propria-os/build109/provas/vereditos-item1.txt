@@ -1,0 +1,16 @@
+OK(a1): tmp apagado no retorno por nome invalido (antes da leitura)
+OK(a2): tmp apagado no retorno por senha invalida (depois da leitura)
+-- (b) excecao na leitura da senha [108]: wifi.tmp FICOU; plano FICOU
+OK(b-108): tmps apagados no caminho de validacao (erro de confirmacao)
+-- (b) excecao na leitura da senha [109]: wifi.tmp apagado; plano apagado
+OK(b-109): tmps apagados no caminho de validacao (erro de confirmacao)
+-- (c) mv falhando [108]: usuarios.shadow.tmp FICOU esquecido em .config
+-- (c) mv falhando [109]: usuarios.shadow.tmp NAO ficou em .config
+OK(c-feliz): shadow gravado com a linha do nas e nenhum tmp restante
+-- (d) backup: OK /mnt/backup/backup-2026-12-02-0540
+OK(d): rede.conf copiado
+OK(d): usuarios.shadow copiado
+OK(d): usuarios.shadow.tmp FORA do backup
+OK(d): *.tmp de midia (arquivo do usuario) copiado - exclusao so em .config
+OK(d): backup-info.txt presente
+== fim (item1)

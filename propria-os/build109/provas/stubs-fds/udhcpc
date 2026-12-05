@@ -1,0 +1,28 @@
+#!/bin/sh
+# Stub da prova de descritores (item 3): a fase 1 (-n -q) sai
+# na hora; a fase 2 (-b) emula o udhcpc real: DESTACA um
+# residente e SAI (o udhcpc -b daemoniza - quem fica e um
+# filho em segundo plano, o processo chamado retorna).
+# O residente herda os descritores EXATAMENTE como o stub os
+# recebeu do rede.sh, sem nenhum redirecionamento proprio:
+# assim, /proc/<residente>/fd/{0,1,2} mede o que o rede.sh
+# fez (</dev/null >/dev/null 2>&1), nao o stub. Se o
+# residente herdasse o stdout do chamador, o pipe do leitor
+# estilo popen nunca fecharia.
+echo "args=[$*]" >> /h109/udhcpc.log
+TEMB=0; PIDF=""
+ANT=""
+for a in "$@"; do
+  [ "$a" = "-b" ] && TEMB=1
+  if [ "$ANT" = "-p" ]; then PIDF="$a"; fi
+  ANT="$a"
+done
+if [ "$TEMB" = "1" ]; then
+  sleep 300 &
+  RES=$!
+  [ -n "$PIDF" ] && echo "$RES" > "$PIDF" 2>/dev/null
+  echo "$RES" > /h109/residente.pid
+  exit 0
+fi
+[ -n "$PIDF" ] && echo 424242 > "$PIDF" 2>/dev/null
+exit 0

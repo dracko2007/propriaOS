@@ -1,0 +1,22 @@
+== saida do rede.sh conectar: WIFIOK:192.168.99.10
+rc-conectar=0
+OK: /tmp/pwn_ssid nao existe
+OK: /tmp/pwn_psk nao existe
+== wpa_supplicant.conf gerado:
+    ctrl_interface=/var/run/wpa_supplicant
+    network={
+      ssid=546573742428746f756368202f746d702f70776e5f737369642922273b5c69646060
+      psk=47c6d5c8c8c7b5092e5b0699593a6688a0e3449bd7f454c0027aa9958e7e9d28
+    }
+OK: ssid= e exatamente o hex do payload
+OK: psk= e o PBKDF2-HMAC-SHA1 esperado (64 hex)
+OK: um unico bloco network={
+OK: nenhum ssid/psk entre aspas
+== chamadas udhcpc (args | processo pai):
+    args=[-i wlan0 -n -q -t 6 -T 3 -p /var/run/udhcpc.wlan0.pid] pai=[]
+    args=[-i wlan0 -b -p /var/run/udhcpc.wlan0.pid] pai=[]
+== passagens pelo timeout:
+    timeout chamado com: 45 udhcpc -i wlan0 -n -q -t 6 -T 3 -p /var/run/udhcpc.wlan0.pid
+OK: fase 1 tem -n -q (lease inicial limitado)
+OK: fase 2 tem -b (residente)
+OK: timeout invocado UMA vez (so a fase 1); a fase 2 roda sem timeout

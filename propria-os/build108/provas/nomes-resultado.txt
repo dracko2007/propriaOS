@@ -1,0 +1,10 @@
+disco_de(sda4) = sda
+disco_de(nvme0n1p4) = nvme0n1
+disco_de(nvme0n1p12) = nvme0n1
+disco_de(mmcblk0p4) = mmcblk0
+disco_de(sdb12) = sdb
+sda4         disco_pai=sda       nome_part=sda4         achar_particao=('/dev/sda', 4, '/dev/sda4') OK
+nvme0n1p4    disco_pai=nvme0n1   nome_part=nvme0n1p4    achar_particao=('/dev/nvme0n1', 4, '/dev/nvme0n1p4') OK
+nvme0n1p12   disco_pai=nvme0n1   nome_part=nvme0n1p12   achar_particao=('/dev/nvme0n1', 12, '/dev/nvme0n1p12') OK
+mmcblk0p4    disco_pai=mmcblk0   nome_part=mmcblk0p4    achar_particao=('/dev/mmcblk0', 4, '/dev/mmcblk0p4') OK
+sdb12        disco_pai=sdb       nome_part=sdb12        achar_particao=('/dev/sdb', 12, '/dev/sdb12') OK

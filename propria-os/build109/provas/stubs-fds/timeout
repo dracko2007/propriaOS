@@ -1,0 +1,4 @@
+#!/bin/sh
+echo "timeout chamado com: $*" >> /h109/timeout.log
+shift
+exec "$@"

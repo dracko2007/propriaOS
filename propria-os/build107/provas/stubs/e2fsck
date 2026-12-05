@@ -1,0 +1,2 @@
+#!/bin/sh
+exit ${STUB_FSCK:-0}

@@ -1,0 +1,14 @@
+-- (1) TERM com usuarios.shadow.tmp aberto [108]: tmp FICOU em .config
+-- (1) TERM com usuarios.shadow.tmp aberto [109]: tmp APAGADO
+-- (2) TERM na janela trap->leitura [108]: arquivo de conexao FICOU
+-- (2) TERM na janela trap->leitura [109]: arquivo de conexao APAGADO
+-- (3) traps nos arquivos entregues (build109):
+   aplicar-senha.sh:41:# automatico. Mecanismo: o trap EXIT apaga o tmp em qualquer
+   aplicar-senha.sh:48:trap 'rm -f "$DADOS/.config/usuarios.shadow.tmp"' EXIT
+   aplicar-senha.sh:49:trap 'exit 1' INT TERM
+   rede.sh:271:    # os erros; estes traps cobrem a interrupcao (INT/TERM
+   rede.sh:273:    # para a saida, e o trap EXIT apaga o ARQ. (Depois da
+   rede.sh:274:    # leitura o arquivo ja nao existe e o trap e inocuo.)
+   rede.sh:275:    trap 'rm -f "$ARQ"' EXIT
+   rede.sh:276:    trap 'exit 1' INT TERM
+== fim (traps)

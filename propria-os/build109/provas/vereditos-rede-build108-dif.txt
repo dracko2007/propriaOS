@@ -1,0 +1,48 @@
+-- caso A (ssid='RedeAberta', senha de 0 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(A): conectou (WIFIOK)
+   OK(A): conf tem key_mgmt=NONE
+   OK(A): conf sem nenhum psk=
+-- caso B (ssid='MinhaCasa', senha de 5 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   FALHA(B): sem o erro explicito
+   FALHA(B): wpa_supplicant.conf FOI gerado
+   FALHA(B): udhcpc foi chamado
+-- caso C (ssid='MinhaCasa', senha de 64 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(C): conectou (WIFIOK)
+   FALHA(C): psk nao e a chave crua
+   FALHA(C): psk saiu via PBKDF2
+-- caso C2 (ssid='MinhaCasa', senha de 64 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   FALHA(C2): sem o erro explicito
+   FALHA(C2): wpa_supplicant.conf FOI gerado
+-- caso D (ssid='MinhaCasa', senha de 63 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(D): conectou (WIFIOK)
+   OK(D): psk= e o PBKDF2 esperado
+-- caso E (ssid='MinhaCasa', senha de 8 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(E): conectou (WIFIOK)
+   OK(E): psk= e o PBKDF2 esperado
+-- caso F (ssid='', senha de 11 caracteres): WIFIERR:rede nao escolhida
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(F): WIFIERR de rede nao escolhida
+-- caso G (ssid='MinhaCasa', senha de 75 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   FALHA(G): sem o erro explicito - validacao nao e em bytes
+   FALHA(G): wpa_supplicant.conf FOI gerado
+-- caso H (ssid='MinhaCasa', senha de 10 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(H): conectou (WIFIOK)
+   OK(H): psk= e o PBKDF2 sobre os bytes UTF-8
+== fim (build108-dif)

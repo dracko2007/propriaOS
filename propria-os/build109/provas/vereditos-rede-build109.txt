@@ -1,0 +1,48 @@
+-- caso A (ssid='RedeAberta', senha de 0 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(A): conectou (WIFIOK)
+   OK(A): conf tem key_mgmt=NONE
+   OK(A): conf sem nenhum psk=
+-- caso B (ssid='MinhaCasa', senha de 5 caracteres): WIFIERR:senha fora do padrao WPA2 (use de 8 a 63 caracteres, ou a chave crua de 64 hex)
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(B): erro explicito de padrao WPA2
+   OK(B): nenhum wpa_supplicant.conf gerado
+   OK(B): udhcpc nao foi chamado
+-- caso C (ssid='MinhaCasa', senha de 64 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(C): conectou (WIFIOK)
+   OK(C): psk= e a chave crua de 64 hex, verbatim
+   OK(C): psk NAO e o PBKDF2 da string (bruto confirmado)
+-- caso C2 (ssid='MinhaCasa', senha de 64 caracteres): WIFIERR:senha fora do padrao WPA2 (use de 8 a 63 caracteres, ou a chave crua de 64 hex)
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(C2): erro explicito de padrao WPA2
+   OK(C2): nenhum wpa_supplicant.conf gerado
+-- caso D (ssid='MinhaCasa', senha de 63 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(D): conectou (WIFIOK)
+   OK(D): psk= e o PBKDF2 esperado
+-- caso E (ssid='MinhaCasa', senha de 8 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(E): conectou (WIFIOK)
+   OK(E): psk= e o PBKDF2 esperado
+-- caso F (ssid='', senha de 11 caracteres): WIFIERR:rede nao escolhida
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(F): WIFIERR de rede nao escolhida
+-- caso G (ssid='MinhaCasa', senha de 75 caracteres): WIFIERR:senha fora do padrao WPA2 (use de 8 a 63 caracteres, ou a chave crua de 64 hex)
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(G): erro explicito (>63 bytes, apesar de 55 caracteres)
+   OK(G): nenhum wpa_supplicant.conf gerado
+-- caso H (ssid='MinhaCasa', senha de 10 caracteres): WIFIOK:192.168.99.10
+rc-conectar=0
+   OK(item1): entrada.txt apagado apos o consumo
+   OK(H): conectou (WIFIOK)
+   OK(H): psk= e o PBKDF2 sobre os bytes UTF-8
+== fim (build109)

@@ -1,0 +1,6 @@
+#!/bin/sh
+if [ "$1" = "-4" ]; then
+  echo "2: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP"
+  echo "    inet 192.168.99.10/24 brd 192.168.99.255 scope global wlan0"
+fi
+exit 0

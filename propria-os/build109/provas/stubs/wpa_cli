@@ -1,0 +1,6 @@
+#!/bin/sh
+case "$*" in
+  *status*) printf 'bssid=00:11:22:33:44:55\nwpa_state=COMPLETED\n' ;;
+  *ping*) echo "PONG" ;;
+esac
+exit 0

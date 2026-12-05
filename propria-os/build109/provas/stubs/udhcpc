@@ -1,0 +1,8 @@
+#!/bin/sh
+echo "args=[$*]" >> /h109/udhcpc.log
+ANT=""
+for a in "$@"; do
+  if [ "$ANT" = "-p" ]; then echo 424242 > "$a" 2>/dev/null; fi
+  ANT="$a"
+done
+exit 0

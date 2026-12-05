@@ -1,0 +1,10 @@
+saida lida pelo pipe: 'WIFIOK:192.168.99.10'
+EOF recebido: sim (em 1.2 s)
+OK(item3): EOF chegou com a fase 2 viva
+OK(item3): residente (pid 4728) CONTINUA VIVO apos o EOF - nao foi morto pelo timeout da fase 1
+descritores do residente: {0: '/tmp/r109/dev/null', 1: '/tmp/r109/dev/null', 2: '/tmp/r109/dev/null'}
+OK(item3): fd 0/1/2 todos em /dev/null
+(residente encerrado pela bancada)
+chamadas ao timeout: 1 (esperado 1 - so a fase 1)
+OK(item3): timeout so na fase 1
+chamadas udhcpc: args=[-i wlan0 -n -q -t 6 -T 3 -p /var/run/udhcpc.wlan0.pid] ; args=[-i wlan0 -b -p /var/run/udhcpc.wlan0.pid]

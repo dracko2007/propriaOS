@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "$1: LABEL=\"vitima\" TYPE=\"ext4\""
+exit 0

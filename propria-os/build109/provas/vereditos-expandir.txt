@@ -1,0 +1,17 @@
+ota: resize2fs em /tmp/exp109-zsx3ar01/devloop0 rc=0
+OK    A: expandir() rc=0
+OK    A: GPT byte-identica (nenhuma escrita)
+OK    A: LOOP_SET_STATUS64 1x com sizelimit=101334528 bytes (extensao da particao)
+OK    A: GET_STATUS64 precede o SET
+OK    A: LOOP_SET_CAPACITY chamado
+OK    A: resize2fs com tamanho explicito 197919s
+OK    A: SET_STATUS64 ANTES do resize2fs
+ota: particao de dados expandida em /tmp/exp109-su0h26s7/disco.img
+ota: resize2fs em /tmp/exp109-su0h26s7/devloop0 rc=0
+OK    B: expandir() rc=0
+OK    B: GPT reescrita
+OK    B: entrada esticada ate 199966
+OK    B: cabecalho de backup no fim do disco
+OK    B: LOOP_SET_STATUS64 com o mesmo sizelimit
+OK    B: resize2fs com tamanho explicito 197919s
+RESULTADO: TUDO OK

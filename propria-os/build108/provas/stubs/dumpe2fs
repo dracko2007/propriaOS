@@ -1,0 +1,4 @@
+#!/bin/sh
+if [ "$STUB_DUMP" = "fail" ]; then echo "dumpe2fs: erro simulado" >&2; exit 1; fi
+printf 'Block count:              262144\nBlock size:               4096\n'
+exit 0

@@ -1,0 +1,2 @@
+ssid=Test$(touch /tmp/pwn_ssid)"';\id``
+senha=se"nha $(touch /tmp/pwn_psk) `id`;fim
