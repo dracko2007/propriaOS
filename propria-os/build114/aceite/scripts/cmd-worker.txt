@@ -1,0 +1,1 @@
+ls -la /tmp/ota-ui-worker.py /opt/propria/dados/.sistema/tmp-ota/ 2>&1 | head -8; python3 /tmp/ota-ui-worker.py verificar http://10.0.2.2:8899; echo RC=$?; cat /tmp/ota-ui-status.txt

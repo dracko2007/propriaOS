@@ -1,0 +1,1 @@
+ls /tmp/apps/ 2>/dev/null; ls -la /opt/propria/dados/.config/atualizar.conf; cat /opt/propria/dados/.config/atualizar.conf; printf 'salvar("/tmp/salvar-teste.txt", "abc123")\nmostre "foi"\n' > /tmp/t2.propria; /opt/propria/propria-c /tmp/t2.propria; ls -la /tmp/salvar-teste.txt 2>&1

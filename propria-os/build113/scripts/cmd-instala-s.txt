@@ -1,0 +1,1 @@
+python3 /opt/propria/sistema/instalador/instalar.py /tmp/plano113.ini > /tmp/inst.log 2>&1; echo INSTALOU=$?; cat /tmp/instalador-status.txt

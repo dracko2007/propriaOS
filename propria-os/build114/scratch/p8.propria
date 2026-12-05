@@ -1,0 +1,3 @@
+seja v = carregar("arquivo-que-nao-existe.txt")
+mostre "[" + v + "]"
+mostre tamanho(v)

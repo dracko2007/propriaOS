@@ -1,0 +1,1 @@
+od -c /opt/propria/dados/.config/atualizar.conf; wc -c /opt/propria/dados/.config/atualizar.conf; cat /opt/propria/dados/.config/atualizar.conf

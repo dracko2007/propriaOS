@@ -1,0 +1,1 @@
+for c in motor shell desktop servicos apps; do echo -n "$c="; cat /opt/propria/dados/.sistema/componentes/$c/versao.txt 2>/dev/null || echo "?"; done; echo ---; ls /opt/propria/dados/.sistema/; echo ---; grep -r "falh" /opt/propria/dados/.sistema/*.txt 2>/dev/null | head -5

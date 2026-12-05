@@ -1,0 +1,1 @@
+printf 'seja c = carregar("dados/.config/atualizar.conf")\nmostre "LEN=" + tamanho(c)\nmostre c\n' > /tmp/teste.propria; cd /opt/propria && ./propria-c /tmp/teste.propria; echo ---; grep -n "atualizar.conf" /opt/propria/sistema/propria_os.propria | head -3

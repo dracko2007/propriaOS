@@ -1,0 +1,1 @@
+cat /tmp/instalador-status.txt; tail -8 /tmp/inst-n.log; efibootmgr; mkdir -p /mnt/espn; mount -t vfat /dev/sdb1 /mnt/espn; find /mnt/espn/EFI -type f

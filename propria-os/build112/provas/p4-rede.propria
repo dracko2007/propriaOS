@@ -1,0 +1,27 @@
+# P4 - rede2.propria no guest: dump de interfaces pelo
+# NETLINK_ROUTE e captura de um uevent disparado pelo aceite
+# (echo change > /sys/class/net/lo/uevent).
+importar "/opt/propria/modulos/rede2.propria"
+
+para i em rede2_interfaces() {
+  mostre "IF " + i["indice"] + " " + i["nome"] + " mac=" + i["mac"] + " mtu=" + i["mtu"]
+}
+seja u = rede2_uevent_abrir()
+mostre "PRONTO-UEVENT"
+seja ev = rede2_uevent_ler(u, 60000)
+se tamanho(ev) == 0 {
+  mostre "UEVENT nenhum"
+} senao {
+  mostre "UEVENT inicio=" + ev["_inicio"]
+  se tem_chave(ev, "ACTION") {
+    mostre "UEVENT action=" + ev["ACTION"]
+  }
+  se tem_chave(ev, "DEVPATH") {
+    mostre "UEVENT devpath=" + ev["DEVPATH"]
+  }
+  se tem_chave(ev, "SUBSYSTEM") {
+    mostre "UEVENT subsystem=" + ev["SUBSYSTEM"]
+  }
+}
+fechar_fd(u)
+mostre "P4-FIM"

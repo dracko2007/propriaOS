@@ -1,0 +1,23 @@
+key ctrl-alt-f7
+sleep 15
+dump p15f-desktop
+click 50 780
+sleep 3
+click 100 398
+sleep 5
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-reg.txt
+dump p15f-reg
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-hist.txt
+dump p15f-hist
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-ver.txt
+dump p15f-ver
+sleep 30
+dump p15f-final
+sleep 30
+dump p15f-ver2
+click 250 200
+type poweroff
+key ret

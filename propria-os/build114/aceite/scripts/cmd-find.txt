@@ -1,0 +1,1 @@
+find / -name "salvar-teste.txt" 2>/dev/null; find / -name "ota-ui-worker.py" 2>/dev/null; echo ---; cat /tmp/apps/atualizador.log

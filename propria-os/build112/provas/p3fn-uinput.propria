@@ -1,0 +1,62 @@
+# P3FN - a prova das teclas FN completa e autonoma:
+# cria um teclado virtual pelo /dev/uinput (ioctls da
+# ponte), injeta KEY_BRIGHTNESSUP (225) e KEY_A (30) nele
+# e LE de volta pelo evdev com a entrada.propria - o
+# caminho inteiro (criar, injetar, decodificar) em Propria.
+importar "/opt/propria/modulos/entrada.propria"
+
+seja UI_SET_EVBIT = 1074025828
+seja UI_SET_KEYBIT = 1074025829
+seja UI_DEV_SETUP = 21763
+seja UI_DEV_CREATE = 21761
+seja UI_DEV_DESTROY = 21762
+seja EV_KEY = 1
+seja EV_SYN = 0
+
+seja u = abrir("/dev/uinput", "escrita", "nb")
+ioctl(u, UI_SET_EVBIT, EV_KEY)
+ioctl(u, UI_SET_KEYBIT, 225)
+ioctl(u, UI_SET_KEYBIT, 30)
+# Configuracao pelo caminho LEGADO (write do uinput_user_dev
+# de 1116 bytes): o UI_DEV_SETUP devolve EINVAL neste kernel
+# (provado em Propria e em Python) - o write funciona.
+escrever_bytes(u, empacotar("<80sHHHHI", "Propria FN Teste", 6, 4399, 1, 1, 0) + empacotar("<1024x"))
+ioctl(u, UI_DEV_CREATE, 0)
+mostre "UINPUT criado"
+
+# espera o no aparecer e abre o leitor evdev dele
+seja caminho = ""
+seja tent = 0
+enquanto tent < 25 {
+  caminho = entrada_procurar("Propria FN")
+  se caminho != "" {
+    tent = 99
+  } senao {
+    poll([], 200)
+    tent = tent + 1
+  }
+}
+mostre "DEVFN " + caminho
+seja fd = entrada_abrir(caminho)
+
+# injeta: brilho+ (225) e A (30), pressiona e solta
+funcao injetar(fd_u, codigo, valor) {
+  escrever_bytes(fd_u, empacotar("<qqHHi", 0, 0, EV_KEY, codigo, valor))
+  escrever_bytes(fd_u, empacotar("<qqHHi", 0, 0, EV_SYN, 0, 0))
+}
+injetar(u, 225, 1)
+injetar(u, 225, 0)
+injetar(u, 30, 1)
+injetar(u, 30, 0)
+mostre "INJETADO"
+
+seja evs = entrada_esperar(fd, 3000)
+para ev em evs {
+  se ev["tipo"] == 1 {
+    mostre "TECLA " + ev["codigo"] + " valor=" + ev["valor"] + " " + entrada_nome_tecla(ev["codigo"])
+  }
+}
+fechar_fd(fd)
+ioctl(u, UI_DEV_DESTROY, 0)
+fechar_fd(u)
+mostre "P3FN-FIM"

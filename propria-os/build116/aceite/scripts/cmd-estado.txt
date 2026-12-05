@@ -1,0 +1,1 @@
+echo ---ESTADO-ATUALIZACAO---; cat /opt/propria/dados/.sistema/atualizacao-disponivel.txt 2>/dev/null; echo ---MANIFESTOS---; ls /opt/propria/dados/.sistema/manifestos/; cat /opt/propria/dados/.sistema/manifestos/indice.txt; echo ---PENDENTES---; ls /opt/propria/dados/.sistema/pendentes/ 2>/dev/null

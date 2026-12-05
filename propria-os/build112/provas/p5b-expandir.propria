@@ -1,0 +1,110 @@
+# P5b - a lacuna B refeita 100% em Propria (build112):
+# espelha o fluxo do expandir.py (builds 107-109) usando SO
+# a disco.propria + crc32.propria - nenhum Python no caminho:
+#   le a GPT de /dev/sdc, estica a particao 1 ate o fim do
+#   disco (primaria + backup + MBR protetivo, CRCs refeitos),
+#   avisa o kernel com o BLKPG da biblioteca e confere o
+#   tamanho novo pelo /sys/class/block (antes/depois).
+importar "/opt/propria/modulos/disco.propria"
+importar "crc32.propria"
+
+seja DISCO = "/dev/sdc"
+seja NOME = "sdc1"
+seja NUM = 1
+se tamanho(argumentos()) >= 2 {
+  DISCO = argumentos()[0]
+  NOME = argumentos()[1]
+}
+
+# Monta um cabecalho GPT de 512 bytes com CRC refeito
+# (espelha os pack_into do expandir.py).
+funcao montar_hdr(base_hdr, hsize, meu_lba, backup, ultimo_usavel, elba_e, crc_ent) {
+  seja h = sis_fatia(base_hdr, 0, 16) + empacotar("<I", 0) + sis_fatia(base_hdr, 20, 4) + empacotar("<Q", meu_lba) + empacotar("<Q", backup) + sis_fatia(base_hdr, 40, 8) + empacotar("<Q", ultimo_usavel) + sis_fatia(base_hdr, 56, 16) + empacotar("<Q", elba_e) + sis_fatia(base_hdr, 80, 8) + empacotar("<I", crc_ent) + sis_fatia(base_hdr, 92, 420)
+  seja crc_h = crc32(h, hsize)
+  retorne sis_fatia(h, 0, 16) + empacotar("<I", crc_h) + sis_fatia(h, 20, 492)
+}
+
+funcao principal() {
+  seja antes = disco_setores(NOME)
+  mostre "ANTES setores=" + antes
+
+  seja total = sis_div_int(disco_tamanho_bytes(DISCO), 512)
+  mostre "DISCO setores=" + total
+
+  seja hdr = disco_ler_em(DISCO, 1, 1)
+  se sis_fatia(hdr, 0, 8) != "EFI PART" {
+    mostre "ERRO sem GPT"
+    retorne 0
+  }
+  seja hsize = desempacotar("<I", hdr, 12)[0]
+  seja elba = desempacotar("<Q", hdr, 72)[0]
+  seja nent = desempacotar("<I", hdr, 80)[0]
+  seja esize = desempacotar("<I", hdr, 84)[0]
+  seja arr_setores = sis_div_int(nent * esize + 511, 512)
+  seja entries = disco_ler_em(DISCO, elba, arr_setores)
+  seja base = (NUM - 1) * esize
+  seja primeiro = desempacotar("<Q", entries, base + 32)[0]
+  seja ultimo = desempacotar("<Q", entries, base + 40)[0]
+  mostre "GPT primeiro=" + primeiro + " ultimo=" + ultimo
+
+  seja backup_lba = total - 1
+  seja backup_arr = backup_lba - arr_setores
+  seja novo_ultimo = backup_arr - 1
+  mostre "NOVO ultimo=" + novo_ultimo
+
+  # entradas com o novo ultimo_lba + CRC das entradas
+  seja entries2 = sis_fatia(entries, 0, base + 40) + empacotar("<Q", novo_ultimo) + sis_fatia(entries, base + 48, nent * esize - base - 48)
+  seja crc_e = crc32(entries2, nent * esize)
+
+  # primaria: entradas e cabecalho
+  seja hdr_novo = montar_hdr(hdr, hsize, 1, backup_lba, novo_ultimo, elba, crc_e)
+  se disco_escrever_em(DISCO, elba, entries2, nent * esize) {
+    mostre "ESCREVEU entradas primarias"
+  }
+  se disco_escrever_em(DISCO, 1, hdr_novo, 512) {
+    mostre "ESCREVEU cabecalho primario"
+  }
+
+  # backup: entradas + cabecalho, contiguos no fim do disco
+  seja bhdr = montar_hdr(hdr, hsize, backup_lba, 1, novo_ultimo, backup_arr, crc_e)
+  seja fd = abrir(DISCO, "leitura-escrita")
+  disco_avancar(fd, backup_arr * 512)
+  escrever_bytes(fd, entries2)
+  escrever_bytes(fd, bhdr)
+  fechar_fd(fd)
+  mostre "ESCREVEU backup"
+
+  # MBR protetivo acompanha o tamanho do disco
+  seja mbr = disco_ler_em(DISCO, 0, 1)
+  seja mbr2 = mbr
+  seja i = 0
+  enquanto i < 4 {
+    seja off = 446 + i * 16
+    se sis_byte(mbr, off + 4) == 238 {
+      seja tam = total - 1
+      se tam > 4294967295 {
+        tam = 4294967295
+      }
+      mbr2 = sis_fatia(mbr2, 0, off + 12) + empacotar("<I", tam) + sis_fatia(mbr2, off + 16, 512 - off - 16)
+    }
+    i = i + 1
+  }
+  se mbr2 != mbr {
+    disco_escrever_em(DISCO, 0, mbr2, 512)
+    mostre "ESCREVEU mbr protetivo"
+  }
+
+  # o kernel fica sabendo: BLKPG da biblioteca
+  se disco_blkpg_caminho(DISCO, DISCO_BLKPG_RESIZE, NUM, primeiro, novo_ultimo) {
+    mostre "BLKPG ok"
+  } senao {
+    mostre "BLKPG FALHOU"
+  }
+
+  seja depois = disco_setores(NOME)
+  mostre "DEPOIS setores=" + depois
+  mostre "CRESCEU " + (depois == novo_ultimo - primeiro + 1)
+  mostre "P5B-FIM"
+}
+
+principal()

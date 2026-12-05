@@ -1,0 +1,2 @@
+printf 'disco=sdb\nmodo=livre\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senha113.txt\nstatus=/tmp/instalador-status.txt\n' > /tmp/plano113n.ini; printf 'senhaTeste113\n' > /tmp/senha113.txt; chmod 600 /tmp/senha113.txt; cat /tmp/plano113n.ini
+python3 /opt/propria/sistema/instalador/instalar.py /tmp/plano113n.ini > /tmp/inst-n.log 2>&1 & echo INST-EM-BG

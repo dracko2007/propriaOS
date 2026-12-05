@@ -1,0 +1,16 @@
+key ctrl-alt-f7
+sleep 15
+click 50 780
+sleep 3
+dump p14-menu
+click 100 398
+sleep 5
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-reg.txt
+dump p14-reg
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-atu.txt
+sleep 40
+dump p14-atu
+sleep 60

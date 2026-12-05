@@ -1,0 +1,9 @@
+UINPUT criado
+DEVFN /dev/input/event5
+INJETADO
+TECLA 225 valor=1 brilho+
+TECLA 225 valor=0 brilho+
+TECLA 30 valor=1 tecla-30
+TECLA 30 valor=0 tecla-30
+P3FN-FIM
+FIM-F5G

@@ -1,0 +1,1 @@
+echo -n "boots-falhos="; cat /opt/propria/dados/.sistema/boots-falhos; echo -n "disp="; cat /opt/propria/dados/.sistema/atualizacao-disponivel.txt; tail -4 /opt/propria/dados/.sistema/ota.log

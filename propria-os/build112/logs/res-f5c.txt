@@ -1,0 +1,45 @@
+servicos=9.4.13motor=9.7
+boots-falhos=0HASHMOTOR 1a210dd55abe5b5b9c60f80357d572f1f10fd8c351043fc69a2e7d7e26f56962
+33:seja DISCO_BLKPG = 4713              # 0x1269 = _IO(0x12, 105) - corrigida via OTA de texto (tese build112)
+DEVPROVA /dev/sdb sdb1
+== P5C-CORRIGIDO
+BLKPG-OK
+P5C-FIM
+== P5B-CORRIGIDO
+sys-antes=4192223
+fs-antes=Block count:              131072
+Reserved block count:     6553
+ANTES setores=4192223
+DISCO setores=4194304
+GPT primeiro=2048 ultimo=4194270
+NOVO ultimo=4194270
+ESCREVEU entradas primarias
+ESCREVEU cabecalho primario
+ESCREVEU backup
+BLKPG ok
+DEPOIS setores=4192223
+CRESCEU verdadeiro
+P5B-FIM
+sys-depois=4192223
+resize2fs 1.47.1 (20-May-2024)
+Resizing the filesystem on /dev/sdb1 to 524027 (4k) blocks.
+The filesystem on /dev/sdb1 is now 524027 (4k) blocks long.
+
+fs-depois=Block count:              524027
+Reserved block count:     26198
+GPT sig b'EFI PART'
+GPT CRCOK True
+GPT ultimo 4194270
+GPT ENT-CRCOK True
+GPT part ultimo 4194270
+== P3
+UINPUT sim
+P3-PRONTO
+DEV event0 AT Translated Set 2 keyboard
+DEV event1 QEMU QEMU USB Tablet
+DEV event2 Power Button
+DEV event3 PC Speaker
+DEV event4 ImExPS/2 Generic Explorer Mouse
+PRONTO /dev/input/event0
+P3-FIM
+FIM-F5C

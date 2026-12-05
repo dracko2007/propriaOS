@@ -1,0 +1,25 @@
+servicos=9.4.12HASHMOTOR 1a210dd55abe5b5b9c60f80357d572f1f10fd8c351043fc69a2e7d7e26f56962
+33:seja DISCO_BLKPG = 1075319401       # 0x40181269 - A ERRADA HISTORICA (tese build112, 2a volta)
+DEVPROVA /dev/sdb sdb1
+== P5C-QUEBRADO
+BLKPG-FALHOU
+P5C-FIM
+== P5B-QUEBRADO
+ANTES setores=1048576
+DISCO setores=4194304
+GPT primeiro=2048 ultimo=1050623
+NOVO ultimo=4194270
+ESCREVEU entradas primarias
+ESCREVEU cabecalho primario
+ESCREVEU backup
+BLKPG FALHOU
+DEPOIS setores=4192223
+CRESCEU verdadeiro
+P5B-FIM
+sys-apos-quebrado=4192223
+SISTEMA-VIVO
+ATU rc=0
+PENDENTES:
+pendentes.json
+servicos-9.4.13.tar.gz
+FIM-F5B

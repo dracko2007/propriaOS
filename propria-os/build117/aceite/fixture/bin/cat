@@ -1,0 +1,9 @@
+#!/bin/sh
+if [ "$1" = "/proc/cmdline" ]; then
+  echo "BOOT_IMAGE=/boot/vmlinuz-lts modules=loop,squashfs,sd-mod,usb-storage quiet initrd=/boot/initramfs-lts"
+elif [ "$1" = "/proc/mounts" ]; then
+  echo "tmpfs / tmpfs rw,relatime 0 0"
+  echo "/dev/sr0 /media/sr0 iso9660 ro,relatime 0 0"
+else
+  exec /bin/cat "$@"
+fi

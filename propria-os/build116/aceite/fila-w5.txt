@@ -1,0 +1,20 @@
+key ctrl-alt-f7
+sleep 15
+click 50 780
+sleep 3
+dump w5-menu
+click 100 398
+sleep 6
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-reg.txt
+dump w5-reg
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-hist.txt
+sleep 20
+dump w5-hist
+sleep 25
+dump w5-hist2
+click 250 200
+type poweroff
+key ret

@@ -1,0 +1,1 @@
+printf 'salvar("/tmp/x1.txt", "A")\nsalvar("/opt/propria/x2.txt", "B")\nsalvar("/opt/propria/dados/x3.txt", "C")\nsalvar("x4.txt", "D")\nmostre "fim"\n' > /tmp/t3.propria; /opt/propria/propria-c /tmp/t3.propria; ls -la /tmp/x1.txt /opt/propria/x2.txt /opt/propria/dados/x3.txt /opt/propria/x4.txt 2>&1

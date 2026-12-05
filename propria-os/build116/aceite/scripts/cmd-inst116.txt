@@ -1,0 +1,2 @@
+printf 'disco=sdb\nmodo=livre\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senha116.txt\nstatus=/tmp/instalador-status.txt\n' > /tmp/plano116.ini; printf 'senhaTeste116\n' > /tmp/senha116.txt; chmod 600 /tmp/senha116.txt; echo PLANO_OK
+python3 /opt/propria/sistema/instalador/instalar.py /tmp/plano116.ini > /tmp/inst.log 2>&1; echo INSTALOU_RC=$?; cat /tmp/instalador-status.txt; tail -4 /tmp/inst.log

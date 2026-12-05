@@ -1,0 +1,22 @@
+key ctrl-alt-f7
+sleep 15
+click 50 780
+sleep 3
+click 100 398
+sleep 5
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-reg.txt
+dump p14b-reg
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-atu.txt
+sleep 40
+dump p15-atu
+sleep 45
+dump p15-atu2
+type poweroff
+key ret
+dump p14b-estado
+click 250 200
+type poweroff
+key ret

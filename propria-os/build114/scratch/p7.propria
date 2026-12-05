@@ -1,0 +1,4 @@
+funcao vazia(a) {}
+funcao oi() { mostre "oi" }
+oi()
+mostre "fim"

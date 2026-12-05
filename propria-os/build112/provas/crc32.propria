@@ -1,0 +1,61 @@
+# crc32.propria - CRC32 (o do GPT/zlib) 100% em Propria,
+# SEM operadores bitwise (a linguagem nao os tem): tudo com
+# divisao inteira, resto e potencias de 2. Tabela gerada na
+# primeira chamada. Parte da prova P5 da build112 - e o que
+# falta para reescrever a GPT como o expandir.py faz.
+importar "/opt/propria/modulos/sis.propria"
+
+seja CRC_TABELA = []
+
+funcao bxor(a, b) {
+  # xor bit a bit por aritmetica
+  seja r = 0
+  seja pot = 1
+  seja i = 0
+  enquanto i < 32 {
+    seja ba = a % 2
+    seja bb = b % 2
+    se ba != bb {
+      r = r + pot
+    }
+    a = sis_div_int(a, 2)
+    b = sis_div_int(b, 2)
+    pot = pot * 2
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao crc32_tabela() {
+  se tamanho(CRC_TABELA) > 0 {
+    retorne CRC_TABELA
+  }
+  seja n = 0
+  enquanto n < 256 {
+    seja c = n
+    seja k = 0
+    enquanto k < 8 {
+      se c % 2 == 1 {
+        c = bxor(3988292384, sis_div_int(c, 2))
+      } senao {
+        c = sis_div_int(c, 2)
+      }
+      k = k + 1
+    }
+    adicionar(CRC_TABELA, c)
+    n = n + 1
+  }
+  retorne CRC_TABELA
+}
+
+funcao crc32(dados, n) {
+  seja tab = crc32_tabela()
+  seja crc = 4294967295
+  seja i = 0
+  enquanto i < n {
+    seja idx = bxor(crc % 256, sis_byte(dados, i)) % 256
+    crc = bxor(tab[idx], sis_div_int(crc, 256))
+    i = i + 1
+  }
+  retorne 4294967295 - crc
+}

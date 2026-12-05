@@ -1,0 +1,1 @@
+cat /opt/propria/dados/.sistema/tmp-ota/ota-ui-status.txt; echo ---; ls /opt/propria/dados/.sistema/pendentes/ 2>/dev/null; cat /opt/propria/dados/.sistema/pendentes/pendentes.json 2>/dev/null; echo; ls /opt/propria/dados/.sistema/tmp-ota/

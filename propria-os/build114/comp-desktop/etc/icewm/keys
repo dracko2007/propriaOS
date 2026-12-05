@@ -1,0 +1,9 @@
+key "Ctrl+Alt+t" xterm
+key "Ctrl+Alt+e" pcmanfm
+key "Ctrl+Alt+f" firefox-esr
+key "XF86AudioRaiseVolume" amixer set Master 5%+
+key "XF86AudioLowerVolume" amixer set Master 5%-
+key "XF86AudioMute" amixer set Master toggle
+key "XF86MonBrightnessUp" /opt/propria/sistema/brilho.sh +
+key "XF86MonBrightnessDown" /opt/propria/sistema/brilho.sh -
+key "XF86TouchpadToggle" /opt/propria/sistema/touchpad.sh alternar

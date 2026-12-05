@@ -1,0 +1,3 @@
+printf 'disco=sdb\nmodo=livre\nfirmware=ambos\nconfirmar_destruicao=INSTALAR\nconfirmacao=sdb\narquivo_senha=/tmp/senha113.txt\nstatus=/tmp/instalador-status.txt\n' > /tmp/plano113.ini
+printf 'senhaTeste113\n' > /tmp/senha113.txt; chmod 600 /tmp/senha113.txt
+cat /tmp/plano113.ini

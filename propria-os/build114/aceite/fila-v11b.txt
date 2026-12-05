@@ -1,0 +1,15 @@
+key ctrl-alt-f7
+click 50 780
+dump v11b-menu
+click 100 421
+click 250 200
+type setxkbmap us
+key ret
+typefile cmd-reg.txt
+dump v11b-reg
+typefile cmd-reg2.txt
+dump v11b-reg2
+typefile cmd-reg3.txt
+dump v11b-reg3
+type poweroff
+key ret

@@ -1,0 +1,21 @@
+# P1 - a ponte do motor 9.7 dentro do guest.
+importar "/opt/propria/modulos/sis.propria"
+seja b = empacotar("<I5sB", 305419896, "ab", 0)
+seja v = desempacotar("<I5sB", b)
+mostre "P1-NUL " + (v[0] == 305419896) + " " + (sis_byte(v[1], 2) == 0)
+mostre "P1-SYSFS " + sis_ler_valor("/sys/class/net/lo/address")
+tentar {
+  seja fd = abrir("/tmp/p1-arquivo", "escrita")
+  escrever_bytes(fd, "x")
+  ioctl(fd, 19461, empacotar("<232x"))
+  mostre "P1-ENOTTY inesperado"
+} erro {
+  mostre "P1-ENOTTY " + contem(mensagem_erro, "errno 25")
+}
+tentar {
+  abrir("/nao/existe", "leitura")
+  mostre "P1-ENOENT inesperado"
+} erro {
+  mostre "P1-ENOENT " + contem(mensagem_erro, "errno 2")
+}
+mostre "P1-FIM"

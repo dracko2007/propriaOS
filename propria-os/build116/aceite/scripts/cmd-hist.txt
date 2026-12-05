@@ -1,0 +1,1 @@
+printf 'atualizar historico\nsair\n' > /tmp/in3.txt; cd /opt/propria && timeout 300 ./propria-c sistema/propria_os.propria < /tmp/in3.txt > /tmp/hist.log 2>&1; echo HIST_RC=$?; cat /tmp/hist.log

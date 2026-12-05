@@ -1,0 +1,2 @@
+setxkbmap us
+ls /opt/propria/dados/.sistema/pendentes/; cat /opt/propria/dados/.sistema/pendentes/pendentes.json; tail -3 /tmp/apps/atualizar.log

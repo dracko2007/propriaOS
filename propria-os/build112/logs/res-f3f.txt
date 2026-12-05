@@ -1,0 +1,7 @@
+marcador i=1
+UEVENT inicio=change@/devices/virtual/net/lo
+UEVENT action=change
+UEVENT devpath=/devices/virtual/net/lo
+UEVENT subsystem=net
+P4S-FIM
+FIM-F3F

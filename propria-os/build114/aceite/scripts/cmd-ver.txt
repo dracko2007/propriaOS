@@ -1,0 +1,1 @@
+echo -n "boots-falhos="; cat /opt/propria/dados/.sistema/boots-falhos; printf 'atualizar verificar\nsair\n' > /tmp/in2.txt; cd /opt/propria && timeout 600 ./propria-c sistema/propria_os.propria < /tmp/in2.txt > /tmp/ver.log 2>&1; echo VER_RC=$?; cat /tmp/ver.log

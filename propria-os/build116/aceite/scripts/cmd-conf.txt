@@ -1,0 +1,1 @@
+mkdir -p /opt/propria/dados/.config; printf 'repositorio=http://10.0.2.2:8899\n' > /opt/propria/dados/.config/atualizar.conf; cat /opt/propria/dados/.config/atualizar.conf

@@ -1,0 +1,1 @@
+printf 'atualizar\nsair\n' > /tmp/in.txt; cd /opt/propria && timeout 3000 ./propria-c sistema/propria_os.propria < /tmp/in.txt > /tmp/at.log 2>&1; echo AT_RC=$?; tail -25 /tmp/at.log; ls /opt/propria/dados/.sistema/pendentes/

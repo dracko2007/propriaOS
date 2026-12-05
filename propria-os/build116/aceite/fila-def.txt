@@ -1,0 +1,21 @@
+key ctrl-alt-f7
+sleep 15
+dump def-desktop
+click 50 780
+sleep 3
+dump def-menu
+click 100 421
+sleep 5
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-reg.txt
+dump def-reg
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-ver.txt
+dump def-ver
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-atu.txt
+dump def-atu
+sleep 60
+dump def-atu2
+type poweroff
+key ret

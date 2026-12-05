@@ -1,0 +1,6 @@
+tentar {
+  seja x = funcao_que_nao_existe()
+} erro {
+  mostre "capturado: " + mensagem_erro
+}
+mostre "fim"

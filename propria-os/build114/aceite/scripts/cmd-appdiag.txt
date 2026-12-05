@@ -1,0 +1,1 @@
+ls -la /tmp/ota-ui-status.txt /tmp/ota-manifesto.json 2>&1; tail -6 /tmp/apps/atualizador.log 2>/dev/null; ps aux | grep -E "wget|propria" | grep -v grep | head -6

@@ -1,0 +1,2 @@
+mkdir -p /opt/propria/dados/.config; printf 'repositorio=http://10.0.2.2:8899\n' > /opt/propria/dados/.config/atualizar.conf; cat /opt/propria/dados/.config/atualizar.conf
+cd /opt/propria && printf 'atualizar\nsair\n' | ./propria-c sistema/propria_os.propria > /tmp/atualizar.log 2>&1; echo ATUFIM=$?; tail -6 /tmp/atualizar.log; ls /opt/propria/dados/.sistema/pendentes/

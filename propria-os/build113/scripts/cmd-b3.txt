@@ -1,0 +1,1 @@
+efibootmgr | head -4; cat /opt/propria/dados/.sistema/componentes/servicos/versao.txt; cat /boot/grub/grub.cfg | grep -a 'menuentry'

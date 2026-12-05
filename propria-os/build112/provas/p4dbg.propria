@@ -1,0 +1,15 @@
+# Debug P4: poll cru no soquete de uevents, imprimindo o
+# que acontece (prontos e bytes) por 30 s.
+seja u = soquete("netlink", "datagrama", 15, 1)
+mostre "DBG-PRONTO"
+seja t = 0
+enquanto t < 30 {
+  seja prontos = poll([u], 1000)
+  se tamanho(prontos) > 0 {
+    seja dados = ler_bytes(u, 8192)
+    mostre "DBG-EVENTO bytes~" + tamanho(dados)
+    t = 99
+  }
+  t = t + 1
+}
+mostre "DBG-FIM"

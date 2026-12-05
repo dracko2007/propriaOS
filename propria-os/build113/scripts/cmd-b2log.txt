@@ -1,0 +1,1 @@
+grep -a 'UEFI' /tmp/inst-n.log; grep -a 'Installing for' /tmp/inst-n.log; find /mnt/espn/EFI -type f; umount /mnt/espn

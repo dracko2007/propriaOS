@@ -1,0 +1,1 @@
+lsblk -o NAME,SIZE,RM,TYPE; for d in /sys/class/block/sd?; do printf '%s removivel=' $d; cat $d/removable; done; efibootmgr > /tmp/efi-antes.txt; head -3 /tmp/efi-antes.txt

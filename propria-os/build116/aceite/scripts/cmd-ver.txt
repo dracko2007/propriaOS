@@ -1,0 +1,1 @@
+printf 'atualizar verificar\nsair\n' > /tmp/in2.txt; cd /opt/propria && timeout 900 ./propria-c sistema/propria_os.propria < /tmp/in2.txt > /tmp/ver.log 2>&1; echo VER_RC=$?; cat /tmp/ver.log; echo ---ESTADO---; cat /opt/propria/dados/.sistema/atualizacao-disponivel.txt

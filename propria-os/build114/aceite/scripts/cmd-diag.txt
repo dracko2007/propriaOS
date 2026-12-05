@@ -1,0 +1,1 @@
+ls /opt/propria/dados/; echo ---; ls /opt/propria/dados/.config/; echo ---; grep -i dados /proc/mounts; echo ---; ls /opt/propria/dados/.sistema/ 2>&1 | head -3

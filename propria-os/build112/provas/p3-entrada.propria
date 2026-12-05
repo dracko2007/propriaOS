@@ -1,0 +1,26 @@
+# P3 - evdev pela biblioteca entrada.propria: lista os
+# dispositivos, abre o teclado e decodifica as teclas que o
+# aceite injeta pelo monitor QMP (sendkey).
+importar "/opt/propria/modulos/entrada.propria"
+
+para d em entrada_dispositivos() {
+  mostre "DEV " + d + " " + entrada_nome_dispositivo(d)
+}
+seja caminho = entrada_procurar("keyboard")
+se caminho == "" {
+  caminho = "/dev/input/event0"
+}
+seja fd = entrada_abrir(caminho)
+mostre "PRONTO " + caminho
+seja voltas = 0
+enquanto voltas < 90 {
+  seja evs = entrada_esperar(fd, 500)
+  para ev em evs {
+    se ev["tipo"] == 1 {
+      mostre "TECLA " + ev["codigo"] + " valor=" + ev["valor"] + " " + entrada_nome_tecla(ev["codigo"])
+    }
+  }
+  voltas = voltas + 1
+}
+fechar_fd(fd)
+mostre "P3-FIM"

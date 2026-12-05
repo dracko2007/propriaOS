@@ -1,0 +1,28 @@
+key ctrl-alt-f7
+sleep 15
+click 50 780
+sleep 3
+click 100 421
+sleep 5
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-inst116.txt
+sleep 100
+dump inst2-andando2
+click 50 780
+sleep 3
+dump inst2-menu2
+click 100 421
+sleep 6
+dump inst2-xterm
+click 250 200
+type setxkbmap us
+key ret
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-inst116.txt
+sleep 100
+dump inst2-andando3
+sleep 180
+dump inst2-fim
+type poweroff
+key ret

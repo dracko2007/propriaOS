@@ -1,0 +1,28 @@
+key ctrl-alt-f7
+dump v11-desktop
+click 50 780
+click 100 421
+click 250 200
+typefile cmd-v11.txt
+dump v11-at1
+click 250 200
+typefile cmd-diag.txt
+dump v11-diag
+key ctrl-alt-f1
+serial atualizar
+serialwait Manifesto|assinatura|Baixando|Erro|repositorio 120
+serial terminal pwd > /tmp/diag-shell.txt; ls dados/ >> /tmp/diag-shell.txt 2>&1; ls dados/.config/ >> /tmp/diag-shell.txt 2>&1
+serialwait propria> 30
+serial ajuda
+serialwait atualizar 20
+key ctrl-alt-f7
+click 250 200
+typefile cmd-diag2.txt
+dump v11-diag2
+typefile cmd-diag3.txt
+dump v11-diag3
+typefile cmd-fixconf.txt
+dump v11-conf
+dump v11-at2
+type poweroff
+key ret

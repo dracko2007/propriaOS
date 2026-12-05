@@ -1,0 +1,12 @@
+key ctrl-alt-f7
+dump v12-pop1
+click 455 463
+dump v12-possim
+click 470 430
+click 50 780
+click 100 421
+click 250 200
+typefile cmd-pend.txt
+dump v12-pend
+type poweroff
+key ret

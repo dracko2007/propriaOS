@@ -1,0 +1,22 @@
+== P3FN
+Erro: linha 20: ioctl: errno 22 (Invalid argument)
+== P3M
+P3-PRONTO
+DEV event0 AT Translated Set 2 keyboard
+DEV event1 QEMU QEMU USB Tablet
+DEV event2 Power Button
+DEV event3 PC Speaker
+DEV event4 ImExPS/2 Generic Explorer Mouse
+PRONTO /dev/input/event0
+TECLA 30 valor=1 tecla-30
+TECLA 30 valor=0 tecla-30
+TECLA 48 valor=1 tecla-48
+TECLA 48 valor=0 tecla-48
+TECLA 28 valor=1 enter
+TECLA 28 valor=0 enter
+TECLA 114 valor=1 volume-
+TECLA 114 valor=0 volume-
+TECLA 115 valor=1 volume+
+TECLA 115 valor=0 volume+
+P3M-FIM
+FIM-F5D

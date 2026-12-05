@@ -1,0 +1,1 @@
+cd /tmp && wget -q http://10.0.2.2:8899/shell-9.5.10.tar.gz && rm -rf /opt/propria/dados/.sistema/componentes/shell && mkdir -p /opt/propria/dados/.sistema/componentes/shell && tar -xzf shell-9.5.10.tar.gz -C /opt/propria/dados/.sistema/componentes/shell && echo -n "sombra-shell="; cat /opt/propria/dados/.sistema/componentes/shell/versao.txt

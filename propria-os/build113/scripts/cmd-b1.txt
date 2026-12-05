@@ -1,0 +1,3 @@
+mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null; efibootmgr
+efibootmgr -c -d /dev/sdb -p 1 -L debian -l '\EFI\debian\grubx64.efi'
+efibootmgr

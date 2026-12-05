@@ -1,0 +1,1 @@
+rm -rf /opt/propria/dados/.sistema/componentes/shell; ls /opt/propria/dados/.sistema/componentes/

@@ -1,0 +1,22 @@
+# P5c - so o passo BLKPG, com a geometria corrente da GPT
+# (a chamada da TESE: com a constante quebrada via OTA ele
+# falha com ENOTTY tratavel; corrigida, volta a funcionar -
+# sem tocar no binario do motor).
+importar "/opt/propria/modulos/disco.propria"
+
+seja DISCO = "/dev/sdc"
+se tamanho(argumentos()) >= 1 {
+  DISCO = argumentos()[0]
+}
+seja hdr = disco_ler_em(DISCO, 1, 1)
+seja elba = desempacotar("<Q", hdr, 72)[0]
+seja esize = desempacotar("<I", hdr, 84)[0]
+seja entries = disco_ler_em(DISCO, elba, 32)
+seja primeiro = desempacotar("<Q", entries, 32)[0]
+seja ultimo = desempacotar("<Q", entries, 40)[0]
+se disco_blkpg_caminho(DISCO, DISCO_BLKPG_RESIZE, 1, primeiro, ultimo) {
+  mostre "BLKPG-OK"
+} senao {
+  mostre "BLKPG-FALHOU"
+}
+mostre "P5C-FIM"

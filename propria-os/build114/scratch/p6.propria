@@ -1,0 +1,8 @@
+seja x = 2
+se x == 1 {
+  mostre "um"
+} senao se x == 2 {
+  mostre "dois"
+} senao {
+  mostre "outro"
+}

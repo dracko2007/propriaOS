@@ -1,0 +1,4 @@
+tentar {
+  mostre "a"
+} erro err {}
+mostre "fim"

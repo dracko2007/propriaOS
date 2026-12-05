@@ -1,0 +1,2 @@
+for c in motor desktop apps shell servicos; do printf '%s=' $c; cat /opt/propria/componentes/$c/versao.txt; done; echo boots-falhos:; cat /opt/propria/dados/.sistema/boots-falhos; command -v efibootmgr; ls -la /usr/lib/libefiboot.so.1 /usr/lib/libefivar.so.1; efibootmgr 2>&1 | head -2
+grep -a 'aplicada' /opt/propria/dados/.sistema/ota.log | tail -3

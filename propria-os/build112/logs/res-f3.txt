@@ -1,0 +1,51 @@
+REGISTRO:
+motor=9.7
+desktop=9.4.3
+apps=9.3.6
+shell=9.5.9
+servicos=9.4.9
+boots-falhos=0Propria 9.7 (motor nativo em C)
+HASHMOTOR 1a210dd55abe5b5b9c60f80357d572f1f10fd8c351043fc69a2e7d7e26f56962
+PROVAS 7
+== P1
+P1-NUL verdadeiro verdadeiro
+P1-SYSFS 00:00:00:00:00:00
+P1-ENOTTY verdadeiro
+P1-ENOENT verdadeiro
+P1-FIM
+== P2
+le=49
+mais=59
+arq=561def25=25
+arq=234semblilho rc=1
+== P4
+IF 1 lo mac=00:00:00:00:00:00 mtu=65536
+IF 2 eth0 mac=52:54:00:12:34:56 mtu=1500
+PRONTO-UEVENT
+UEVENT nenhum
+P4-FIM
+== P5A
+losetup ok
+LOOP-ANTES sizelimit=0 numero=0 flags=0
+LOOP-SET ok
+LOOP-DEPOIS sizelimit=123456789 numero=0 flags=0
+LOOP-PRESERVA verdadeiro verdadeiro verdadeiro
+P5A-FIM
+== P5B
+sys-antes=1048576
+fs-antes=Block count:              130442
+Reserved block count:     6522
+Erro: linha 38: expressao inesperada
+sys-depois=1048576
+resize2fs 1.47.1 (20-May-2024)
+Resizing the filesystem on /dev/sdb1 to 131072 (4k) blocks.
+The filesystem on /dev/sdb1 is now 131072 (4k) blocks long.
+
+fs-depois=Block count:              131072
+Reserved block count:     6553
+GPT sig b'EFI PART'
+GPT CRCOK True
+GPT ultimo 4194270
+GPT ENT-CRCOK True
+GPT part ultimo 1050623
+FIM-F3

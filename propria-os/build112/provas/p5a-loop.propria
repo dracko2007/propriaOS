@@ -1,0 +1,20 @@
+# P5a - loop_info64 pela disco.propria (o cuidado C1-B da
+# build107): le o status, troca SO o sizelimit (offset 32)
+# preservando os demais campos, confere relendo.
+# A associacao arquivo<->loop e do losetup (ferramenta do
+# sistema): LOOP_SET_FD recebe um NUMERO de fd e a ponte so
+# expoe handles abstratos - ver NOTAS-112.
+importar "/opt/propria/modulos/disco.propria"
+
+seja fd = abrir("/dev/loop0", "leitura-escrita")
+seja antes = disco_loop_status(fd)
+mostre "LOOP-ANTES sizelimit=" + antes["sizelimit"] + " numero=" + antes["numero"] + " flags=" + antes["flags"]
+se disco_loop_definir_limite(fd, 123456789) {
+  mostre "LOOP-SET ok"
+}
+disco_loop_capacidade(fd)
+seja depois = disco_loop_status(fd)
+mostre "LOOP-DEPOIS sizelimit=" + depois["sizelimit"] + " numero=" + depois["numero"] + " flags=" + depois["flags"]
+mostre "LOOP-PRESERVA " + (depois["numero"] == antes["numero"]) + " " + (depois["device"] == antes["device"]) + " " + (depois["inode"] == antes["inode"])
+fechar_fd(fd)
+mostre "P5A-FIM"

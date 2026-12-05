@@ -1,0 +1,1 @@
+ls /opt/propria/dados/.sistema/logs/; grep -h 'sessao' /opt/propria/dados/.sistema/logs/*.log 2>/dev/null | head -5; find /opt/propria -name 'brilho.propria' 2>/dev/null; find /opt/propria -name desktop_sessao.propria -exec grep -l 'brilho.propria' {} + 2>/dev/null

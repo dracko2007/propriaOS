@@ -1,0 +1,22 @@
+key ctrl-alt-f7
+sleep 8
+dump inst-desktop
+click 50 780
+sleep 3
+dump inst-menu
+click 100 421
+sleep 5
+dump inst-xterm
+click 250 200
+type setxkbmap us
+key ret
+type echo TECLADO_OK-123
+key ret
+dump inst-teclado
+typefile /home/hatch/workspace/propria-os/build116/aceite/scripts/cmd-inst116.txt
+sleep 60
+dump inst-andando
+sleep 120
+dump inst-andando2
+type poweroff
+key ret

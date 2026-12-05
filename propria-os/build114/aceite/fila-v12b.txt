@@ -1,0 +1,43 @@
+key ctrl-alt-f7
+click 50 780
+dump v12b-menu
+click 100 398
+click 250 200
+type setxkbmap us
+key ret
+typefile cmd-reg2.txt
+typefile cmd-reg.txt
+dump v12b-reg
+typefile cmd-reg2.txt
+dump v12b-reg2
+typefile cmd-ver.txt
+dump v12b-ver
+dump v12b-ver2
+click 50 780
+click 110 678
+dump v12b-app
+click 581 354
+dump v12b-verificar
+dump v12b-verificar2
+click 200 320
+type cat /tmp/ota-ui-status.txt
+key ret
+dump v12b-status
+typefile cmd-appdiag.txt
+dump v12b-appdiag
+typefile cmd-worker.txt
+dump v12b-worker
+typefile cmd-salvar.txt
+dump v12b-salvar
+typefile cmd-find.txt
+dump v12b-find
+dump v12b-find2
+typefile cmd-salvar2.txt
+dump v12b-salvar2
+click 580 149
+dump v12b-detalhe
+click 1173 398
+dump v12b-final
+click 200 320
+type poweroff
+key ret

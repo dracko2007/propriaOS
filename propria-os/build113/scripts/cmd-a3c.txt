@@ -1,0 +1,1 @@
+for c in motor desktop apps shell servicos; do printf '%s=' $c; cat /opt/propria/dados/.sistema/componentes/$c/versao.txt; done; ls /opt/propria/dados/.sistema/manifestos/; cat /opt/propria/dados/.sistema/boots-falhos

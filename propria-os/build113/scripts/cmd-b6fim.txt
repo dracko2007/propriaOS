@@ -1,0 +1,1 @@
+cat /tmp/instalador-status.txt; grep -a 'removivel' /tmp/inst-usb.log; efibootmgr > /tmp/efi-depois.txt; diff /tmp/efi-antes.txt /tmp/efi-depois.txt && echo NVRAM-IDENTICO; mkdir -p /mnt/espusb; mount -t vfat /dev/sdb1 /mnt/espusb; find /mnt/espusb/EFI -type f

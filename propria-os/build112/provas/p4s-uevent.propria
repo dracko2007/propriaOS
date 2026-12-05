@@ -1,0 +1,27 @@
+# P4S - captura de uevent com sincronizacao por ARQUIVO
+# (o mostre pode ficar no buffer do stdio; escrita em
+# arquivo pela ponte e imediata). Abre o ouvido, marca
+# pronto e espera o evento com a rede2.
+importar "/opt/propria/modulos/rede2.propria"
+
+seja u = rede2_uevent_abrir()
+seja m = abrir("/tmp/p4-pronto.txt", "escrita")
+escrever_bytes(m, "pronto")
+fechar_fd(m)
+seja ev = rede2_uevent_ler(u, 45000)
+se tamanho(ev) == 0 {
+  mostre "UEVENT nenhum"
+} senao {
+  mostre "UEVENT inicio=" + ev["_inicio"]
+  se tem_chave(ev, "ACTION") {
+    mostre "UEVENT action=" + ev["ACTION"]
+  }
+  se tem_chave(ev, "DEVPATH") {
+    mostre "UEVENT devpath=" + ev["DEVPATH"]
+  }
+  se tem_chave(ev, "SUBSYSTEM") {
+    mostre "UEVENT subsystem=" + ev["SUBSYSTEM"]
+  }
+}
+fechar_fd(u)
+mostre "P4S-FIM"

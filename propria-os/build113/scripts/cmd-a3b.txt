@@ -1,0 +1,1 @@
+ls /opt/propria/dados/.sistema/pendentes/; grep -a 'boot-ok' /opt/propria/dados/.sistema/ota.log | tail -2; grep -c 'bootloader-id' /opt/propria/sistema/instalador/instalar.py; grep -n 'versao' /opt/propria/dados/.sistema/corrente.txt 2>/dev/null | head -2; ls /opt/propria/dados/.sistema/
