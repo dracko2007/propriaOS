@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recuperar Dados - Naoto e Eliza</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 40px;
+            max-width: 600px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        .status {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        .status.warning {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            color: #856404;
+        }
+        .status.success {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            border-left: 4px solid #dc3545;
+            color: #721c24;
+        }
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            margin: 10px 5px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #764ba2;
+        }
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        .controls {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .profile-list {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .profile-item {
+            padding: 10px;
+            margin: 5px 0;
+            background: white;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .profile-name {
+            font-weight: 600;
+            color: #333;
+        }
+        .profile-id {
+            font-size: 12px;
+            color: #999;
+        }
+        .section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        textarea {
+            min-height: 150px;
+            font-family: monospace;
+        }
+        .divider {
+            height: 1px;
+            background: #ddd;
+            margin: 30px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Recuperador de Dados - Naoto & Eliza</h1>
+
+        <div class="status warning">
+            <strong>⚠️ SITUAÇÃO:</strong> Os dados dos alunos Naoto e Eliza foram perdidos do localStorage.
+            <br>Use este painel para recuperar ou restaurar os perfis.
+        </div>
+
+        <!-- Verificar localStorage -->
+        <div class="section">
+            <h3>1️⃣ Verificar Dados Atuais</h3>
+            <button class="btn btn-primary" onclick="checkStorageStatus()">🔍 Verificar localStorage</button>
+            <div id="storage-status"></div>
+        </div>
+
+        <!-- Restaurar padrão com Naoto e Eliza -->
+        <div class="section">
+            <h3>2️⃣ Restaurar Perfis Padrão</h3>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Cria os perfis de Naoto (aluno) e Eliza (aluno) com progresso inicial zerado.
+            </p>
+            <button class="btn btn-success" onclick="restoreDefaultProfiles()">✅ Restaurar Naoto & Eliza</button>
+            <div id="restore-status"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Importar backup -->
+        <div class="section">
+            <h3>3️⃣ Importar Backup JSON</h3>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Se você tem um backup anterior em JSON, cole aqui:
+            </p>
+            <textarea id="backup-json" placeholder='{"shougaku_profiles_v1": {...}, "shougaku_prog_naoto": {...}, ...}'></textarea>
+            <button class="btn btn-primary" onclick="importBackup()">📥 Importar Backup</button>
+            <div id="import-status"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Exportar backup atual -->
+        <div class="section">
+            <h3>4️⃣ Exportar Backup Atual</h3>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Baixe um backup dos dados atuais (para segurança):
+            </p>
+            <button class="btn btn-primary" onclick="exportCurrentBackup()">📤 Exportar Backup</button>
+            <div id="export-status"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Dados em localStorage -->
+        <div class="section">
+            <h3>5️⃣ Perfis Atualmente Salvos</h3>
+            <div id="profiles-list" class="profile-list">
+                <p style="color: #999;">Clique em "Verificar localStorage" para atualizar</p>
+            </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- Ação perigosa: limpar tudo -->
+        <div class="section" style="background: #ffe6e6;">
+            <h3 style="color: #dc3545;">⚠️ OPÇÃO NUCLEAR</h3>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Limpar TUDO (não recomendado sem backup):
+            </p>
+            <button class="btn btn-danger" onclick="if(confirm('Limpar TODOS os dados?')) clearAllData()">🗑️ LIMPAR TUDO</button>
+            <div id="clear-status"></div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="controls">
+            <button class="btn btn-primary" onclick="goBack()">← Voltar ao App</button>
+        </div>
+    </div>
+
+    <script>
+        function log(elementId, msg, type = 'info') {
+            const el = document.getElementById(elementId);
+            const statusClass = type === 'success' ? 'success' : type === 'error' ? 'error' : 'warning';
+            el.innerHTML = `<div class="status ${statusClass}">${msg}</div>`;
+        }
+
+        function checkStorageStatus() {
+            const profiles = localStorage.getItem('shougaku_profiles_v1');
+            let html = '<div class="profile-list">';
+
+            if (!profiles) {
+                log('storage-status', '❌ localStorage VAZIO - Nenhum perfil encontrado!', 'error');
+                html += '<p style="color: #dc3545;">Nenhum perfil salvo</p>';
+            } else {
+                const reg = JSON.parse(profiles);
+                log('storage-status', `✅ Encontrados ${reg.profiles.length} perfil(is)`, 'success');
+                
+                html += '<h4>Perfis:</h4>';
+                reg.profiles.forEach(p => {
+                    html += `<div class="profile-item">
+                        <div>
+                            <div class="profile-name">${p.name}</div>
+                            <div class="profile-id">ID: ${p.id}</div>
+                        </div>
+                        <div style="font-size: 12px; color: #999;">${p.admin ? '👤 Admin' : '👧 Aluno'}</div>
+                    </div>`;
+                });
+            }
+
+            html += '</div>';
+            document.getElementById('profiles-list').innerHTML = html;
+        }
+
+        function restoreDefaultProfiles() {
+            const defaultRegistry = {
+                profiles: [
+                    { id: "naoto", name: "Naoto", color: "#e64980", age: 8 },
+                    { id: "eliza", name: "Eliza", color: "#f59f00", age: 7 },
+                    { id: "admin", name: "Pai&Mãe", admin: true, color: "#1971c2" }
+                ],
+                activeId: "naoto",
+                pinHash: undefined,
+                goals: { naoto: 150, eliza: 150 },
+                autoGoals: { naoto: true, eliza: true }
+            };
+
+            localStorage.setItem('shougaku_profiles_v1', JSON.stringify(defaultRegistry));
+
+            // Inicializar progresso vazio para cada aluno
+            ['naoto', 'eliza'].forEach(id => {
+                const emptyProg = {
+                    xp: 0,
+                    stars: {},
+                    bestTime: {},
+                    mastery: {},
+                    day: {
+                        key: new Date().toISOString().split('T')[0],
+                        xpToday: 0,
+                        frozen: false,
+                        blockedPhone: false,
+                        errorsToday: 0,
+                        minutesToday: 0,
+                        goalMet: false,
+                        ytLeft: 0
+                    },
+                    history: {},
+                    historyStats: {},
+                    log: [],
+                    srs: {}
+                };
+                localStorage.setItem(`shougaku_prog_${id}`, JSON.stringify(emptyProg));
+            });
+
+            log('restore-status', '✅ Perfis restaurados! Naoto e Eliza criados com progresso zerado.', 'success');
+            checkStorageStatus();
+        }
+
+        function importBackup() {
+            const jsonText = document.getElementById('backup-json').value.trim();
+            if (!jsonText) {
+                log('import-status', '❌ Cole o JSON do backup primeiro!', 'error');
+                return;
+            }
+
+            try {
+                const backup = JSON.parse(jsonText);
+                for (const [key, value] of Object.entries(backup)) {
+                    localStorage.setItem(key, JSON.stringify(value));
+                }
+                log('import-status', `✅ Backup importado! ${Object.keys(backup).length} itens restaurados.`, 'success');
+                checkStorageStatus();
+            } catch (e) {
+                log('import-status', `❌ JSON inválido: ${e.message}`, 'error');
+            }
+        }
+
+        function exportCurrentBackup() {
+            const backup = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                backup[key] = localStorage.getItem(key);
+            }
+            const json = JSON.stringify(backup, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `estudos-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            log('export-status', '✅ Backup exportado com sucesso!', 'success');
+        }
+
+        function clearAllData() {
+            localStorage.clear();
+            log('clear-status', '🗑️ Todos os dados foram limpos!', 'error');
+            checkStorageStatus();
+        }
+
+        function goBack() {
+            window.location.href = 'index.html';
+        }
+
+        // Verificar ao carregar
+        window.addEventListener('load', checkStorageStatus);
+    </script>
+</body>
+</html>
