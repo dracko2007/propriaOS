@@ -1,0 +1,4 @@
+conf removido
+linhas desktop:
+5
+CONFSIM4-FIM

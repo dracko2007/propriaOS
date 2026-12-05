@@ -1,0 +1,30 @@
+== CLI direta (como o wrapper da sessao)
+RC=0
+2026-12-02 13:16:14 | desktop | terminal | abrir | 
+2026-12-02 13:18:11 | desktop | bandeja-som | volume-mais |  (repetido ×3)
+2026-12-02 13:19:57 | desktop | bandeja-som | clique | abrir-lista
+== logs de apps/sessao em /tmp/apps
+atualizar.log
+terminal.log
+/tmp/apps/atualizar.log
+== o arquivo da sessao em execucao tem a chamada?
+2
+109:        registrar_log(slug_log(nome_app), "abrir", "")
+158:funcao registrar_log(origem, evento, detalhe) {
+314:        registrar_log("bandeja-wifi", "conectar", wifi_alvo + " " + ip)
+317:        registrar_log("bandeja-wifi", "erro", wifi_alvo)
+404:    registrar_log("bandeja-som", "volume-menos", "")
+410:    registrar_log("bandeja-som", "volume-mais", "")
+416:    registrar_log("bandeja-som", "mudo", "")
+445:        registrar_log("bandeja-usb", "ejetar", dev)
+489:    registrar_log("bandeja-brilho", "brilho-menos", "")
+495:    registrar_log("bandeja-brilho", "brilho-mais", "")
+548:    registrar_log("bandeja-modo", "modo", modo)
+606:        registrar_log("bandeja-" + tipo, "clique", "abrir-lista")
+647:    registrar_log("atualizacao", "popup", versao_nova)
+662:    registrar_log("atualizacao", "nao", "")
+669:    registrar_log("atualizacao", "sim", "")
+733:        registrar_log("energia", nome, "")
+911:    registrar_log("janelas", "focar", id_txt)
+998:        registrar_log("iniciar", "menu", "abrir")
+DIAG4-FIM

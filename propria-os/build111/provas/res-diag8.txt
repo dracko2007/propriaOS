@@ -1,0 +1,15 @@
+== registrar_sessao no arquivo
+169:funcao registrar_sessao(evento, detalhe) {
+1121:mostrar(barra)
+1122:registrar_sessao("inicio", "sessao grafica")
+1123:mostre "desktop encerrado"
+== ultimas 8 linhas do arquivo
+tique()
+atualizar_dispositivos()
+# build106: reaplica o modo de desempenho salvo e pinta a bandeja
+aplicar_desempenho(desempenho_atual)
+atualizar_bandeja()
+mostrar(barra)
+registrar_sessao("inicio", "sessao grafica")
+mostre "desktop encerrado"
+DIAG8-FIM

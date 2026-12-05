@@ -1,0 +1,31 @@
+#!/bin/sh
+# Propria OS: garante o firewall com as regras ATUAIS de
+# /etc/nftables/propria.nft. O servico propria-firewall (runlevel boot)
+# aplica o arquivo da imagem ANTES do sombreamento de componentes
+# (local.d); reaplicar aqui faz valer a versao que veio por OTA no
+# mesmo boot (OTA 9.0.1: troca a porta publica 8081 pela 8443).
+modprobe nf_tables 2>/dev/null; modprobe nf_conntrack 2>/dev/null; modprobe nft_ct 2>/dev/null
+nft delete table inet propria 2>/dev/null
+if nft -f /etc/nftables/propria.nft 2>/dev/null; then
+  echo "Propria OS: firewall aplicado (regras atuais, via local.d)"
+else
+  echo "Propria OS: AVISO - nftables indisponivel, firewall nao aplicado"
+fi
+# build107/S2 (auditoria externa): /proc com hidepid=2 - cada
+# usuario so enxerga os proprios processos. Motivo concreto: a
+# CLI do File Browser v2.32 (unico caminho suportado por ela)
+# recebe a senha de 'users add/update' pela LINHA DE COMANDO,
+# legivel em /proc/<pid>/cmdline durante a chamada; com
+# hidepid=2, so root e o dono do processo leem esse argv.
+# O remount e melhor esforco: se falhar, o boot segue (o
+# residuo fica documentado nas NOTAS-107).
+mount -o remount,hidepid=2 /proc 2>/dev/null \
+  || echo "Propria OS: aviso - nao consegui remontar /proc com hidepid=2"
+# Auditoria da Muse (shell 9.5.3, servicos 9.4.1): reaplica o
+# estado persistido da auditoria (conta 'muse', chave e o portao
+# do Tailscale) a cada boot - o padrao e DESLIGADO (portao
+# fechado). Sem o script (shell antigo), nao faz nada.
+if [ -f /opt/propria/sistema/auditoria.sh ]; then
+  /bin/sh /opt/propria/sistema/auditoria.sh aplicar >/dev/null 2>&1 || true
+  echo "Propria OS: estado da auditoria reaplicado"
+fi

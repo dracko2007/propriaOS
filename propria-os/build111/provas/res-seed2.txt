@@ -1,0 +1,10 @@
+== atualizar.conf
+repositorio=http://10.0.2.2:8899
+== fixtures de dias
+total 12
+-rw-r--r--    1 root     root           285 Dec  2 12:52 2026-11-28.log
+-rw-r--r--    1 root     root           123 Dec  2 12:52 2026-11-29.log
+-rw-r--r--    1 root     root           147 Dec  2 12:52 2026-12-01.log
+== fixture secdb
+2026-12-02 12:52:44
+SEED2-FIM

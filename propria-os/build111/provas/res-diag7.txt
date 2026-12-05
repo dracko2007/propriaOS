@@ -1,0 +1,19 @@
+== linhas com Erro/erro (sem ALSA/amixer)
+	(WW) warning, (EE) error, (NI) not implemented, (??) unknown.
+== primeiras 15 linhas do log da sessao
+
+
+X.Org X Server 1.21.1.16
+X Protocol Version 11, Revision 0
+Current Operating System: Linux propriaos 6.12.114-0-lts #1-Alpine SMP PREEMPT_DYNAMIC 2026-10-21 12:19:03 x86_64
+Kernel command line: BOOT_IMAGE=/boot/vmlinuz-lts root=UUID=a7027b7f-1257-4200-a62d-be95df25edab rootfstype=ext4 rootflags=rw quiet console=tty1 console=ttyS0,115200
+ 
+Current version of pixman: 0.43.4
+	Before reporting problems, check http://wiki.x.org
+	to make sure that you have the latest version.
+Markers: (--) probed, (**) from config file, (==) default setting,
+	(++) from command line, (!!) notice, (II) informational,
+	(WW) warning, (EE) error, (NI) not implemented, (??) unknown.
+(==) Log file: "/var/log/Xorg.0.log", Time: Wed Dec  2 13:13:12 2026
+(==) Using system config directory "/usr/share/X11/xorg.conf.d"
+DIAG7-FIM

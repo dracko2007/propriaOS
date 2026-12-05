@@ -1,0 +1,59 @@
+== versoes no registro
+motor=9.6
+desktop=9.4.1
+apps=9.3.6
+shell=9.5.7
+servicos=9.4.6
+== boots-falhos
+0== aguardando-boot-ok existe?
+ls: /opt/propria/dados/.sistema/aguardando-boot-ok: No such file or directory
+== diretorio de logs
+total 20
+-rw-r--r--    1 root     root           285 Dec  2 12:52 2026-11-28.log
+-rw-r--r--    1 root     root           123 Dec  2 12:52 2026-11-29.log
+-rw-r--r--    1 root     root           147 Dec  2 12:52 2026-12-01.log
+-rw-r--r--    1 root     root          2306 Dec  2 13:16 2026-12-02.log
+-rw-r--r--    1 root     root           851 Dec  2 13:12 resumo-2026-11.md
+== eventos verificar
+INTEGRA 24
+== ancoras logs-dia
+20|2026-12-02 13:12:47|logs-dia 2026-11-28 sha256=c271963e20519111d1632dd709ce6d490e0eaa1b0568a96180291592dea55407|8e98a8ef3dbb8a332121ad4545f2e3f51b263ae242334feee51ba425255f3f0f|271d4d006f922c549f11c245dea274fa508e348d27732b8e2d435e6ef5619322
+21|2026-12-02 13:12:48|logs-dia 2026-11-29 sha256=f4eb8378efecb1e393de4cbc96fd703a905d2b1a10e3aff0df322b49da3bcab6|271d4d006f922c549f11c245dea274fa508e348d27732b8e2d435e6ef5619322|f2c60cce0ec40102c5fd60aa666690283070f03248c824f553252afbb33079bd
+22|2026-12-02 13:12:48|logs-dia 2026-12-01 sha256=89fd54668e669f68304ad1b3a3b2155c484783daaf2d895713c08af2e52d5cf4|f2c60cce0ec40102c5fd60aa666690283070f03248c824f553252afbb33079bd|1e1deba3118b6d4a6cf1ae4a25fa348df8d9f3c019017edd09e7935aaa143061
+== grep do segredo nos logs (nao pode achar)
+grep-rc=1
+== ota.log (cauda)
+2026-12-02 13:12:27 expansao: kernel avisado via BLKPG (/dev/sda particao 3 -> ultimo setor 16777182)
+2026-12-02 13:12:27 expansao: resize2fs /dev/sda3 -> rc=0 resize2fs 1.47.1 (20-May-2024)
+The filesystem is already 523771 (4k) blocks long.  Nothing to do!
+== log do dia (inteiro)
+2026-12-02 13:12:45 | sessao | sistema | boot | 
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-pacotes-instalados: nextcloud28
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | atualizacao-baixada: [desktop 9.4.2, servicos 9.4.7, shell 9.5.8]
+2026-12-02 13:12:45 | sistema | atualizar | aplicada | 2026-12-02 13:12:16 atualizacao aplicada (desktop 9.4.2, servicos 9.4.7, shell 9.5.8); aguardando boot-ok do s
+2026-12-02 13:12:45 | seguranca | ssh | login-recusado | tentativa recusada (repetido ×8)
+2026-12-02 13:13:22 | sessao | console | inicio | shell do Propria OS (repetido ×2)
+2026-12-02 13:14:43 | shell | console | comando | versao (ok)
+2026-12-02 13:15:04 | shell | console | comando | agora (ok) (repetido ×3)
+2026-12-02 13:15:09 | shell | console | comando | eco (ok)
+2026-12-02 13:15:15 | shell | console | comando | logs hoje (ok)
+2026-12-02 13:15:41 | shell | console | comando | logs seguranca (ok)
+2026-12-02 13:15:51 | shell | console | comando | logs (ok)
+2026-12-02 13:16:08 | desktop | iniciar | menu | abrir
+2026-12-02 13:16:14 | desktop | terminal | abrir | 
+ESTADO4-FIM

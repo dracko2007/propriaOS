@@ -1,0 +1,11 @@
+== verif.log (cauda)
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> Atualizacao disponivel: manifesto 10 (desktop: 9.4.1 -> 9.4.2; servicos: 9.4.6 -> 9.4.7; shell: 9.5.7 -> 9.5.8)
+propria> Ate logo!
+== atualizacao-disponivel.txt
+versao=10
+componentes=desktop: 9.4.1 -> 9.4.2; servicos: 9.4.6 -> 9.4.7; shell: 9.5.7 -> 9.5.8
+em=2026-12-02 12:53:16
+VERIFICAR2-FIM

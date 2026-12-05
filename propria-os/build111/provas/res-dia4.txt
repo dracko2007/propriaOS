@@ -1,0 +1,27 @@
+== log do dia (ultimas 25 linhas)
+2026-12-02 13:12:45 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:12:45 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:12:45 | sessao | eventos | registro | atualizacao-baixada: [desktop 9.4.2, servicos 9.4.7, shell 9.5.8]
+2026-12-02 13:12:45 | sistema | atualizar | aplicada | 2026-12-02 13:12:16 atualizacao aplicada (desktop 9.4.2, servicos 9.4.7, shell 9.5.8); aguardando boot-ok do s
+2026-12-02 13:12:45 | seguranca | ssh | login-recusado | tentativa recusada (repetido ×8)
+2026-12-02 13:13:22 | sessao | console | inicio | shell do Propria OS (repetido ×2)
+2026-12-02 13:14:43 | shell | console | comando | versao (ok)
+2026-12-02 13:15:04 | shell | console | comando | agora (ok) (repetido ×3)
+2026-12-02 13:15:09 | shell | console | comando | eco (ok)
+2026-12-02 13:15:15 | shell | console | comando | logs hoje (ok)
+2026-12-02 13:15:41 | shell | console | comando | logs seguranca (ok)
+2026-12-02 13:15:51 | shell | console | comando | logs (ok)
+2026-12-02 13:16:08 | desktop | iniciar | menu | abrir
+2026-12-02 13:16:14 | desktop | terminal | abrir | 
+2026-12-02 13:18:11 | desktop | bandeja-som | volume-mais |  (repetido ×3)
+2026-12-02 13:19:57 | desktop | bandeja-som | clique | abrir-lista
+2026-12-02 13:23:32 | desktop | bandeja-modo | modo | eco
+2026-12-02 13:25:51 | desktop | bandeja-som | volume-mais | 
+2026-12-02 13:26:31 | sessao | eventos | registro | backup-sem-disco
+2026-12-02 13:26:31 | sessao | eventos | registro | servidor-rdp-ativo: porta 3389
+2026-12-02 13:26:31 | sessao | eventos | registro | servidor-nextcloud-ativo: porta 8083
+2026-12-02 13:26:34 | sistema | atualizar | logs-apagados | atualizacao-para-desktop 9.4.2, servicos 9.4.7, shell 9.5.8
+2026-12-02 13:27:22 | seguranca | ssh | login-recusado | usuario nas de 10.0.2.2:39260
+2026-12-02 13:27:22 | seguranca | ssh | login-recusado | tentativa recusada
+DIA4-FIM

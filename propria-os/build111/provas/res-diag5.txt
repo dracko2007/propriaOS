@@ -1,0 +1,38 @@
+== processo da sessao
+ 2689 root      0:03 pcmanfm --desktop
+ 2691 root      0:02 ./propria-c apps/desktop_sessao.propria
+PID=2691
+l-wx------    1 root     root            64 Dec  2 13:21 /proc/2691/fd/1 -> /var/log/desktop.log
+l-wx------    1 root     root            64 Dec  2 13:21 /proc/2691/fd/2 -> /var/log/desktop.log
+== corpo de ao_bandeja_abrir no arquivo em execucao
+funcao ao_bandeja_abrir(tipo) {
+    se pop_jan != 0 e pop_tipo == tipo {
+        fechar_bandeja()
+        retorne 0
+    }
+    fechar_menu()
+    fechar_janelas()
+    fechar_conf()
+    fechar_bandeja()
+    se tipo == "wifi" {
+        abrir_pop_wifi()
+    }
+    se tipo == "som" {
+        abrir_pop_som()
+    }
+    se tipo == "usb" {
+        abrir_pop_usb()
+    }
+    se tipo == "brilho" {
+        abrir_pop_brilho()
+    }
+    se tipo == "modo" {
+        abrir_pop_modo()
+    }
+    se pop_jan != 0 {
+        # o exemplo da SPEC: desktop | bandeja-wifi | clique |
+        # abrir-lista - origem bandeja-<tipo>, evento clique
+        registrar_log("bandeja-" + tipo, "clique", "abrir-lista")
+    }
+}
+DIAG5-FIM

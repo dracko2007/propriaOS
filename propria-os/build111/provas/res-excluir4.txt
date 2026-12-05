@@ -1,0 +1,14 @@
+== antes
+2026-12-02.log
+resumo-2026-11.md
+resumo-parcial-2026-12.md
+== depois
+2026-12-02.log
+resumo-2026-11.md
+resumo-parcial-2026-12.md
+== logs-apagados no dia
+2026-12-02 13:26:34 | sistema | atualizar | logs-apagados | atualizacao-para-desktop 9.4.2, servicos 9.4.7, shell 9.5.8
+== corrente
+INTEGRA 25
+25|2026-12-02 13:26:34|logs-apagados: atualizacao-para-desktop 9.4.2, servicos 9.4.7, shell 9.5.8 (3 arquivos diarios)|16cf30962066fd4f36d1d45c046f131af63cf7f5757dce65c67ca8243a34c6ca|dd3ffb9bccb683d7937688eed301bf450cae76cc467f8b4f045ada9ed8ab2efa
+EXCLUIR4-FIM

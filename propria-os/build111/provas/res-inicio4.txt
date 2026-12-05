@@ -1,0 +1,3 @@
+== linhas 'inicio' de hoje
+2026-12-02 13:13:22 | sessao | console | inicio | shell do Propria OS (repetido ×2)
+INICIO4-FIM

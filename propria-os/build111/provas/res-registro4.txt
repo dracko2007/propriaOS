@@ -1,0 +1,8 @@
+== dados/.sistema/componentes
+motor=(sem)
+desktop=9.4.2
+apps=(sem)
+shell=9.5.8
+servicos=9.4.7
+== historico de manifestos
+REGISTRO4-FIM

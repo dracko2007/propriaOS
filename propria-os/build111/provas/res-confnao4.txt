@@ -1,0 +1,5 @@
+conf gravado:
+registrar_desktop = nao
+linhas desktop:
+5
+CONFNAO4-FIM

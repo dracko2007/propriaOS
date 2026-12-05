@@ -1,0 +1,29 @@
+== /tmp/apps/atualizar.log
+==============================================
+   Propria OS 9.1.3
+   Ambiente: Propria UX
+   Kernel Linux + linguagem Propria
+   Digite 'ajuda' para ver os comandos.
+==============================================
+propria> Verificando atualizacoes...
+Assinatura do manifesto verificada.
+Corrente de manifestos: este manifesto ancora o historico local.
+Componente desktop: 9.4.1 -> 9.4.2 (baixando)
+Componente servicos: 9.4.6 -> 9.4.7 (baixando)
+Componente shell: 9.5.7 -> 9.5.8 (baixando)
+Atualizacao baixada; sera aplicada no proximo boot:
+  - desktop 9.4.2
+  - servicos 9.4.7
+  - shell 9.5.8
+--- Vigilancia de seguranca (secdb do Alpine) ---
+Fonte do secdb: cache 2026-12-02 12:52:44
+AVISO DE SEGURANCA: busybox instalado=1.37.0-r14 corrigido=999.0 cves=CVE-2026-0001
+Total: 1 aviso(s) de seguranca - SO AVISO: nada sera instalado sozinho.
+propria> Ate logo!
+== pendentes
+total 253964
+-rw-r--r--    1 root     root         19788 Dec  2 13:07 desktop-9.4.2.tar.gz
+-rw-r--r--    1 root     root           216 Dec  2 13:07 pendentes.json
+-rw-r--r--    1 root     root     258933461 Dec  2 13:07 servicos-9.4.7.tar.gz
+-rw-r--r--    1 root     root       1092133 Dec  2 13:07 shell-9.5.8.tar.gz
+{"componentes": {"desktop": {"arquivo": "desktop-9.4.2.tar.gz", "versao": "9.4.2"}, "servicos": {"arquivo": "servicos-9.4.7.tar.gz", "versao": "9.4.7"}, "shell": {"arquivo": "shell-9.5.8.tar.gz", "versao": "9.5.8"}}}ESTADO3-FIM
