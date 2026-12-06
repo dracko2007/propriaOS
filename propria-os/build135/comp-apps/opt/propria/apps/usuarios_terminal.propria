@@ -1,0 +1,386 @@
+# Usuarios Propria Terminal - Propria UX (build120, pedido do
+# dono): a tela grafica da edicao Server para criar/remover os
+# usuarios do TERMINAL (os que entram por xrdp/SSH) e decidir,
+# usuario a usuario, QUAIS aplicativos cada um pode abrir -
+# com imposicao de verdade, nao so cosmetica:
+#
+#   - Por baixo, quem cria/remove e o MESMO usuarios.py da
+#     shell (Etapa 8): adduser + senha + pasta em
+#     dados/usuarios/<nome> + Samba/File Browser + espelho
+#     para o boot recriar. A senha viaja por arquivo 0600
+#     temporario (padrao S2-TOCTOU), nunca em argumento.
+#   - O CHECKLIST grava dados/.config/acesso-usuarios.txt
+#     (linhas "nome=App1|App2|..."). A SESSAO
+#     (desktop_sessao.propria) le esse arquivo na subida:
+#     usuario COM entrada so ve no menu/Programas e so abre
+#     pelo escolher() os apps marcados; usuario SEM entrada
+#     nao tem restricao (os criados pela shell antes deste
+#     app). O root (o dono, na console) nunca e restrito.
+#   - Apps de ADMINISTRACAO (Configuracoes, Central de apps,
+#     Atualizador e este app) nao entram no checklist: sao do
+#     dono e nao aparecem para usuario restrito de jeito
+#     nenhum (declarado nas notas da build120).
+#   - build122 (item 5, pedido do dono): NAS NAO E O PAINEL.
+#     Ate a build120 o checklist tinha "Painel do NAS" - e
+#     marcar NAS liberava o painel de ADMINISTRACAO inteiro
+#     (File Browser). Agora o item concedivel e "Arquivos do
+#     NAS" (o CONTEUDO: arquivos compartilhados e midia,
+#     somente leitura); o "Painel do NAS" virou app de
+#     administracao na sessao (app_admin) e NAO entra no
+#     checklist - entradas antigas com "Painel do NAS" no
+#     acesso-usuarios.txt ficam inertes, porque a sessao barra
+#     o painel para nao-root ANTES de olhar a lista.
+#   - Redefinir senha: sistema/usuarios-acesso.sh (chpasswd +
+#     sincroniza o espelho usuarios.shadow; Samba junto;
+#     File Browser/Nextcloud ficam com a senha da criacao -
+#     parcial declarado).
+#
+# Este app NAO aparece no menu de usuario restrito (a sessao
+# so o mostra para o dono) - ele mora no componente apps, mas
+# quem o lanca e o menu do root.
+
+# ---------- constantes ----------
+seja APPS = ["Terminal", "Firefox", "Arquivos", "Fotos e Vídeos", "Tarefas de Matemática", "Torrent", "Arquivos do NAS", "Compartilhar", "VPN", "Monitor", "Gestor de arquivos", "Saúde", "Captura de Tela", "Dispositivos", "Calculadora", "Bloco de Notas", "IA Propria"]
+seja ARQ_ACESSOS = "dados/.config/acesso-usuarios.txt"
+seja TMP_SENHA = "/opt/propria/dados/.sistema/.tmp-senha-usuarios"
+
+# ---------- estado ----------
+seja sair = falso
+seja destino = ""
+seja jan = 0
+seja usuarios = []
+seja acessos = {}
+seja usuario_sel = ""
+seja modo_novo = falso
+seja tem_entrada = falso
+seja marcados = []
+seja nome_ed = ""
+seja senha_ed = ""
+seja campo_nome = 0
+seja campo_senha = 0
+seja status_msg = ""
+seja confirmar_remocao = falso
+
+funcao ir_para(nome) {
+    destino = nome
+    fechar(jan)
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao tem(lista_x, item) {
+    para v em lista_x {
+        se v == item {
+            retorne verdadeiro
+        }
+    }
+    retorne falso
+}
+
+# ---------- leitura/escrita ----------
+funcao ler_usuarios() {
+    usuarios = []
+    tentar {
+        para l em linhas(carregar("dados/.config/usuarios-lista.txt")) {
+            seja n = aparar(l)
+            se n != "" {
+                adicionar(usuarios, n)
+            }
+        }
+    } erro {}
+}
+
+funcao ler_acessos() {
+    acessos = {}
+    tentar {
+        para l em linhas(carregar(ARQ_ACESSOS)) {
+            seja par = dividir(l, "=")
+            se tamanho(par) == 2 {
+                seja lista_apps = []
+                se aparar(par[1]) != "" {
+                    para a em dividir(par[1], "|") {
+                        adicionar(lista_apps, aparar(a))
+                    }
+                }
+                acessos[aparar(par[0])] = lista_apps
+            }
+        }
+    } erro {}
+}
+
+funcao salvar_acessos() {
+    seja txt = ""
+    para nome em chaves(acessos) {
+        seja linha_txt = nome + "="
+        seja primeiro = verdadeiro
+        para a em acessos[nome] {
+            se primeiro {
+                linha_txt = linha_txt + a
+                primeiro = falso
+            } senao {
+                linha_txt = linha_txt + "|" + a
+            }
+        }
+        txt = txt + linha_txt + "\n"
+    }
+    salvar(ARQ_ACESSOS, txt)
+}
+
+funcao carregar_marcados() {
+    marcados = []
+    tem_entrada = falso
+    se usuario_sel != "" e contem(chaves(acessos), usuario_sel) {
+        tem_entrada = verdadeiro
+        para a em acessos[usuario_sel] {
+            adicionar(marcados, a)
+        }
+    } senao {
+        # Sem entrada = sem restricao: mostra tudo marcado.
+        para a em APPS {
+            adicionar(marcados, a)
+        }
+    }
+}
+
+# ---------- acoes ----------
+funcao capturar_campos() {
+    se modo_novo {
+        nome_ed = aparar(valor(campo_nome))
+        senha_ed = valor(campo_senha)
+    } senao {
+        # Sem usuario escolhido nao ha campo de senha na tela.
+        se usuario_sel != "" {
+            senha_ed = valor(campo_senha)
+        }
+    }
+}
+
+funcao ao_selecionar_usuario(item) {
+    capturar_campos()
+    usuario_sel = item
+    modo_novo = falso
+    nome_ed = ""
+    senha_ed = ""
+    confirmar_remocao = falso
+    carregar_marcados()
+    status_msg = ""
+    ir_para("principal")
+}
+
+funcao ao_novo() {
+    usuario_sel = ""
+    modo_novo = verdadeiro
+    nome_ed = ""
+    senha_ed = ""
+    confirmar_remocao = falso
+    marcados = []
+    para a em APPS {
+        adicionar(marcados, a)
+    }
+    tem_entrada = falso
+    status_msg = "Novo usuário: tudo marcado - desmarque o que ele NÃO pode abrir."
+    ir_para("principal")
+}
+
+funcao ao_alternar(nome_app) {
+    capturar_campos()
+    se tem(marcados, nome_app) {
+        seja nova = []
+        para a em marcados {
+            se a != nome_app {
+                adicionar(nova, a)
+            }
+        }
+        marcados = nova
+    } senao {
+        adicionar(marcados, nome_app)
+    }
+    ir_para("principal")
+}
+
+funcao escrever_senha_tmp(senha) {
+    executar_cmd(["install", "-m", "600", "/dev/null", TMP_SENHA])
+    salvar("dados/.sistema/.tmp-senha-usuarios", senha)
+}
+
+funcao ao_criar() {
+    capturar_campos()
+    se nome_ed == "" {
+        status_msg = "Digite o nome do usuário (minúsculas, sem espaços)."
+        ir_para("principal")
+        retorne 0
+    }
+    se tamanho(senha_ed) < 4 {
+        status_msg = "A senha precisa de ao menos 4 caracteres."
+        ir_para("principal")
+        retorne 0
+    }
+    escrever_senha_tmp(senha_ed)
+    seja saida = aparar(executar_cmd(["python3", "/opt/propria/sistema/usuarios.py", "criar", nome_ed, TMP_SENHA]))
+    # O usuarios.py confirma com "USUARIO-CRIADO: <nome>" (e a
+    # remocao com "USUARIO-REMOVIDO:") - NAO com "OK": o aceite
+    # da build120 pegou a primeira versao deste app tratando a
+    # criacao como falha e NAO salvando os acessos por isso.
+    se comeca_com(saida, "USUARIO-CRIADO") {
+        acessos[nome_ed] = marcados
+        salvar_acessos()
+        status_msg = "Usuário '" + nome_ed + "' criado (sistema, Samba, painel). Acessos salvos do checklist."
+        usuario_sel = nome_ed
+        modo_novo = falso
+        nome_ed = ""
+        senha_ed = ""
+        tem_entrada = verdadeiro
+    } senao {
+        status_msg = saida
+    }
+    ir_para("principal")
+}
+
+funcao ao_salvar_acessos() {
+    capturar_campos()
+    acessos[usuario_sel] = marcados
+    salvar_acessos()
+    tem_entrada = verdadeiro
+    status_msg = "Acessos de " + usuario_sel + " salvos: " + texto(tamanho(marcados)) + " app(s). Vale na próxima entrada dele."
+    ir_para("principal")
+}
+
+funcao ao_redefinir_senha() {
+    capturar_campos()
+    se senha_ed == "" {
+        status_msg = "Digite a nova senha no campo Senha e clique de novo."
+        ir_para("principal")
+        retorne 0
+    }
+    se tamanho(senha_ed) < 4 {
+        status_msg = "A senha precisa de ao menos 4 caracteres."
+        ir_para("principal")
+        retorne 0
+    }
+    escrever_senha_tmp(senha_ed)
+    seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/usuarios-acesso.sh", "senha", usuario_sel, TMP_SENHA]))
+    senha_ed = ""
+    status_msg = saida
+    ir_para("principal")
+}
+
+funcao ao_remover() {
+    se nao confirmar_remocao {
+        confirmar_remocao = verdadeiro
+        status_msg = "Remover " + usuario_sel + "? A pasta dele FICA guardada. Clique em Remover de novo para confirmar."
+        ir_para("principal")
+        retorne 0
+    }
+    seja saida = aparar(executar_cmd(["python3", "/opt/propria/sistema/usuarios.py", "remover", usuario_sel]))
+    se comeca_com(saida, "USUARIO-REMOVIDO") {
+        # Tira tambem a entrada de acessos (reconstruindo o dicio).
+        seja novo_acessos = {}
+        para n em chaves(acessos) {
+            se n != usuario_sel {
+                novo_acessos[n] = acessos[n]
+            }
+        }
+        acessos = novo_acessos
+        salvar_acessos()
+        status_msg = saida
+        usuario_sel = ""
+        confirmar_remocao = falso
+        marcados = []
+    } senao {
+        status_msg = saida
+        confirmar_remocao = falso
+    }
+    ir_para("principal")
+}
+
+# ---------- tela ----------
+funcao linha_check(y, nome_app) {
+    se tem(marcados, nome_app) {
+        rotulo(jan, "[X]  " + nome_app, 258, y + 3)
+    } senao {
+        rotulo(jan, "[ ]  " + nome_app, 258, y + 3)
+    }
+    area_clique(jan, 250, y, 430, 24, ao_alternar, nome_app)
+}
+
+funcao montar_principal() {
+    ler_usuarios()
+    jan = janela("Usuários Propria Terminal", 700, 600)
+    posicao(jan, 333, 70)
+    rotulo(jan, "Usuários Propria Terminal", 20, 12)
+    rotulo(jan, "Quem entra pelo terminal (xrdp/SSH) e o que cada um pode abrir.", 20, 36)
+    # Coluna da esquerda: a lista de usuarios.
+    rotulo(jan, "USUÁRIOS", 20, 66)
+    seja nomes_lista = usuarios
+    se tamanho(nomes_lista) == 0 {
+        nomes_lista = ["(nenhum usuário ainda)"]
+    }
+    lista(jan, nomes_lista, 20, 90, 210, 300, ao_selecionar_usuario)
+    botao(jan, "Novo usuário", 20, 404, ao_novo)
+    rotulo(jan, "O dono (root, nesta console)", 20, 448)
+    rotulo(jan, "nunca tem restrição.", 20, 468)
+    # Coluna da direita: o editor.
+    se modo_novo {
+        rotulo(jan, "Nome do novo usuário:", 250, 66)
+        campo_nome = campo(jan, 250, 88, 200)
+        mudar_texto(campo_nome, nome_ed)
+        rotulo(jan, "Senha:", 470, 66)
+        campo_senha = campo(jan, 470, 88, 200)
+        mudar_texto(campo_senha, senha_ed)
+    } senao {
+        se usuario_sel != "" {
+            rotulo(jan, "Usuário: " + usuario_sel, 250, 66)
+            rotulo(jan, "Nova senha:", 250, 88)
+            campo_senha = campo(jan, 470, 84, 200)
+            mudar_texto(campo_senha, senha_ed)
+        } senao {
+            rotulo(jan, "Escolha um usuário na lista ou clique em Novo usuário.", 250, 66)
+        }
+    }
+    se modo_novo ou usuario_sel != "" {
+        rotulo(jan, "ACESSO AOS APLICATIVOS (só abre o marcado):", 250, 122)
+        se nao tem_entrada e nao modo_novo {
+            rotulo(jan, "Hoje: SEM restrição (sem entrada salva). Salvar acessos cria a restrição.", 250, 142)
+        }
+        seja y = 148
+        se nao tem_entrada e nao modo_novo {
+            y = 168
+        }
+        para nome_app em APPS {
+            linha_check(y, nome_app)
+            y = y + 24
+        }
+        # Botoes de acao.
+        se modo_novo {
+            botao(jan, "Criar usuário", 250, 522, ao_criar)
+        } senao {
+            botao(jan, "Salvar acessos", 250, 522, ao_salvar_acessos)
+            botao(jan, "Redefinir senha", 400, 522, ao_redefinir_senha)
+            se confirmar_remocao {
+                botao(jan, "Remover (confirmar)", 545, 522, ao_remover)
+            } senao {
+                botao(jan, "Remover", 545, 522, ao_remover)
+            }
+        }
+    }
+    se status_msg != "" {
+        rotulo(jan, status_msg, 20, 562)
+    }
+    botao(jan, "Fechar", 20, 522, ao_fechar_app)
+}
+
+# ---------- fluxo principal ----------
+ler_acessos()
+enquanto nao sair {
+    montar_principal()
+    mostrar(jan)
+    se destino != "" {
+        destino = ""
+    } senao {
+        sair = verdadeiro
+    }
+}
+mostre "usuarios terminal encerrado"

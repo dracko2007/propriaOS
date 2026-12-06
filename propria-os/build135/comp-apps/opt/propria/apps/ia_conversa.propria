@@ -1,0 +1,3662 @@
+# IA Propria - conversa com o bonequinho (build122, item 6 da
+# rodada do dono; build123: zero jargao, Tentar de novo e os
+# tres estados do modelo; build124: baloes, clipboard e
+# gestao de modelos; build125: a rodada da TELA da conversa).
+#
+# build125 - FRENTE 1 (a tela da conversa, foto do dono com a
+# janela MAXIMIZADA e uma resposta longa de codigo):
+#   - NADA MAIS CORTA NEM SOBREPOE: a area de mensagens e uma
+#     JANELA DE VISAO com altura fixa no layout - cabecalho
+#     em cima, linha de status, campo e fileira de botoes
+#     embaixo, e a conversa mora SO no miolo. Balao que sai
+#     da visao e RECORTADO na borda (o cartao e desenhado
+#     preso ao retangulo da visao), em qualquer tamanho de
+#     janela;
+#   - ROLAGEM DE VERDADE: visao linha a linha com barra de
+#     rolagem (trilho + polegar proporcionais), roda do mouse
+#     (a area de clique recebe a roda), arrasto no trilho e o
+#     atalho "▼ fim". Acabou o botao "▲ Mais antigas": era
+#     paginacao de mensagens inteiras, nao rolagem;
+#   - a quebra de linha agora e MEDIDA (medir_texto do motor
+#     9.10, a mesma medida do desenho): linha de codigo nao
+#     estoura mais o balao na horizontal;
+#   - COPIAR NAO DESMAXIMIZA MAIS: copiar nao remonta a
+#     janela (o aviso vai por mudar_texto no rotulo de
+#     status, que ja existe na tela) e, nas remontagens que
+#     restam, o estado maximizado e guardado (o ajudante le
+#     o _NET_WM_STATE) e RESTAURADO na janela nova pelo
+#     ajudante (mensagem EWMH ao gerenciador);
+#   - SELECAO COM O MOUSE (o pedido central do dono):
+#     arrastar com o botao esquerdo sobre o texto marca o
+#     trecho POR CARACTERE - o motor 9.10 expoe o gesto
+#     (clique_tipo/x/y na area de clique) e a medida real do
+#     texto; durante o arrasto, o ajudante desenha a banda
+#     elastica (XOR) sem o app remontar; ao soltar, o trecho
+#     fica destacado e o botao "Copiar selecao" copia SO ele
+#     (com o arquivo IA-selecao.txt de reserva, como os
+#     outros copiares).
+#
+# build125 - FRENTE 3 (memoria da conversa, lado do app):
+#   - antes de cada pergunta, o app grava as trocas
+#     anteriores em historico-conversa.json; o ia.py le (e
+#     consome) e o modelo responde COM a memoria - "sim"
+#     depois de "Quer que eu calcule?" continua o assunto
+#     em vez de recomecar com "Oi!". Fechar/reabrir zera
+#     (o historico vive nas variaveis da sessao);
+#   - botao "Nova conversa": zera na hora, sem fechar;
+#   - a exibicao limpa o markdown cru da resposta (os **
+#     que apareciam no balao): some o ** de negrito (so
+#     quando ha o par), a cerca de codigo e o # de titulo;
+#     o texto guardado e o historico seguem com o original.
+#
+# build125 - FRENTE 4 (modelos Gemma na lista): as sugestoes
+# ganham os modelos do Google - ver o comentario da lista.
+#
+# build130 - a BIBLIOTECA e o MODO AGENTE (o desenho do
+# dono: a LLM e o cerebro, o ia.py e o ANALISTA que le
+# antes, e o vault em dados/Notas e a SECRETARIA):
+#   - botao "Biblioteca" na conversa: o MAPA das notas do
+#     vault (titulo, tags e as ligacoes [[...]]), navegavel
+#     de nota em nota - tudo vindo do 'ia.py biblioteca',
+#     SEM modelo nenhum (o leitor existe sozinho);
+#   - as respostas passam a citar as notas pelo TITULO e o
+#     contexto ganha os trechos das notas LIGADAS as
+#     acertadas (a expansao por links mora no ia.py);
+#   - botao "Guardar resposta": a ultima resposta vira
+#     nota nova no vault - a tela propoe titulo (a ultima
+#     pergunta) e os links das notas citadas, e SO grava
+#     com o toque em Guardar;
+#   - "Resumir esta nota" na Biblioteca: o resumo roda
+#     destacado (o padrao nohup + .fim da casa), a proposta
+#     aparece inteira e so entra com o toque em Aplicar -
+#     nota marcada <!-- nao-editar --> ganha a nota-filha
+#     "Resumo de ..." em vez de ser tocada.
+#
+# build134 (apps 9.3.33, frentes A1 do ESCOPO-134 itens 4-5):
+#   - A1-a EXCLUIR MODELO: na tela Modelos, [Excluir o
+#     selecionado] para o modelo da prateleira, com a
+#     confirmacao de dois toques da casa (o botao vira
+#     "Confirmar exclusão?"); confirmado, apaga o .gguf, o
+#     .info dele e um .tmp irmao. Se era o ATIVO, o symlink
+#     modelo.gguf e o modelo-info.txt saem junto e a
+#     deteccao cai no caminho de sempre do ativo ausente
+#     (fase sem-modelo) - nada aponta para arquivo morto.
+#   - A1-b ESPERADO x EM DISCO: a linha de cada modelo (na
+#     prateleira e no catalogo) mostra o tamanho esperado
+#     (SUGESTOES) e o tamanho em disco (o getsize que o
+#     ia.py ja devolve no ler_modelos); divergindo, a linha
+#     ganha "tamanho diferente do esperado".
+#   - A1-c BANNER QUE NAO APAGAVA: no tique, um turno SEM a
+#     marca de queda e SEM a de fallback e uma resposta
+#     REAL - ela limpa servidor_falhou/falha_linhas antes
+#     da remontagem. O banner de uma falha anterior nao
+#     convive mais com a resposta gerada e o tok/s.
+#
+# build135 (apps 9.3.34, FRENTE F2 - o seletor de motor e a
+# tela da chave; decisao do dono: a NUVEM e o motor primario):
+#   - SELETOR Local/Nuvem junto do "Modelo ativo:": a escolha
+#     grava na hora em provedor-atual.txt e persiste; padrao
+#     ao abrir = Nuvem quando ha chave configurada (a escolha
+#     gravada do dono manda); sem chave, o botao mostra
+#     "Nuvem (não configurada)", o toque so explica numa
+#     linha e o efetivo e o Local;
+#   - TELA DA NUVEM (botao [Configurar a nuvem] na conversa e
+#     na tela Modelos): estado, campo da chave WRITE-ONLY (o
+#     motor 9.17 nao tem campo com mascara - a chave salva
+#     NUNCA e reexibida; salvar grava a chave num temporario
+#     e o ia.py a move para a conf 600 apagando o arquivo),
+#     campo do modelo, [Testar conexão] (nuvem-teste.txt) e
+#     [Apagar chave] (o seletor volta para Local);
+#   - SELO DE ORIGEM por turno (resposta-origem.txt): nuvem
+#     ganha a linha "☁ Nuvem (Gemini)"; local nao ganha selo,
+#     EXCETO quando a nuvem caiu neste turno (motivo nuvem-*):
+#     a faixa mostra o motivo + "quem respondeu foi o local";
+#   - MEDIDOR: uso da nuvem vem com janela=0 - sem divisao
+#     por zero e sem % falsa: tokens + taxa + "(nuvem)";
+#   - ACORDAR: com o efetivo na nuvem, o servidor local NAO
+#     acorda ao abrir (sao ~5 GB); quem acorda a reserva numa
+#     queda no meio do turno e o proprio ia.py;
+#   - BIBLIOTECA: o selo da nota marcada mostra o provedor
+#     quando o 6o campo e ia-nuvem/ia-local.
+#
+# build124 - o que continua valendo:
+#   - mensagens em BALOES por autor com nome (dono a direita,
+#     verde; IA a esquerda, azul);
+#   - COPIAR conversa/resposta na area de transferencia
+#     (ajudante ia_janela.py) + arquivos IA-conversa.txt /
+#     IA-resposta.txt nos arquivos do dono;
+#   - REDIMENSIONAR DE VERDADE: o ajudante le a geometria
+#     real e o app remonta no tamanho novo;
+#   - GESTAO DE MODELOS (tela Modelos): sugeridos oficiais
+#     com link visivel, estante com "Usar este", Procurar
+#     .gguf validado pelo ia.py.
+#
+# O caminho da conversa e o de sempre: a pergunta vai por
+# ARQUIVO (pergunta-atual.txt, 'ia.py perguntar @arquivo') -
+# aspas e $ do texto do usuario nao viram comando de shell.
+# Fechar pelo X encerra (a regra da casa): botoes marcam
+# 'acao' e fecham; mostrar() voltar sem acao = X = sair.
+
+seja IA_DIR = "dados/.sistema/ia"
+seja ARQ_MODELO = "/opt/propria/dados/.sistema/ia/modelo.gguf"
+seja ARQ_INFO = "dados/.sistema/ia/modelo-info.txt"
+seja ARQ_PERGUNTA = "dados/.sistema/ia/pergunta-atual.txt"
+seja ARQ_RESPOSTA = "dados/.sistema/ia/resposta-atual.txt"
+seja ARQ_RESPOSTA_FIM = "dados/.sistema/ia/resposta.fim"
+seja ARQ_ACORDAR_FIM = "dados/.sistema/ia/acordar.fim"
+seja ARQ_ACORDAR_LOG = "dados/.sistema/ia/acordar.log"
+seja ARQ_DL_ATUAL = "dados/.sistema/ia/download-atual.txt"
+seja ARQ_DL_FIM = "dados/.sistema/ia/download.fim"
+seja ARQ_IMP_TXT = "dados/.sistema/ia/importar.txt"
+seja ARQ_IMP_FIM = "dados/.sistema/ia/importar.fim"
+seja ARQ_IMP_CAMINHO = "dados/.sistema/ia/importar-caminho.txt"
+seja ARQ_COPIA = "dados/.sistema/ia/conversa-copia.txt"
+seja ARQ_HISTORICO = "dados/.sistema/ia/historico-conversa.json"
+seja ARQ_BANDA = "dados/.sistema/ia/selecao-banda.txt"
+seja ARQ_USO = "dados/.sistema/ia/uso-atual.txt"
+seja ARQ_CAIU = "dados/.sistema/ia/servidor-caiu.txt"
+# build131 (Frente B): a marca do FALLBACK declarado do ia.py -
+# o turno respondeu com um TRECHO rotulado, nao com uma geracao.
+seja ARQ_FALLBACK = "dados/.sistema/ia/resposta-fallback.txt"
+# build132 (Frente 2): o motivo da falha de subida do modelo
+# (o ia.py grava codigo|detalhe: memoria/arquivo/desconhecido).
+seja ARQ_MOTIVO = "dados/.sistema/ia/motivo-ia.txt"
+seja ARQ_RESUMO_ENTRADA = "dados/.sistema/ia/resumo-entrada.json"
+seja ARQ_RESUMO_SAIDA = "dados/.sistema/ia/resumo-saida.txt"
+seja ARQ_RESUMO_FIM = "dados/.sistema/ia/resumo.fim"
+# build130: a biblioteca (vault) e o modo agente.
+seja ARQ_FONTES = "dados/.sistema/ia/fontes-atuais.txt"
+seja ARQ_NOTA_NOVA = "dados/.sistema/ia/nota-nova.json"
+seja ARQ_NOTA_ATUAL = "dados/.sistema/ia/nota-atual.txt"
+seja ARQ_RESUMO_NOTA_SAIDA = "dados/.sistema/ia/resumo-nota-saida.txt"
+seja ARQ_RESUMO_NOTA_FIM = "dados/.sistema/ia/resumo-nota.fim"
+seja ARQ_APLICAR = "dados/.sistema/ia/aplicar-resumo.json"
+# build135 (F2): a escolha do motor, a origem de cada turno,
+# o resultado do teste de conexao e o temporario da chave
+# (o ia.py le a chave dele, grava a conf 600 e o APAGA).
+seja ARQ_PROVEDOR = "dados/.sistema/ia/provedor-atual.txt"
+seja ARQ_ORIGEM = "dados/.sistema/ia/resposta-origem.txt"
+seja ARQ_NUVEM_TESTE = "dados/.sistema/ia/nuvem-teste.txt"
+seja ARQ_NUVEM_TESTE_FIM = "dados/.sistema/ia/nuvem-teste.fim"
+seja ARQ_NUVEM_TMP = "dados/.sistema/ia/nuvem-chave-tmp.txt"
+seja IA_PY = "/opt/propria/sistema/ia/ia.py"
+seja IA_JANELA = "/opt/propria/sistema/ia/ia_janela.py"
+seja INSTALAR_MODELO = "/opt/propria/sistema/ia/instalar-modelo.sh"
+
+seja sair = falso
+seja acao = ""
+seja jan = 0
+seja tela = "conversa"
+seja fase = "iniciando"
+seja modelo_antigo = falso
+seja servidor_falhou = falso
+# build132 (Frente 2): as linhas do PORQUE (do motivo-ia.txt,
+# ja traduzidas pelo ler_motivo) - vazias = o aviso generico.
+seja falha_linhas = []
+seja mensagens = []
+seja campo_pergunta = 0
+seja campo_txt = ""
+seja rot_status = 0
+seja rot_aviso = 0
+seja aviso_txt = ""
+seja pergunta_em_voo = ""
+
+# ---------- build135 (F2): o motor nuvem ----------
+# prov_escolha: a escolha GRAVADA do dono ("nuvem"/"local";
+# "" = nunca escolheu - vale o padrao: nuvem com chave).
+# origem_turno: quem respondeu o ultimo turno ("nuvem"/
+# "local"/"fallback", de resposta-origem.txt). motivo_codigo:
+# o codigo cru do motivo-ia.txt (o ler_motivo o preenche).
+seja prov_escolha = ""
+seja nuvem_configurada = falso
+seja nuvem_modelo = ""
+seja prov_aviso = ""
+seja origem_turno = ""
+seja motivo_codigo = ""
+seja campo_chave = 0
+seja campo_nuvem_modelo = 0
+seja nuvem_aviso = ""
+seja nuvem_teste_res = ""
+seja nuvem_volta = "conversa"
+
+# ---------- build126: medidor de contexto (Frente 6), ----------
+# ---------- compactacao (Frente 7) e a rolagem dos ----------
+# ---------- Modelos (Frente 8) ----------
+seja rot_medidor = 0
+seja barra_medidor = 0
+seja ctx_prompt = 0
+seja ctx_gerados = 0
+seja ctx_janela = 16384
+# build135 (F2): o ultimo uso lido era da NUVEM (janela=0 no
+# uso-atual.txt) - o medidor nao mostra % nenhuma dela.
+seja ctx_nuvem = falso
+seja ctx_taxa_txt = ""
+seja ctx_taxa_exata = falso
+seja pergunta_guardada = ""
+seja mod_view_y = 0
+seja mod_view_alt = 100
+seja mod_total_alt = 0
+seja mod_rol_yoff = 0
+seja mod_rol_alvo = 0
+seja mod_rol_pendente = falso
+seja mod_sb_arrasto = falso
+
+# ---------- tamanho da janela ----------
+seja tam_l = 680
+seja tam_a = 580
+seja jan_x = 343
+seja jan_y = 80
+seja titulo_jan = "IA Propria - conversa"
+seja tiques_tam = 0
+# build125: o estado maximizado, lido do gerenciador pelo
+# ajudante a cada vigia - e o que manda restaurar a janela
+# nova no mesmo estado depois de uma remontagem.
+seja estava_max = falso
+
+# ---------- a visao da conversa (build125, Frente 1) ----------
+# A conversa vira uma lista de LINHAS de exibicao (nao de
+# mensagens): cada mensagem ocupa um bloco (linha do nome +
+# linhas de texto medidas), e a visao mostra a fatia
+# [rol_yoff, rol_yoff + view_alt) desse rolo. As listas
+# paralelas v_* sao a cache da reconstrucao (so refaz quando
+# as mensagens ou a largura mudam).
+seja view_x = 16
+seja view_y = 84
+seja view_alt = 100
+seja rol_yoff = 0
+seja rol_alvo = 0
+seja rol_pendente = falso
+seja total_alt = 0
+seja view_chave = ""
+seja view_sujo = verdadeiro
+seja v_linha_txt = []
+seja v_linha_mi = []
+seja v_linha_tipo = []
+seja v_linha_y = []
+seja v_linha_x = []
+seja v_bloco_y = []
+seja v_bloco_bx = []
+seja v_bloco_larg = []
+seja v_bloco_n = []
+seja v_bloco_cor = []
+seja v_bloco_quem = []
+seja v_bloco_l0 = []
+seja v_bloco_l1 = []
+# Selecao por arrasto: (linha, caractere) das duas pontas,
+# no sistema das linhas de exibicao.
+seja sel_ativa = falso
+seja sel_li_a = 0
+seja sel_ci_a = 0
+seja sel_li_b = 0
+seja sel_ci_b = 0
+seja arrastando = falso
+seja sb_arrasto = falso
+
+# ---------- modelos ----------
+seja modelos_inst = []
+seja ativo_nome = ""
+seja ativo_rotulo = ""
+seja mod_sel = -1
+seja mod_linhas = []
+seja sug_sel = -1
+seja sug_linhas = []
+seja mod_aviso = ""
+# build134 (A1-a): a exclusao armada - o nome do modelo que
+# espera o segundo toque em [Confirmar exclusao?]. "" =
+# desarmado; selecionar outro modelo (ou outra acao) desarma.
+seja mod_excluir_nome = ""
+# build133 (F3 Fase 2): ids VIVOS da tela Modelos - a selecao
+# e os avisos atualizam NO LUGAR (mudar_texto/selecionar_lista),
+# sem fechar/remontar a janela. 0 = widget fora da faixa visivel
+# nesta montagem (a proxima rolagem remonta e ele nasce certo).
+seja mod_lista_id = 0
+seja sug_lista_id = 0
+seja rot_mod_sel_id = 0
+seja mod_cabe_ids = []
+seja det_rot_ids = []
+seja det_link_max = 0
+seja det_nota_max = 0
+seja det_larg = 0
+seja mod_aviso_id = 0
+# build131 (Frente B): a RAM total da maquina (bytes, de
+# /proc/meminfo, lida na deteccao) - o aviso de cabimento dos
+# sugeridos compara modelo + KV estimado contra ela.
+seja ram_bytes = 0
+seja dl_rotulo = ""
+seja dl_total = 0
+seja dl_ativar = falso
+seja dl_volta = "conversa"
+seja proc_itens = []
+seja proc_linhas = []
+seja proc_sel = -1
+seja campo_proc = 0
+seja proc_aviso = ""
+seja proc_importado = ""
+
+# ---------- build130: biblioteca e modo agente ----------
+seja bib_notas = []
+seja bib_linhas = []
+seja bib_total = 0
+seja bib_sel = -1
+seja bib_alvo_linhas = []
+seja bib_alvo_idx = []
+seja bib_aviso = ""
+seja guard_campo = 0
+seja guard_titulo = ""
+seja guard_fontes = []
+seja guard_prev = []
+seja res_nota_id = ""
+seja res_nota_titulo = ""
+seja res_texto = ""
+seja res_aviso = ""
+
+# Sugestoes: SO repositorios oficiais do dono do modelo no
+# Hugging Face, GGUF compativel com o llama.cpp embarcado.
+# Qwen: nomes, tamanhos e links conferidos na API do HF em
+# 2026-12-04 (o 1.7B oficial so existe em Q8_0 - build122).
+# build125 (Frente 4) - Google/Gemma: o Gemma 3 4B IT
+# oficial e GATED no HF (a Google pede aceite da licenca no
+# site, gratis com conta) - download anonimo devolve 401,
+# entao ele entra com "licenca": a tela mostra o link e a
+# explicacao, e o arquivo chega pelo Procurar (a
+# arquitetura gemma3 esta compilada no llama.cpp embarcado).
+# build131 (Frente B): o campo "kv" de cada sugestao e a
+# estimativa do cache KV do contexto de 16 mil na config
+# do servidor (q8_0), calculada da arquitetura de cada
+# modelo (camadas x cabecas-KV x dimensao) - e o que a
+# tela soma ao tamanho do arquivo para avisar, ANTES de
+# baixar, quando modelo + contexto passam da RAM.
+seja SUGESTOES = [
+    {"nome": "Qwen3-0.6B-Q8_0.gguf", "kv": 998244352, "rotulo": "Qwen3-0.6B (Q8_0)", "tam_txt": "610 MB", "bytes": 639446688, "url": "https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf", "nota": "O mais leve e rapido desta lista. Respostas mais simples."},
+    {"nome": "Qwen3-1.7B-Q8_0.gguf", "kv": 998244352, "rotulo": "Qwen3-1.7B (Q8_0) - o padrao", "tam_txt": "1,8 GB", "bytes": 1834426016, "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", "nota": "O equilibrio desta maquina: costuma responder em menos de um minuto."},
+    {"nome": "Qwen3-4B-Q4_K_M.gguf", "kv": 1283457024, "rotulo": "Qwen3-4B (Q4_K_M)", "tam_txt": "2,5 GB", "bytes": 2497280256, "url": "https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf", "nota": "Mais esperto, mas bem mais lento nesta CPU: cada resposta pode levar minutos."},
+    {"nome": "Qwen3-8B-Q4_K_M.gguf", "kv": 1283457024, "rotulo": "Qwen3-8B (Q4_K_M)", "tam_txt": "5,0 GB", "bytes": 5027783488, "url": "https://huggingface.co/Qwen/Qwen3-8B-GGUF/resolve/main/Qwen3-8B-Q4_K_M.gguf", "nota": "O mais capaz da lista - e o mais pesado: usa uns 5 GB de memoria e demora bastante nesta CPU."},
+    {"nome": "gemma-3-4b-it-q4_0.gguf", "kv": 1212153856, "rotulo": "Gemma 3 4B IT (Google)", "tam_txt": "3,2 GB", "bytes": 3155051328, "url": "https://huggingface.co/google/gemma-3-4b-it-qat-q4_0-gguf/resolve/main/gemma-3-4b-it-q4_0.gguf", "nota": "Modelo do Google: esperto, responde bem em portugues (a conversa usa so o texto dele). A Google pede para aceitar a licenca no site antes de baixar - gratis, com uma conta Hugging Face. Por isso ele NAO baixa por este botao: abra o link no navegador, aceite e baixe, depois traga o arquivo pelo botao Procurar, aqui em Modelos.", "licenca": verdadeiro},
+    {"nome": "Llama-3.2-3B-Instruct-Q4_K_M.gguf", "kv": 998244352, "rotulo": "Llama 3.2 3B Instruct (Meta)", "tam_txt": "2,0 GB", "bytes": 2019377696, "url": "https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct-GGUF/resolve/main/Llama-3.2-3B-Instruct-Q4_K_M.gguf", "nota": "Modelo da Meta (a dona do Facebook): bom em portugues, que e um dos 8 idiomas oficiais dele. A Meta pede para aceitar a licenca no site antes de baixar - gratis, com uma conta Hugging Face. Por isso ele NAO baixa por este botao: abra o link no navegador, aceite e baixe, depois traga o arquivo pelo botao Procurar, aqui em Modelos.", "licenca": verdadeiro},
+    {"nome": "Bonsai-8B-Q1_0.gguf", "kv": 1283457024, "rotulo": "Bonsai-8B (Prism, 1-bit)", "tam_txt": "1,2 GB", "bytes": 1158654496, "url": "https://huggingface.co/prism-ml/Bonsai-8B-gguf/resolve/main/Bonsai-8B-Q1_0.gguf", "nota": "Um modelo de 8 bilhoes de parametros que cabe em ~1,2 GB: o truque e guardar cada peso com 1 bit so (o normal e 16). O preco: as respostas sao bem mais fracas que as de um 8B comum - ele erra perguntas que um modelo maior acerta. Bom para testar e para maquinas com pouca memoria."},
+    {"nome": "Ternary-Bonsai-8B-PQ2_0.gguf", "kv": 1283457024, "rotulo": "Ternary-Bonsai-8B (Prism, ternario)", "tam_txt": "2,0 GB", "bytes": 2182184672, "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-8B-gguf/resolve/main/Ternary-Bonsai-8B-PQ2_0.gguf", "nota": "Irmao mais novo do Bonsai-8B: cada peso usa 1,58 bit (tres valores possiveis), entao a qualidade fica bem mais perto de um 8B comum, ainda cabendo em ~2 GB. Roda no motor Prism, que ja vem no sistema - o servidor normal nao le este formato."},
+    {"nome": "Ternary-Bonsai-2-4B-Q2_0.gguf", "kv": 1283457024, "rotulo": "Ternary-Bonsai-2-4B (Prism, ternario)", "tam_txt": "1,1 GB", "bytes": 1212103520, "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf/resolve/main/Ternary-Bonsai-2-4B-Q2_0.gguf", "nota": "O menor da familia Bonsai: 4 bilhoes de parametros em formato ternario (1,58 bit por peso), ~1,1 GB. Rapido e leve; respostas simples, no nivel de um modelo pequeno."},
+    {"nome": "Bonsai-27B-Q1_0.gguf", "kv": 2281701376, "rotulo": "Bonsai-27B (Prism, 1-bit)", "tam_txt": "3,9 GB", "bytes": 3803452480, "url": "https://huggingface.co/prism-ml/Bonsai-27B-gguf/resolve/main/Bonsai-27B-Q1_0.gguf", "nota": "O maior da familia: 27 bilhoes de parametros em ~3,9 GB, gracas ao mesmo truque de 1 bit por peso. E pesado para esta maquina: demora a carregar e cada resposta leva um bom tempo. A qualidade fica entre um modelo medio e um grande - sem ocupar os 16+ GB que um 27B comum pediria."},
+    {"nome": "gemma-4-E4B_q4_0-it.gguf", "kv": 1212153856, "rotulo": "Gemma 4 E4B IT (Google)", "tam_txt": "4,8 GB", "bytes": 5154941280, "url": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/main/gemma-4-E4B_q4_0-it.gguf", "nota": "O modelo mais novo do Google nesta lista (ele tambem entende imagem, mas a conversa usa so o texto). E o arquivo mais pesado da estante: ~4,8 GB, e ele pede uma maquina com folga de memoria para carregar. Em troca, e dos mais capazes - e responde bem em portugues."}
+]
+
+# ---------- utilidades ----------
+
+funcao existe_abs(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f " + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao existe_rel(caminho) {
+    seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -f /opt/propria/" + caminho + " && echo sim || echo nao"]))
+    retorne r == "sim"
+}
+
+funcao quebrar(texto, limite) {
+    # Quebra por CONTAGEM de caracteres (as telas de Modelos
+    # e Procurar usam; a conversa usa a quebra MEDIDA).
+    seja linhas = []
+    para paragrafo em dividir(texto, "\n") {
+        seja atual = ""
+        para palavra em dividir(paragrafo, " ") {
+            se atual == "" {
+                atual = palavra
+            } senao {
+                se tamanho(atual) + 1 + tamanho(palavra) <= limite {
+                    atual = atual + " " + palavra
+                } senao {
+                    adicionar(linhas, atual)
+                    atual = palavra
+                }
+            }
+        }
+        adicionar(linhas, atual)
+    }
+    retorne linhas
+}
+
+funcao div_int(a, b) {
+    # Divisao inteira garantida: no motor, / so devolve
+    # inteiro quando a divisao e exata - o resto sai antes.
+    retorne (a - a % b) / b
+}
+
+funcao fmt_tamanho(b) {
+    # bytes -> "610 MB" / "1,8 GB" (conta inteira, virgula PT)
+    se b < 1048576 {
+        retorne texto(b) + " bytes"
+    }
+    se b < 1073741824 {
+        retorne texto(div_int(b, 1048576)) + " MB"
+    }
+    seja gi = div_int(b, 1073741824)
+    seja dec = div_int((b - gi * 1073741824) * 10, 1073741824)
+    retorne texto(gi) + "," + texto(dec) + " GB"
+}
+
+funcao trecho(txt, i, j) {
+    # texto[i..j) - a linguagem nao tem fatia de texto; monta
+    # caractere a caractere (texto[k] e o k-esimo caractere
+    # UTF-8, e tamanho() conta caracteres).
+    seja r = ""
+    seja k = i
+    enquanto k < j e k < tamanho(txt) {
+        r = r + txt[k]
+        k = k + 1
+    }
+    retorne r
+}
+
+funcao achar_par(txt, de) {
+    # Indice do proximo "**" a partir de 'de', ou -1.
+    seja k = de
+    enquanto k + 1 < tamanho(txt) {
+        se txt[k] == "*" e txt[k + 1] == "*" {
+            retorne k
+        }
+        k = k + 1
+    }
+    retorne -1
+}
+
+funcao tirar_negrito(l) {
+    # Remove os ** de negrito SOMENTE quando o par existe na
+    # mesma linha: "**total**" vira "total", mas "f(**kwargs)"
+    # e "a ** b" (um ** so, sem fechamento) ficam como estao -
+    # sao codigo, nao marcacao.
+    seja r = ""
+    seja i = 0
+    seja n = tamanho(l)
+    enquanto i < n {
+        se i + 1 < n e l[i] == "*" e l[i + 1] == "*" {
+            seja j = achar_par(l, i + 2)
+            se j >= 0 {
+                r = r + trecho(l, i + 2, j)
+                i = j + 2
+            } senao {
+                r = r + "**"
+                i = i + 2
+            }
+        } senao {
+            r = r + l[i]
+            i = i + 1
+        }
+    }
+    retorne r
+}
+
+funcao limpar_md(texto) {
+    # build125 (Frente 3, o rider da foto): a resposta chega
+    # em markdown e o balao mostrava os ** crus. A limpeza e
+    # SO da exibicao - o texto guardado (e o historico que
+    # volta ao modelo) fica com o original.
+    seja saida = []
+    para linha em dividir(texto, "\n") {
+        seja t = aparar(linha)
+        se comeca_com(t, "```") {
+            # a cerca do bloco de codigo some; o codigo fica
+            t = ""
+        } senao {
+            seja l = linha
+            # titulo markdown: #'s no comeco + espaco
+            seja i = 0
+            enquanto i < 6 e i < tamanho(l) e l[i] == "#" {
+                i = i + 1
+            }
+            se i > 0 e i < tamanho(l) e l[i] == " " {
+                l = trecho(l, i + 1, tamanho(l))
+            }
+            adicionar(saida, tirar_negrito(l))
+        }
+    }
+    retorne juntar(saida, "\n")
+}
+
+funcao maior_prefixo(txt, larg_px) {
+    # O maior prefixo de txt que cabe em larg_px (medido).
+    seja melhor = 1
+    seja i = 1
+    enquanto i <= tamanho(txt) {
+        se medir_texto(trecho(txt, 0, i)) <= larg_px {
+            melhor = i
+        } senao {
+            i = tamanho(txt) + 1
+        }
+        i = i + 1
+    }
+    retorne melhor
+}
+
+funcao quebrar_med(texto, larg_px) {
+    # build125: a quebra da conversa e MEDIDA com
+    # medir_texto (a mesma medida com que o motor desenha):
+    # a linha desenhada NUNCA passa de larg_px - linha de
+    # codigo longa nao estoura o balao. Palavra maior que a
+    # linha e cortada por caracteres.
+    seja linhas = []
+    para paragrafo em dividir(texto, "\n") {
+        se paragrafo == "" {
+            adicionar(linhas, "")
+        } senao {
+            seja atual = ""
+            para palavra em dividir(paragrafo, " ") {
+                se atual == "" {
+                    atual = palavra
+                } senao {
+                    seja cand = atual + " " + palavra
+                    se medir_texto(cand) <= larg_px {
+                        atual = cand
+                    } senao {
+                        adicionar(linhas, atual)
+                        atual = palavra
+                    }
+                }
+                enquanto tamanho(atual) > 1 e medir_texto(atual) > larg_px {
+                    seja corte = maior_prefixo(atual, larg_px)
+                    adicionar(linhas, trecho(atual, 0, corte))
+                    atual = trecho(atual, corte, tamanho(atual))
+                }
+            }
+            adicionar(linhas, atual)
+        }
+    }
+    retorne linhas
+}
+
+funcao adicionar_conversa(autor, texto) {
+    adicionar(mensagens, {"autor": autor, "texto": texto})
+    # Historico limitado: as ultimas 40 mensagens.
+    enquanto tamanho(mensagens) > 40 {
+        remover(mensagens, mensagens[0])
+    }
+    # Mensagem nova muda o rolo: a selecao antiga nao aponta
+    # mais para o mesmo texto, e a visao vai para o fim.
+    sel_ativa = falso
+    arrastando = falso
+    view_sujo = verdadeiro
+    rol_alvo = 999999999
+    rol_pendente = verdadeiro
+}
+
+funcao conversa_texto() {
+    seja t = ""
+    para m em mensagens {
+        se m["autor"] == "voce" {
+            t = t + "Você: " + m["texto"] + "\n\n"
+        } senao {
+            t = t + "IA Propria: " + m["texto"] + "\n\n"
+        }
+    }
+    retorne t
+}
+
+funcao ultima_resposta() {
+    seja i = tamanho(mensagens) - 1
+    enquanto i >= 0 {
+        se mensagens[i]["autor"] == "ia" {
+            retorne mensagens[i]["texto"]
+        }
+        i = i - 1
+    }
+    retorne ""
+}
+
+funcao gravar_historico() {
+    # build125 (Frente 3): as trocas anteriores a pergunta de
+    # agora vao para o arquivo que o ia.py le (e consome)
+    # UMA vez - e a memoria da conversa. Quem apara pelo
+    # orcamento da janela e o ia.py.
+    tentar {
+        salvar(ARQ_HISTORICO, para_json(mensagens))
+    } erro {}
+}
+
+# ---------- modelos: ler a estante ----------
+
+funcao ler_modelos() {
+    modelos_inst = []
+    ativo_nome = ""
+    ativo_rotulo = ""
+    tentar {
+        seja out = executar_cmd(["python3", IA_PY, "modelos"])
+        para linha em dividir(out, "\n") {
+            seja p = dividir(aparar(linha), "|")
+            se tamanho(p) >= 2 e p[0] == "ATIVO" {
+                ativo_nome = aparar(p[1])
+            }
+            se tamanho(p) >= 5 e p[0] == "MODELO" {
+                # build131 (Frente B): o sexto campo do ia.py
+                # diz se o modelo cabe na RAM desta maquina
+                # (ele + o KV do contexto de 16 mil).
+                seja cabe_m = "cabe"
+                se tamanho(p) >= 6 {
+                    cabe_m = aparar(p[5])
+                }
+                adicionar(modelos_inst, {"nome": p[1], "bytes": numero(p[2]), "rotulo": p[3], "url": p[4], "cabe": cabe_m})
+            }
+        }
+    } erro {}
+    para m em modelos_inst {
+        se m["nome"] == ativo_nome {
+            ativo_rotulo = m["rotulo"]
+        }
+    }
+    se ativo_rotulo == "" e ativo_nome != "" {
+        ativo_rotulo = ativo_nome
+    }
+}
+
+funcao modelo_esta_instalado(nome) {
+    para m em modelos_inst {
+        se m["nome"] == nome {
+            retorne verdadeiro
+        }
+    }
+    retorne falso
+}
+
+funcao esperado_de(nome) {
+    # build134 (A1-b): o tamanho ESPERADO (bytes) do modelo
+    # no catalogo SUGESTOES; 0 = fora do catalogo (importado
+    # pelo dono) - sem esperado conhecido, nada de comparar.
+    para s em SUGESTOES {
+        se s["nome"] == nome {
+            retorne s["bytes"]
+        }
+    }
+    retorne 0
+}
+
+funcao disco_de(nome) {
+    # build134 (A1-b): o tamanho EM DISCO do modelo - o
+    # campo "bytes" do ler_modelos, que o ia.py mede com
+    # getsize sobre o arquivo na prateleira. 0 = nao esta
+    # instalado.
+    para m em modelos_inst {
+        se m["nome"] == nome {
+            retorne m["bytes"]
+        }
+    }
+    retorne 0
+}
+
+# ---------- deteccao e acordar ----------
+
+funcao ler_motivo() {
+    # build132 (Frente 2): traduz o motivo-ia.txt do ia.py
+    # para as linhas do aviso - o PORQUE em linguagem
+    # simples, no lugar do "nao subiu" seco. Sem arquivo (ou
+    # sem codigo), o aviso generico de sempre continua.
+    falha_linhas = []
+    motivo_codigo = ""
+    seja bruto = ""
+    tentar {
+        bruto = aparar(carregar(ARQ_MOTIVO))
+    } erro {}
+    se bruto == "" {
+        retorne 0
+    }
+    seja p = dividir(bruto, "|")
+    se tamanho(p) < 2 {
+        retorne 0
+    }
+    motivo_codigo = p[0]
+    seja frase = ""
+    se p[0] == "memoria" {
+        frase = "O modelo não coube na memória desta máquina (" + p[1] + "). Feche outros programas e tente de novo."
+    }
+    se p[0] == "arquivo" {
+        frase = "O arquivo do modelo " + p[1] + " sumiu ou está corrompido. Baixe de novo ou escolha outro em Modelos."
+    }
+    # build135 (F2): os motivos da NUVEM (contrato do
+    # ESCOPO-135; as mesmas frases do _linha_motivo do ia.py).
+    se p[0] == "nuvem-sem-chave" {
+        frase = "A nuvem (Gemini) ainda não tem chave configurada nesta máquina - configure a chave na tela da nuvem."
+    }
+    se p[0] == "nuvem-chave" {
+        frase = "A chave da nuvem foi recusada pelo Gemini (erro " + p[1] + "). Confira a chave na tela da nuvem."
+    }
+    se p[0] == "nuvem-cota" {
+        frase = "A cota gratuita da nuvem acabou por agora (erro " + p[1] + "). Tente de novo mais tarde."
+    }
+    se p[0] == "nuvem-rede" {
+        frase = "Não deu para falar com a nuvem: a internet parece fora do ar, ou o Gemini não respondeu (" + p[1] + ")."
+    }
+    se p[0] == "nuvem-erro" {
+        frase = "A nuvem (Gemini) devolveu um erro (" + p[1] + ")."
+    }
+    se frase == "" {
+        frase = "O modelo não subiu. Erro registrado: " + p[1]
+    }
+    falha_linhas = quebrar(frase, 62)
+    retorne 0
+}
+
+funcao motivo_e_nuvem() {
+    # build135 (F2): o motivo gravado e de uma queda da nuvem?
+    retorne comeca_com(motivo_codigo, "nuvem-")
+}
+
+# ---------- build135 (F2): o estado da nuvem ----------
+
+funcao ler_estado_nuvem() {
+    # Pergunta ao ia.py se ha chave configurada (e qual o
+    # modelo dela) e le a escolha gravada do dono. A CHAVE
+    # em si nunca passa por aqui - so o estado.
+    nuvem_configurada = falso
+    nuvem_modelo = ""
+    tentar {
+        seja out = aparar(executar_cmd(["python3", IA_PY, "nuvem", "estado"]))
+        seja p = dividir(out, " ")
+        se tamanho(p) >= 1 e p[0] == "configurada" {
+            nuvem_configurada = verdadeiro
+            se tamanho(p) >= 2 {
+                nuvem_modelo = aparar(p[1])
+            }
+        }
+    } erro {}
+    prov_escolha = ""
+    tentar {
+        seja grav = aparar(carregar(ARQ_PROVEDOR))
+        se grav == "nuvem" ou grav == "local" {
+            prov_escolha = grav
+        }
+    } erro {}
+    retorne 0
+}
+
+funcao provedor_efetivo() {
+    # Quem de fato responde: a escolha gravada do dono
+    # manda; sem escolha, o padrao da build135 (nuvem
+    # quando ha chave). Escolha "nuvem" sem chave (apagada
+    # depois) cai para o local - manda quem pode responder.
+    se prov_escolha == "local" {
+        retorne "local"
+    }
+    se nuvem_configurada {
+        retorne "nuvem"
+    }
+    retorne "local"
+}
+
+funcao frase_teste_nuvem(cod) {
+    # O codigo do nuvem-teste.txt (o dos motivos, com ou sem
+    # o prefixo nuvem-) virando a frase simples do teste.
+    seja c = cod
+    se nao comeca_com(c, "nuvem-") {
+        c = "nuvem-" + c
+    }
+    se c == "nuvem-chave" {
+        retorne "A chave foi recusada pelo Gemini. Confira a chave e tente de novo."
+    }
+    se c == "nuvem-cota" {
+        retorne "A cota gratuita da nuvem acabou por agora. Tente de novo mais tarde."
+    }
+    se c == "nuvem-rede" {
+        retorne "Sem resposta da nuvem: confira a internet desta máquina."
+    }
+    se c == "nuvem-sem-chave" {
+        retorne "Nenhuma chave configurada - salve a chave antes de testar."
+    }
+    retorne "A nuvem devolveu um erro no teste. Tente de novo."
+}
+
+funcao detectar() {
+    # Migracao pre-build124: um modelo.gguf solto (arquivo
+    # regular) entra para a estante na primeira abertura.
+    seja leg = aparar(executar_cmd(["/bin/sh", "-c", "if [ -f /opt/propria/dados/.sistema/ia/modelo.gguf ] && [ ! -L /opt/propria/dados/.sistema/ia/modelo.gguf ]; then echo sim; fi"]))
+    se leg == "sim" {
+        executar_cmd(["python3", IA_PY, "organizar"])
+    }
+    # build131 (Frente B): a RAM total (kB do /proc/meminfo x
+    # 1024) para o aviso de cabimento da tela de Modelos.
+    tentar {
+        seja kb = aparar(executar_cmd(["/bin/sh", "-c", "awk '/^MemTotal:/ {print $2}' /proc/meminfo"]))
+        se kb != "" {
+            ram_bytes = numero(kb) * 1024
+        }
+    } erro {}
+    ler_modelos()
+    # build135 (F2): o estado da nuvem e a escolha do dono -
+    # e o que decide o provedor efetivo (e se vale acordar).
+    ler_estado_nuvem()
+    # Um download em voo de uma sessao anterior continua
+    # sendo vigiado (o script roda em nohup, sobrevive ao app).
+    se existe_rel(ARQ_DL_ATUAL) {
+        fase = "baixando"
+        dl_volta = "conversa"
+        dl_ativar = verdadeiro
+        tentar {
+            seja dl = dividir(carregar(ARQ_DL_ATUAL), "\n")
+            se tamanho(dl) >= 2 {
+                dl_rotulo = aparar(dl[1])
+            }
+        } erro {}
+        retorne 0
+    }
+    se nao existe_abs(ARQ_MODELO) {
+        # build135 (F2): com a nuvem no comando, a conversa
+        # funciona SEM modelo local - ele e a reserva, e
+        # reserva ausente nao trava a tela. Sem nuvem, o
+        # caminho de sempre (oferecer o download).
+        se provedor_efetivo() == "nuvem" {
+            fase = "pronta"
+        } senao {
+            fase = "sem-modelo"
+        }
+        retorne 0
+    }
+    seja info = ""
+    tentar {
+        info = carregar(ARQ_INFO)
+    } erro {}
+    # "Antigo" = o Qwen2.5-0.5B de antes da build122 (o unico
+    # para o qual a troca pelo padrao faz sentido oferecer).
+    # build125: a regra antiga ("nao e Qwen3") marcava um
+    # Gemma recem-trocado como "antigo" - errado.
+    modelo_antigo = contem(info, "0.5B") ou contem(info, "Qwen2")
+    # build135 (F2): com o efetivo na NUVEM, o servidor local
+    # NAO acorda ao abrir - e um processo de ~5 GB parado a
+    # toa. Se a nuvem cair no meio de um turno, quem acorda
+    # a reserva e o proprio ia.py.
+    se provedor_efetivo() == "nuvem" {
+        fase = "pronta"
+        retorne 0
+    }
+    fase = "acordando"
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/ia; rm -f /opt/propria/dados/.sistema/ia/acordar.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py acordar > /opt/propria/dados/.sistema/ia/acordar.log 2>&1; echo fim > /opt/propria/dados/.sistema/ia/acordar.fim' >/dev/null 2>&1 &"])
+    retorne 0
+}
+
+# ---------- os tiques (periodicos, registrados UMA vez por montar) ----------
+# build122: o temporizador do motor e PERIODICO e tem 8 slots;
+# re-registrar a cada tique vaza slots e mata o app em esperas
+# longas. Aqui eles so sao registrados no montar, uma vez.
+
+funcao tique() {
+    # Se a janela mudou de tamanho, o vigia fecha e remonta -
+    # o resto do tique nao pode tocar na janela morta.
+    se vigiar_tamanho() {
+        retorne 0
+    }
+    se fase == "acordando" {
+        se existe_rel(ARQ_ACORDAR_FIM) {
+            seja log = ""
+            tentar {
+                log = aparar(carregar(ARQ_ACORDAR_LOG))
+            } erro {}
+            servidor_falhou = nao contem(log, "pronta")
+            # build132 (Frente 2): acordou = motivo velho nao
+            # fica; nao acordou = o aviso mostra o porque.
+            se servidor_falhou {
+                ler_motivo()
+            } senao {
+                falha_linhas = []
+            }
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "baixando" {
+        se existe_rel(ARQ_DL_FIM) {
+            seja res = ""
+            tentar {
+                res = aparar(carregar(ARQ_DL_FIM))
+            } erro {}
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/download.fim"])
+            ler_modelos()
+            se res == "ok" {
+                se dl_ativar {
+                    tela = "conversa"
+                    detectar()
+                } senao {
+                    mod_aviso = "Download pronto: " + dl_rotulo + " ja esta na estante."
+                    tela = dl_volta
+                    fase = "pronta"
+                }
+            } senao {
+                se dl_volta == "modelos" {
+                    mod_aviso = "O download nao terminou. Confira a internet e tente de novo."
+                    tela = "modelos"
+                } senao {
+                    tela = "conversa"
+                }
+                fase = "pronta"
+                se tela == "conversa" e nao existe_abs(ARQ_MODELO) {
+                    fase = "sem-modelo"
+                }
+            }
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        # Progresso: os MB ja baixados do .tmp em voo.
+        tentar {
+            seja dl = dividir(carregar(ARQ_DL_ATUAL), "\n")
+            se tamanho(dl) >= 1 e rot_status != 0 {
+                seja mb = aparar(executar_cmd(["/bin/sh", "-c", "B=$(wc -c < " + aparar(dl[0]) + " 2>/dev/null || echo 0); echo $((B / 1048576))"]))
+                se dl_total > 0 {
+                    mudar_texto(rot_status, "Baixando " + dl_rotulo + "... " + mb + " MB de ~" + texto(div_int(dl_total, 1048576)) + " MB.")
+                } senao {
+                    mudar_texto(rot_status, "Baixando " + dl_rotulo + "... " + mb + " MB.")
+                }
+            }
+        } erro {}
+        retorne 0
+    }
+    se fase == "importando" {
+        se existe_rel(ARQ_IMP_FIM) {
+            seja out = ""
+            tentar {
+                out = aparar(carregar(ARQ_IMP_TXT))
+            } erro {}
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/importar.fim"])
+            ler_modelos()
+            se comeca_com(out, "importado") {
+                seja ped = dividir(out, " ")
+                proc_importado = ped[1]
+                proc_aviso = "Importado: " + ped[1] + " (" + fmt_tamanho(numero(ped[2])) + "). Ele ja aparece na estante."
+            } senao {
+                se comeca_com(out, "ja-existe") {
+                    proc_importado = dividir(out, " ")[1]
+                    proc_aviso = "Esse modelo ja estava na estante: " + proc_importado + "."
+                } senao {
+                    proc_importado = ""
+                    proc_aviso = "Esse arquivo nao e um modelo de IA (.gguf) de verdade - nada foi importado. Confira o arquivo e tente de novo."
+                }
+            }
+            fase = "pronta"
+            tela = "procurar"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "compactando" {
+        # build126 (Frente 7): o resumo chegou -> troca as
+        # antigas por ele e dispara a pergunta que esperava.
+        se existe_rel(ARQ_RESUMO_FIM) {
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/resumo.fim"])
+            concluir_compactacao()
+            disparar_pergunta(pergunta_guardada)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "resumindo-nota" {
+        # build130: o resumo da nota chegou -> a tela Resumo
+        # mostra a proposta (ou o aviso de que nao deu).
+        se existe_rel(ARQ_RESUMO_NOTA_FIM) {
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/resumo-nota.fim"])
+            res_texto = ""
+            tentar {
+                res_texto = aparar(carregar(ARQ_RESUMO_NOTA_SAIDA))
+            } erro {}
+            se res_texto == "" {
+                res_aviso = "A IA não conseguiu resumir agora (o modelo pode estar fora do ar). Nada foi alterado."
+            }
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "testando-nuvem" {
+        # build135 (F2): o teste de conexao chegou - o
+        # resultado mora no nuvem-teste.txt do ia.py.
+        se existe_rel(ARQ_NUVEM_TESTE_FIM) {
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/nuvem-teste.fim"])
+            seja res = ""
+            tentar {
+                res = aparar(carregar(ARQ_NUVEM_TESTE))
+            } erro {}
+            se res == "ok" {
+                nuvem_teste_res = "Conexão com a nuvem OK."
+            } senao {
+                seja pp = dividir(res, " ")
+                seja cod = ""
+                se tamanho(pp) >= 2 {
+                    cod = aparar(pp[1])
+                }
+                nuvem_teste_res = frase_teste_nuvem(cod)
+            }
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        retorne 0
+    }
+    se fase == "pensando" {
+        se existe_rel(ARQ_RESPOSTA_FIM) {
+            seja resp = ""
+            tentar {
+                resp = aparar(carregar(ARQ_RESPOSTA))
+            } erro {}
+            se resp == "" {
+                resp = "(a IA nao devolveu texto - tente de novo)"
+            }
+            # build126 (Frente 10c): o servidor caiu no meio
+            # da geracao (a marca do ia.py) - a proxima tela
+            # mostra o aviso com o Tentar de novo, em vez de
+            # fingir que a resposta interrompida e normal.
+            seja caiu_turno = existe_rel(ARQ_CAIU)
+            se caiu_turno {
+                servidor_falhou = verdadeiro
+                executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/servidor-caiu.txt"])
+            }
+            # build131 (Frente B): o turno foi FALLBACK - a
+            # "resposta" e um trecho ROTULADO das notas, nao
+            # uma geracao. O aviso de indisponibilidade (com o
+            # Tentar de novo) aparece igual: nada de fingir
+            # normalidade, mesmo quando o servidor nao chegou
+            # a ser chamado (--sem-modelo) ou devolveu eco.
+            seja fallback_turno = existe_rel(ARQ_FALLBACK)
+            se fallback_turno {
+                servidor_falhou = verdadeiro
+                executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/resposta-fallback.txt"])
+            }
+            # build135 (F2): a ORIGEM deste turno - quem de
+            # fato respondeu (o ia.py grava a cada perguntar):
+            # o selo da nuvem na tela e a leitura da queda.
+            origem_turno = ""
+            tentar {
+                origem_turno = aparar(carregar(ARQ_ORIGEM))
+            } erro {}
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/resposta-origem.txt"])
+            # build134 (A1-c): RESPOSTA REAL APAGA O BANNER.
+            # Sem a marca de queda e sem a de fallback, o turno
+            # foi uma geracao de verdade (a que atualiza a
+            # conversa e o medidor de tok/s logo abaixo): o
+            # servidor_falhou herdado de uma falha ANTERIOR
+            # (ex.: o acordar que nao subiu) nao pode conviver
+            # com ela - era o banner eterno da sessao do dono.
+            # build135 (F2): EXCECAO honesta - a nuvem caiu
+            # NESTE turno e o LOCAL respondeu: geracao real,
+            # sem marca de queda, mas com o motivo nuvem-*
+            # gravado agora (o disparar apaga o motivo velho,
+            # entao o que esta aqui e deste turno). A faixa
+            # mostra o motivo + quem respondeu de verdade.
+            se caiu_turno ou fallback_turno {
+                ler_motivo()
+            } senao {
+                ler_motivo()
+                se motivo_e_nuvem() e origem_turno != "nuvem" {
+                    servidor_falhou = verdadeiro
+                    adicionar(falha_linhas, "Quem respondeu foi o modelo local.")
+                } senao {
+                    servidor_falhou = falso
+                    falha_linhas = []
+                    motivo_codigo = ""
+                }
+            }
+            ler_uso()
+            adicionar_conversa("ia", resp)
+            fase = "pronta"
+            acao = "atualizar"
+            fechar(jan)
+            retorne 0
+        }
+        # build126 (Frente 6): gerando - o medidor anda ao
+        # vivo com o uso-atual.txt que a vigia do ia.py
+        # regrava (prompt estimado + tokens ja gerados).
+        ler_uso()
+        atualizar_medidor()
+        retorne 0
+    }
+    retorne 0
+}
+
+funcao tique_rapido() {
+    # build125: o tique da ROLAGEM (150 ms). Roda, arrasto no
+    # trilho e "▼ fim" so marcam rol_pendente com o destino
+    # em rol_alvo - quem remonta (no maximo ~7 vezes por
+    # segundo) e este tique, nao cada evento do mouse.
+    # build126 (Frente 8): a rolagem da tela Modelos usa o
+    # mesmo tique, com as flags dela (mod_rol_*).
+    se mod_rol_pendente {
+        mod_rol_pendente = falso
+        mod_rol_yoff = mod_rol_alvo
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    se rol_pendente {
+        rol_pendente = falso
+        rol_yoff = rol_alvo
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    retorne 0
+}
+
+# ---------- redimensionar de verdade ----------
+# O ajudante le a geometria REAL da janela (o IceWM pode
+# te-la maximizado ou esticado pela borda); mudou alem de
+# 12 px, o app remonta o layout no tamanho novo - o texto do
+# campo e preservado. build125: o ajudante tambem devolve o
+# estado MAXIMIZADO, guardado em estava_max - o cabecalho
+# restaura a janela nova no mesmo estado.
+
+funcao vigiar_tamanho() {
+    tiques_tam = tiques_tam + 1
+    se tiques_tam < 3 {
+        retorne 0
+    }
+    tiques_tam = 0
+    seja r = ""
+    tentar {
+        r = aparar(executar_cmd(["python3", IA_JANELA, "tamanho", titulo_jan]))
+    } erro {}
+    se r == "" ou r == "0 0 0 0 0" {
+        retorne 0
+    }
+    seja p = dividir(r, " ")
+    se tamanho(p) < 5 {
+        retorne 0
+    }
+    seja nl = numero(p[0])
+    seja na = numero(p[1])
+    seja nx = numero(p[2])
+    seja ny = numero(p[3])
+    estava_max = p[4] == "1"
+    se nl < 520 {
+        nl = 520
+    }
+    se na < 440 {
+        na = 440
+    }
+    se nl == tam_l e na == tam_a {
+        retorne 0
+    }
+    se nl - tam_l <= 12 e tam_l - nl <= 12 e na - tam_a <= 12 e tam_a - na <= 12 {
+        retorne 0
+    }
+    tam_l = nl
+    tam_a = na
+    jan_x = nx
+    jan_y = ny
+    se jan_x < 0 {
+        jan_x = 0
+    }
+    se jan_y < 0 {
+        jan_y = 0
+    }
+    se jan_x + tam_l > 1366 {
+        jan_x = 1366 - tam_l
+    }
+    se jan_y + tam_a > 728 {
+        jan_y = 728 - tam_a
+    }
+    se jan_x < 0 {
+        jan_x = 0
+    }
+    se jan_y < 0 {
+        jan_y = 0
+    }
+    se campo_pergunta != 0 {
+        campo_txt = valor(campo_pergunta)
+    }
+    # Largura nova = quebra nova: a cache da visao refaz e a
+    # selecao antiga perde o sentido.
+    view_sujo = verdadeiro
+    sel_ativa = falso
+    acao = "atualizar"
+    fechar(jan)
+    retorne 1
+}
+
+# ---------- a visao: reconstruir as linhas ----------
+
+funcao area_larg() {
+    retorne tam_l - 40
+}
+
+funcao balao_max() {
+    seja m = area_larg() - 120
+    se m < 260 {
+        m = 260
+    }
+    retorne m
+}
+
+funcao reconstruir_linhas() {
+    seja chave = texto(tamanho(mensagens)) + "|" + texto(tam_l)
+    se tamanho(mensagens) > 0 {
+        chave = chave + "|" + texto(tamanho(mensagens[tamanho(mensagens) - 1]["texto"]))
+    }
+    se chave == view_chave e nao view_sujo {
+        retorne 0
+    }
+    view_chave = chave
+    view_sujo = falso
+    v_linha_txt = []
+    v_linha_mi = []
+    v_linha_tipo = []
+    v_linha_y = []
+    v_linha_x = []
+    v_bloco_y = []
+    v_bloco_bx = []
+    v_bloco_larg = []
+    v_bloco_n = []
+    v_bloco_cor = []
+    v_bloco_quem = []
+    v_bloco_l0 = []
+    v_bloco_l1 = []
+    seja y = 0
+    seja mi = 0
+    enquanto mi < tamanho(mensagens) {
+        seja msg = mensagens[mi]
+        seja limpo = limpar_md(msg["texto"])
+        seja linhas = quebrar_med(limpo, balao_max() - 24)
+        seja maior = 0
+        para l em linhas {
+            seja w = medir_texto(l)
+            se w > maior {
+                maior = w
+            }
+        }
+        seja larg = maior + 24
+        se larg > balao_max() {
+            larg = balao_max()
+        }
+        se larg < 130 {
+            larg = 130
+        }
+        seja bx = 20
+        seja cor = "#2f5d75"
+        seja quem = "IA Propria"
+        se msg["autor"] == "voce" {
+            bx = 20 + area_larg() - larg
+            cor = "#2e5d3a"
+            quem = "Você"
+        }
+        adicionar(v_bloco_y, y)
+        adicionar(v_bloco_bx, bx)
+        adicionar(v_bloco_larg, larg)
+        adicionar(v_bloco_n, tamanho(linhas))
+        adicionar(v_bloco_cor, cor)
+        adicionar(v_bloco_quem, quem)
+        adicionar(v_bloco_l0, tamanho(v_linha_txt))
+        adicionar(v_linha_txt, "")
+        adicionar(v_linha_mi, mi)
+        adicionar(v_linha_tipo, "nome")
+        adicionar(v_linha_y, y)
+        adicionar(v_linha_x, bx + 2)
+        seja k = 0
+        enquanto k < tamanho(linhas) {
+            adicionar(v_linha_txt, linhas[k])
+            adicionar(v_linha_mi, mi)
+            adicionar(v_linha_tipo, "texto")
+            adicionar(v_linha_y, y + 21 + 19 * k)
+            adicionar(v_linha_x, bx + 12)
+            k = k + 1
+        }
+        adicionar(v_bloco_l1, tamanho(v_linha_txt))
+        y = y + 31 + 19 * tamanho(linhas)
+        mi = mi + 1
+    }
+    total_alt = y
+    # A rolagem nunca passa do rolo.
+    seja maxoff = total_alt - view_alt
+    se maxoff < 0 {
+        maxoff = 0
+    }
+    se rol_yoff > maxoff {
+        rol_yoff = maxoff
+    }
+    se rol_alvo > maxoff {
+        rol_alvo = maxoff
+    }
+    se rol_alvo < 0 {
+        rol_alvo = 0
+    }
+}
+
+funcao normalizar_sel() {
+    # [linha0, car0, linha1, car1] em ordem de leitura.
+    se sel_li_a < sel_li_b {
+        retorne [sel_li_a, sel_ci_a, sel_li_b, sel_ci_b]
+    }
+    se sel_li_a > sel_li_b {
+        retorne [sel_li_b, sel_ci_b, sel_li_a, sel_ci_a]
+    }
+    se sel_ci_a <= sel_ci_b {
+        retorne [sel_li_a, sel_ci_a, sel_li_b, sel_ci_b]
+    }
+    retorne [sel_li_b, sel_ci_b, sel_li_a, sel_ci_a]
+}
+
+funcao desenhar_visao() {
+    reconstruir_linhas()
+    seja vtop = view_y
+    seja vbot = view_y + view_alt
+    seja sel = [0, 0, 0, 0]
+    se sel_ativa {
+        sel = normalizar_sel()
+    }
+    seja i = 0
+    enquanto i < tamanho(v_bloco_y) {
+        seja by = v_bloco_y[i]
+        seja n = v_bloco_n[i]
+        se by + 31 + 19 * n >= rol_yoff e by <= rol_yoff + view_alt {
+            # nome do autor (so se couber inteiro na visao)
+            seja ny = vtop + (by - rol_yoff)
+            se ny >= vtop e ny + 15 <= vbot {
+                rotulo(jan, v_bloco_quem[i], v_bloco_bx[i] + 2, ny)
+            }
+            # o balao, RECORTADO nas bordas da visao: rolar
+            # corta o balao na borda em vez de deixa-lo
+            # passar por cima do cabecalho ou dos botoes
+            seja cy = vtop + (by + 15 - rol_yoff)
+            seja cb = cy + 19 * n + 10
+            seja t2 = cy
+            se t2 < vtop {
+                t2 = vtop
+            }
+            seja b2 = cb
+            se b2 > vbot {
+                b2 = vbot
+            }
+            se b2 > t2 {
+                cartao(jan, v_bloco_bx[i], t2, v_bloco_larg[i], b2 - t2, v_bloco_cor[i], "#e8f1f5")
+            }
+            seja li = v_bloco_l0[i]
+            enquanto li < v_bloco_l1[i] {
+                se v_linha_tipo[li] == "texto" {
+                    seja sy = vtop + (v_linha_y[li] - rol_yoff)
+                    se sy >= vtop e sy + 19 <= vbot {
+                        se sel_ativa e li >= sel[0] e li <= sel[2] e sy - 2 >= vtop {
+                            seja c0 = 0
+                            seja c1 = tamanho(v_linha_txt[li])
+                            se li == sel[0] {
+                                c0 = sel[1]
+                            }
+                            se li == sel[2] {
+                                c1 = sel[3]
+                            }
+                            se c1 > c0 {
+                                seja hx = v_linha_x[li] + medir_texto(trecho(v_linha_txt[li], 0, c0))
+                                seja hw = medir_texto(trecho(v_linha_txt[li], c0, c1))
+                                se hw > 0 {
+                                    cartao(jan, hx - 2, sy - 2, hw + 4, 21, "#7a6414", "#7a6414")
+                                }
+                            }
+                        }
+                        rotulo(jan, v_linha_txt[li], v_linha_x[li], sy)
+                    }
+                }
+                li = li + 1
+            }
+        }
+        i = i + 1
+    }
+    # A barra de rolagem: trilho + polegar proporcionais.
+    se total_alt > view_alt {
+        cartao(jan, tam_l - 30, vtop, 10, view_alt, "#3a3f44", "#3a3f44")
+        seja maxoff = total_alt - view_alt
+        seja th = div_int(view_alt * view_alt, total_alt)
+        se th < 24 {
+            th = 24
+        }
+        seja ty = vtop
+        se maxoff > 0 {
+            ty = vtop + div_int((view_alt - th) * rol_yoff, maxoff)
+        }
+        cartao(jan, tam_l - 30, ty, 10, th, "#9db3c0", "#9db3c0")
+        se rol_yoff < maxoff - 4 {
+            cartao(jan, tam_l - 66, vbot - 28, 46, 22, "#0058e6", "#ffffff")
+            rotulo(jan, "▼ fim", tam_l - 58, vbot - 24)
+        }
+    }
+}
+
+# ---------- selecao: posicao, texto e banda ----------
+
+funcao char_em_x(txt, xrel) {
+    # O caractere cuja fronteira medida fica mais perto de
+    # xrel (pixels a partir do comeco da linha).
+    se xrel <= 0 {
+        retorne 0
+    }
+    seja melhor = 0
+    seja melhor_d = 999999
+    seja i = 0
+    enquanto i <= tamanho(txt) {
+        seja w = medir_texto(trecho(txt, 0, i))
+        seja d = w - xrel
+        se d < 0 {
+            d = 0 - d
+        }
+        se d < melhor_d {
+            melhor_d = d
+            melhor = i
+        }
+        i = i + 1
+    }
+    retorne melhor
+}
+
+funcao pos_em(ax, ay) {
+    # (ax, ay) relativos a area de clique -> [linha, caractere]
+    # nas linhas de exibicao. Clique na almofada abaixo de uma
+    # linha = o fim dela; no nome do autor = o comeco da
+    # mensagem.
+    seja cy = ay + rol_yoff
+    seja cx = ax + view_x
+    se tamanho(v_linha_txt) == 0 {
+        retorne [0, 0]
+    }
+    seja cand = 0
+    seja i = 0
+    enquanto i < tamanho(v_linha_txt) {
+        se v_linha_y[i] <= cy {
+            cand = i
+        }
+        i = i + 1
+    }
+    se v_linha_tipo[cand] == "nome" {
+        retorne [cand, 0]
+    }
+    se cy > v_linha_y[cand] + 19 {
+        retorne [cand, tamanho(v_linha_txt[cand])]
+    }
+    retorne [cand, char_em_x(v_linha_txt[cand], cx - v_linha_x[cand])]
+}
+
+funcao texto_selecao() {
+    se nao sel_ativa {
+        retorne ""
+    }
+    seja s = normalizar_sel()
+    seja t = ""
+    seja ultimo_mi = -1
+    seja li = s[0]
+    enquanto li <= s[2] {
+        se v_linha_tipo[li] == "texto" {
+            seja c0 = 0
+            seja c1 = tamanho(v_linha_txt[li])
+            se li == s[0] {
+                c0 = s[1]
+            }
+            se li == s[2] {
+                c1 = s[3]
+            }
+            se c1 > c0 {
+                se t != "" {
+                    t = t + "\n"
+                }
+                se ultimo_mi >= 0 e v_linha_mi[li] != ultimo_mi {
+                    t = t + "\n"
+                }
+                t = t + trecho(v_linha_txt[li], c0, c1)
+                ultimo_mi = v_linha_mi[li]
+            }
+        }
+        li = li + 1
+    }
+    retorne t
+}
+
+funcao escrever_banda(ax, ay) {
+    # build126 (Frente 3): a banda v1 desenhava UM retangulo
+    # de CONTORNO entre a ancora e o mouse - o dono: "a
+    # selecao so aparece quando solto o mouse". Agora o
+    # arquivo leva os RETANGULOS PREENCHIDOS da selecao
+    # NORMALIZADA (formato v2: a linha "retangulos" e uma
+    # linha "x y larg alt" por linha de exibicao visivel
+    # coberta) - a MESMA geometria que desenhar_visao pinta
+    # ao soltar (hx-2, vy-2, hw+4, 21). O ajudante preenche
+    # todos com XOR a cada movimento: o trecho fica
+    # destacado DURANTE o arrasto, igual ao soltar.
+    seja la = sel_li_a
+    seja ca = sel_ci_a
+    seja lb = sel_li_b
+    seja cb = sel_ci_b
+    se lb < la ou (lb == la e cb < ca) {
+        seja tl = la
+        la = lb
+        lb = tl
+        seja tc = ca
+        ca = cb
+        cb = tc
+    }
+    seja txt = "retangulos\n"
+    seja li = la
+    enquanto li <= lb e li < tamanho(v_linha_txt) {
+        seja vy = view_y + (v_linha_y[li] - rol_yoff)
+        se vy + 19 > view_y e vy < view_y + view_alt {
+            seja c0 = 0
+            se li == la {
+                c0 = ca
+            }
+            seja c1 = tamanho(v_linha_txt[li])
+            se li == lb {
+                c1 = cb
+            }
+            seja hx = v_linha_x[li] + medir_texto(trecho(v_linha_txt[li], 0, c0))
+            seja hw = medir_texto(trecho(v_linha_txt[li], c0, c1))
+            se hw < 2 {
+                hw = 2
+            }
+            txt = txt + texto(hx - 2) + " " + texto(vy - 2) + " " + texto(hw + 4) + " 21\n"
+        }
+        li = li + 1
+    }
+    salvar(ARQ_BANDA, txt)
+}
+
+funcao ao_area(txt) {
+    # A area de clique cobre a visao inteira (criada por
+    # ultimo, fica por cima): roda = rolar; trilho = arrastar
+    # a rolagem; texto = selecionar por arrasto. Os eventos
+    # chegam pelo motor 9.10: clique_tipo 1 apertou,
+    # 2 arrastou, 3 soltou; clique_botao 4/5 = roda.
+    se txt == "modelos" {
+        # build126 (Frente 8): a regiao rolavel da tela
+        # Modelos - a mesma logica da conversa (roda marca o
+        # alvo; o trilho salta/arrasta; quem remonta e o
+        # tique_rapido), com as medidas dela (mod_*).
+        seja bm = clique_botao()
+        seja tpm = clique_tipo()
+        seja maxm = mod_total_alt - mod_view_alt
+        se maxm < 0 {
+            maxm = 0
+        }
+        se bm == 4 ou bm == 5 {
+            # build127 (Frente 3): sem nada para rolar, a roda
+            # nao marca remontagem (era o piscar da tela a cada
+            # tique no hardware real).
+            se maxm == 0 {
+                retorne 0
+            }
+            se bm == 4 {
+                mod_rol_alvo = mod_rol_alvo - 57
+            } senao {
+                mod_rol_alvo = mod_rol_alvo + 57
+            }
+            se mod_rol_alvo < 0 {
+                mod_rol_alvo = 0
+            }
+            se mod_rol_alvo > maxm {
+                mod_rol_alvo = maxm
+            }
+            mod_rol_pendente = verdadeiro
+            retorne 0
+        }
+        se bm != 1 {
+            retorne 0
+        }
+        seja aym = clique_y()
+        se tpm == 1 {
+            se mod_total_alt > mod_view_alt e clique_x() >= tam_l - 40 {
+                mod_sb_arrasto = verdadeiro
+                mod_rol_alvo = div_int(aym * mod_total_alt, mod_view_alt) - div_int(mod_view_alt, 2)
+                se mod_rol_alvo < 0 {
+                    mod_rol_alvo = 0
+                }
+                se mod_rol_alvo > maxm {
+                    mod_rol_alvo = maxm
+                }
+                mod_rol_pendente = verdadeiro
+            }
+            retorne 0
+        }
+        se tpm == 2 {
+            se mod_sb_arrasto {
+                mod_rol_alvo = div_int(aym * mod_total_alt, mod_view_alt) - div_int(mod_view_alt, 2)
+                se mod_rol_alvo < 0 {
+                    mod_rol_alvo = 0
+                }
+                se mod_rol_alvo > maxm {
+                    mod_rol_alvo = maxm
+                }
+                mod_rol_pendente = verdadeiro
+            }
+            retorne 0
+        }
+        se tpm == 3 {
+            mod_sb_arrasto = falso
+            retorne 0
+        }
+        retorne 0
+    }
+    seja b = clique_botao()
+    seja tp = clique_tipo()
+    se b == 4 ou b == 5 {
+        seja maxoff = total_alt - view_alt
+        se maxoff < 0 {
+            maxoff = 0
+        }
+        se b == 4 {
+            rol_alvo = rol_alvo - 57
+        } senao {
+            rol_alvo = rol_alvo + 57
+        }
+        se rol_alvo < 0 {
+            rol_alvo = 0
+        }
+        se rol_alvo > maxoff {
+            rol_alvo = maxoff
+        }
+        rol_pendente = verdadeiro
+        retorne 0
+    }
+    se b != 1 {
+        retorne 0
+    }
+    seja ax = clique_x()
+    seja ay = clique_y()
+    seja wx = ax + view_x
+    seja wy = ay + view_y
+    seja maxoff2 = total_alt - view_alt
+    se maxoff2 < 0 {
+        maxoff2 = 0
+    }
+    se tp == 1 {
+        # o atalho "▼ fim" (so existe longe do fim)
+        se total_alt > view_alt e rol_yoff < maxoff2 - 4 e wx >= tam_l - 66 e wx <= tam_l - 20 e wy >= view_y + view_alt - 28 e wy <= view_y + view_alt - 6 {
+            rol_alvo = maxoff2
+            rol_pendente = verdadeiro
+            retorne 0
+        }
+        # o trilho da barra de rolagem
+        se total_alt > view_alt e wx >= tam_l - 40 {
+            sb_arrasto = verdadeiro
+            rol_alvo = div_int(ay * total_alt, view_alt) - div_int(view_alt, 2)
+            se rol_alvo < 0 {
+                rol_alvo = 0
+            }
+            se rol_alvo > maxoff2 {
+                rol_alvo = maxoff2
+            }
+            rol_pendente = verdadeiro
+            retorne 0
+        }
+        # comeco de uma selecao (ou um clique que a limpa)
+        seja pos = pos_em(ax, ay)
+        sel_li_a = pos[0]
+        sel_ci_a = pos[1]
+        sel_li_b = pos[0]
+        sel_ci_b = pos[1]
+        arrastando = verdadeiro
+        salvar(ARQ_BANDA, "limpar")
+        retorne 0
+    }
+    se tp == 2 {
+        se sb_arrasto {
+            rol_alvo = div_int(ay * total_alt, view_alt) - div_int(view_alt, 2)
+            se rol_alvo < 0 {
+                rol_alvo = 0
+            }
+            se rol_alvo > maxoff2 {
+                rol_alvo = maxoff2
+            }
+            rol_pendente = verdadeiro
+            retorne 0
+        }
+        se arrastando {
+            seja pos2 = pos_em(ax, ay)
+            sel_li_b = pos2[0]
+            sel_ci_b = pos2[1]
+            escrever_banda(ax, ay)
+            retorne 0
+        }
+        retorne 0
+    }
+    se tp == 3 {
+        se sb_arrasto {
+            sb_arrasto = falso
+            retorne 0
+        }
+        se arrastando {
+            arrastando = falso
+            seja pos3 = pos_em(ax, ay)
+            sel_li_b = pos3[0]
+            sel_ci_b = pos3[1]
+            salvar(ARQ_BANDA, "limpar")
+            seja tinha = sel_ativa
+            sel_ativa = nao (sel_li_a == sel_li_b e sel_ci_a == sel_ci_b)
+            se sel_ativa ou tinha {
+                rol_pendente = verdadeiro
+            }
+            retorne 0
+        }
+        retorne 0
+    }
+    retorne 0
+}
+
+# ---------- acoes da conversa ----------
+
+funcao avisar(txt) {
+    # build125: avisar SEM remontar a janela - o rotulo de
+    # status ja existe na tela e mudar_texto o atualiza no
+    # lugar. E metade da correcao do "copiar desmaximiza":
+    # copiar nao fecha nem recria janela nenhuma.
+    aviso_txt = txt
+    se rot_aviso != 0 e tela == "conversa" {
+        mudar_texto(rot_aviso, txt)
+    } senao {
+        acao = "atualizar"
+        fechar(jan)
+    }
+}
+
+# ---------- build126: o medidor (Frente 6) ----------
+
+funcao ler_uso() {
+    # O ia.py regrava o uso-atual.txt DURANTE a geracao (a
+    # vigia do /slots) e no fim dela (o usage exato da
+    # resposta): prompt, gerados e a janela real.
+    tentar {
+        seja cru = carregar(ARQ_USO)
+        para linha em dividir(cru, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 {
+                se par[0] == "prompt" {
+                    ctx_prompt = numero(par[1])
+                }
+                se par[0] == "gerados" {
+                    ctx_gerados = numero(par[1])
+                }
+                se par[0] == "janela" {
+                    # build135 (F2): janela=0 e a assinatura
+                    # do turno da NUVEM (o ia.py nao conhece a
+                    # janela dela) - guardar o 0 e marcar: o
+                    # medidor mostra tokens e taxa, sem %.
+                    ctx_janela = numero(par[1])
+                    ctx_nuvem = numero(par[1]) == 0
+                }
+                se par[0] == "taxa_txt" {
+                    ctx_taxa_txt = aparar(par[1])
+                }
+                se par[0] == "exato" {
+                    ctx_taxa_exata = par[1] == "sim"
+                }
+            }
+        }
+    } erro {}
+    retorne ctx_prompt + ctx_gerados
+}
+
+funcao medidor_txt() {
+    seja tot = ctx_prompt + ctx_gerados
+    # build135 (F2): turno da NUVEM - nao ha janela conhecida,
+    # entao nada de % inventada: tokens usados e a taxa.
+    se ctx_nuvem {
+        se tot == 0 {
+            retorne "Contexto: nada usado ainda (nuvem)"
+        }
+        seja txn = "Contexto: " + texto(tot) + " tokens"
+        se ctx_taxa_txt != "" {
+            se ctx_taxa_exata {
+                txn = txn + " · " + ctx_taxa_txt + " tok/s no último turno"
+            } senao {
+                txn = txn + " · gerando a " + ctx_taxa_txt + " tok/s"
+            }
+        }
+        retorne txn + " (nuvem)"
+    }
+    se tot == 0 {
+        retorne "Contexto: nada usado ainda (janela de " + texto(ctx_janela) + " tokens)"
+    }
+    # build127 (Frente 7): a % com UMA casa decimal, por
+    # aritmetica inteira - antes saia o float cru ("0.5859375%"
+    # na foto do dono). 96 de 16384 -> "0,6%".
+    seja p10 = div_int(tot * 1000, ctx_janela)
+    se (tot * 1000) % ctx_janela * 2 >= ctx_janela {
+        p10 = p10 + 1
+    }
+    seja txt = "Contexto: " + texto(tot) + " de " + texto(ctx_janela) + " tokens (" + texto(div_int(p10, 10)) + "," + texto(p10 % 10) + "%)"
+    # build127 (Frente 5): a taxa de geracao em tokens/s -
+    # ao vivo durante a geracao (a vigia do ia.py a atualiza
+    # no uso-atual.txt) e a exata dos timings no fim do turno.
+    se ctx_taxa_txt != "" {
+        se ctx_taxa_exata {
+            txt = txt + " · " + ctx_taxa_txt + " tok/s no último turno"
+        } senao {
+            txt = txt + " · gerando a " + ctx_taxa_txt + " tok/s"
+        }
+    }
+    retorne txt
+}
+
+funcao atualizar_medidor() {
+    # Sem remontar: os widgets sao os da montagem atual e o
+    # tique os atualiza enquanto a IA gera (Frente 6).
+    se rot_medidor != 0 {
+        mudar_texto(rot_medidor, medidor_txt())
+    }
+    se barra_medidor != 0 {
+        seja tot = ctx_prompt + ctx_gerados
+        # build135 (F2): janela 0 (nuvem) nao divide - a
+        # barra fica em 0 em vez de uma fracao inventada.
+        se ctx_nuvem ou ctx_janela <= 0 {
+            mudar_progresso(barra_medidor, 0)
+        } senao {
+            mudar_progresso(barra_medidor, tot * 1.0 / ctx_janela)
+        }
+    }
+    retorne 0
+}
+
+# ---------- build126: a compactacao (Frente 7) ----------
+
+funcao estimar_contexto() {
+    # A ocupacao provavel da proxima pergunta: o ultimo uso
+    # medido, ou a estimativa por caracteres (~3 por token
+    # em portugues) quando ainda nao houve turno medido.
+    seja tot = ctx_prompt + ctx_gerados
+    se tot > 0 {
+        retorne tot
+    }
+    seja chars = 0
+    para m em mensagens {
+        chars = chars + tamanho(m["texto"])
+    }
+    retorne chars / 3
+}
+
+funcao precisa_compactar() {
+    # Janela enchendo (o historico + a resposta longa + o
+    # RAG nao cabem juntos): compacta ANTES de perguntar,
+    # nunca por corte silencioso no meio.
+    se tamanho(mensagens) < 7 {
+        retorne falso
+    }
+    retorne estimar_contexto() > 10000
+}
+
+funcao disparar_pergunta(q) {
+    campo_txt = ""
+    prov_aviso = ""
+    # build135 (F2): a origem e o motivo sao DESTE turno - os
+    # arquivos velhos saem junto dos outros marcadores.
+    origem_turno = ""
+    pergunta_em_voo = q
+    # build127 (Frente 5): a taxa do turno anterior nao pode
+    # aparecer como "ao vivo" antes da vigia escrever a nova.
+    ctx_taxa_txt = ""
+    ctx_taxa_exata = falso
+    # build125 (Frente 3): a memoria vai ANTES da pergunta
+    # nova entrar na lista - o historico sao as trocas
+    # anteriores, nao esta.
+    gravar_historico()
+    adicionar_conversa("voce", q)
+    salvar(ARQ_PERGUNTA, q)
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/resposta.fim /opt/propria/dados/.sistema/ia/servidor-caiu.txt /opt/propria/dados/.sistema/ia/resposta-origem.txt /opt/propria/dados/.sistema/ia/motivo-ia.txt; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py perguntar @/opt/propria/dados/.sistema/ia/pergunta-atual.txt > /opt/propria/dados/.sistema/ia/resposta-atual.txt 2>&1; echo fim > /opt/propria/dados/.sistema/ia/resposta.fim' >/dev/null 2>&1 &"])
+    fase = "pensando"
+    acao = "atualizar"
+    fechar(jan)
+    retorne 0
+}
+
+funcao iniciar_compactacao(q) {
+    # As mensagens ANTIGAS (tudo menos as 4 ultimas = as
+    # duas trocas recentes) vao para o ia.py resumir; a
+    # pergunta do dono ESPERA na fila (pergunta_guardada) -
+    # nao se perde nem se atrasa alem do resumo.
+    pergunta_guardada = q
+    campo_txt = ""
+    aviso_txt = ""
+    seja antigas = []
+    seja i = 0
+    enquanto i < tamanho(mensagens) - 4 {
+        adicionar(antigas, mensagens[i])
+        i = i + 1
+    }
+    tentar {
+        salvar(ARQ_RESUMO_ENTRADA, para_json(antigas))
+    } erro {}
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/resumo.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py resumir-conversa @/opt/propria/dados/.sistema/ia/resumo-entrada.json > /opt/propria/dados/.sistema/ia/resumo-saida.txt 2>/dev/null; echo fim > /opt/propria/dados/.sistema/ia/resumo.fim' >/dev/null 2>&1 &"])
+    fase = "compactando"
+    acao = "atualizar"
+    fechar(jan)
+    retorne 0
+}
+
+funcao concluir_compactacao() {
+    seja resumo = ""
+    tentar {
+        resumo = aparar(carregar(ARQ_RESUMO_SAIDA))
+    } erro {}
+    seja recentes = []
+    seja i = tamanho(mensagens) - 4
+    se i < 0 {
+        i = 0
+    }
+    enquanto i < tamanho(mensagens) {
+        adicionar(recentes, mensagens[i])
+        i = i + 1
+    }
+    se resumo != "" {
+        # O resumo ENTRA na conversa, VISIVEL, no lugar das
+        # antigas - e o aviso na linha de status. Nada de
+        # truncar em silencio (a exigencia da Frente 7).
+        mensagens = [{"autor": "voce", "texto": "(a conversa anterior foi resumida automaticamente para caber na janela)"}, {"autor": "ia", "texto": "Resumo da conversa anterior: " + resumo}]
+        aviso_txt = "A conversa ficou longa: resumi a parte antiga para caber na janela do modelo."
+    } senao {
+        mensagens = [{"autor": "ia", "texto": "(A parte mais antiga desta conversa foi arquivada automaticamente para caber na janela do modelo.)"}]
+        aviso_txt = "Não consegui resumir a conversa antiga; sigo com a parte mais recente."
+    }
+    para m em recentes {
+        adicionar(mensagens, m)
+    }
+    sel_ativa = falso
+    view_sujo = verdadeiro
+    retorne 0
+}
+
+funcao ao_perguntar() {
+    seja q = aparar(valor(campo_pergunta))
+    se q == "" {
+        retorne 0
+    }
+    campo_txt = ""
+    aviso_txt = ""
+    # build126 (Frente 7): janela enchendo -> compacta
+    # primeiro; a pergunta segue logo depois do resumo.
+    se precisa_compactar() {
+        iniciar_compactacao(q)
+        retorne 0
+    }
+    disparar_pergunta(q)
+    retorne 0
+}
+
+funcao ao_nova_conversa() {
+    # build125 (Frente 3): recomecar sem fechar o app - a
+    # memoria zera aqui e no arquivo (o ia.py le o que
+    # estiver gravado; "[]" = conversa vazia).
+    mensagens = []
+    sel_ativa = falso
+    arrastando = falso
+    view_sujo = verdadeiro
+    rol_yoff = 0
+    rol_alvo = 0
+    tentar {
+        salvar(ARQ_HISTORICO, "[]")
+    } erro {}
+    aviso_txt = "Conversa nova: pode perguntar do zero."
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_tentar() {
+    # build123: no estado "o modelo nao subiu", tentar acordar
+    # de novo (re-roda a deteccao).
+    servidor_falhou = falso
+    falha_linhas = []
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao copiar_texto(txt, destino_txt, rotulo_ok) {
+    # O texto vai para a area de transferencia (ajudante X11,
+    # lancado DESTACADO - filho direto do processo grafico, o
+    # dono da selecao morria junto no remontar: achado do
+    # aceite build124) E para um arquivo nos arquivos do
+    # dono. build125: NAO remonta mais - a confirmacao vai
+    # pelo rotulo de status (avisar), e o estado da janela
+    # (inclusive o maximizado) fica intocado.
+    salvar(ARQ_COPIA, txt)
+    salvar(destino_txt, txt)
+    executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " copiar /opt/propria/dados/.sistema/ia/conversa-copia.txt >/dev/null 2>&1 &"])
+    avisar(rotulo_ok)
+}
+
+funcao ao_copiar_conversa() {
+    se tamanho(mensagens) == 0 {
+        avisar("Ainda nao ha conversa para copiar.")
+        retorne 0
+    }
+    copiar_texto(conversa_texto(), "dados/IA-conversa.txt", "Conversa copiada - e salva em IA-conversa.txt nos seus arquivos.")
+}
+
+funcao ao_copiar_resposta() {
+    seja r = ultima_resposta()
+    se r == "" {
+        avisar("Ainda nao ha resposta da IA para copiar.")
+        retorne 0
+    }
+    copiar_texto(r, "dados/IA-resposta.txt", "Resposta copiada - e salva em IA-resposta.txt nos seus arquivos.")
+}
+
+funcao ao_copiar_selecao() {
+    # build125 (Frente 1): copia SO o trecho arrastado - o
+    # pedido central do dono (ele nao queria copiar a
+    # resposta inteira para aproveitar um pedaco de codigo).
+    seja t = texto_selecao()
+    se t == "" {
+        avisar("Nenhum trecho selecionado - arraste o mouse sobre o texto para marcar.")
+        retorne 0
+    }
+    copiar_texto(t, "dados/IA-selecao.txt", "Trecho copiado - e salvo em IA-selecao.txt nos seus arquivos.")
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    tentar {
+        salvar(ARQ_BANDA, "sair")
+    } erro {}
+    fechar(jan)
+}
+
+funcao ao_nada(item) {}
+
+# ---------- downloads ----------
+
+funcao iniciar_download(nome, rotulo, url, bytes, ativar, substituir, volta) {
+    dl_rotulo = rotulo
+    dl_total = bytes
+    dl_ativar = ativar
+    dl_volta = volta
+    fase = "baixando"
+    # A tela de progresso do download mora na conversa (e o
+    # tique que vigia o fim so existe nela): sem trocar a
+    # tela, baixar pela tela de Modelos nao mostrava
+    # progresso nenhum - achado do aceite build124.
+    tela = "conversa"
+    seja cmd = "IA_MODELO_URL='" + url + "' IA_MODELO_NOME='" + nome + "' IA_MODELO_ROTULO='" + rotulo + "'"
+    se ativar {
+        cmd = cmd + " IA_MODELO_ATIVAR=1"
+    }
+    se substituir {
+        cmd = cmd + " IA_MODELO_SUBSTITUIR=1"
+    }
+    cmd = cmd + " nohup sh " + INSTALAR_MODELO + " > /opt/propria/dados/.sistema/ia/download-modelo.log 2>&1 &"
+    executar_cmd(["/bin/sh", "-c", cmd])
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_baixar() {
+    # Estado A (sem modelo): o padrao, ativando.
+    iniciar_download("Qwen3-1.7B-Q8_0.gguf", "Qwen3-1.7B (Q8_0)", "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", 1834426016, verdadeiro, falso, "conversa")
+}
+
+funcao ao_trocar() {
+    # Estado B (modelo antigo): o padrao novo, forcando.
+    iniciar_download("Qwen3-1.7B-Q8_0.gguf", "Qwen3-1.7B (Q8_0)", "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf", 1834426016, verdadeiro, verdadeiro, "conversa")
+}
+
+funcao ao_abrir_modelos() {
+    # build133 (F3): ler_modelos() NAO roda mais aqui - a
+    # montagem (montar_modelos) ja o chama; rodar nos dois era
+    # o subprocesso ia.py modelos 2x na entrada da tela.
+    mod_sel = -1
+    sug_sel = -1
+    tela = "modelos"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_voltar_conversa() {
+    tela = "conversa"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- tela Modelos: selecoes e acoes ----------
+
+# ---------- build133 (F3 Fase 2): selecao SEM pisca ----------
+# DONO DA RODA (R6, declarado): roda SOBRE a lista de sugeridos
+# ou de instalados = a LISTA rola (motor, interno dela); roda
+# sobre a FAIXA da barra da regiao (sarjeta da direita) = a
+# REGIAO rola (ao_area "modelos"); roda em qualquer outro ponto
+# da regiao = ninguem (comportamento provado desde a build127).
+# A selecao NAO fecha a janela: o motor ja destaca a linha no
+# clique; o app so atualiza rotulos vivos por mudar_texto.
+
+funcao texto_aviso_kv() {
+    retorne "Aviso: este modelo pode não caber na memória desta máquina - ele, somado ao contexto de 16 mil, passa da RAM: ele pode não abrir. O download não é bloqueado."
+}
+
+funcao det_link_de(s) {
+    retorne quebrar_med(s["url"], det_larg)
+}
+
+funcao det_nota_de(s) {
+    # nota + (se nao couber nesta maquina) o aviso KV, ja
+    # quebrados MEDIDOS em det_larg - nunca cortam a direita.
+    seja ls = quebrar_med(s["nota"], det_larg)
+    se ram_bytes > 0 e s["bytes"] + s["kv"] > ram_bytes {
+        para lw em quebrar_med(texto_aviso_kv(), det_larg) {
+            adicionar(ls, lw)
+        }
+    }
+    retorne ls
+}
+
+funcao calcular_det_max() {
+    # R1: a faixa do detalhe e dimensionada pelo PIOR CASO das
+    # 11 sugestoes: link medido + nota medida + aviso KV
+    # (contado SEMPRE no dimensionamento, apareca ou nao).
+    det_link_max = 0
+    det_nota_max = 0
+    para s em SUGESTOES {
+        seja nl = tamanho(quebrar_med(s["url"], det_larg))
+        se nl > det_link_max {
+            det_link_max = nl
+        }
+        seja nn = tamanho(quebrar_med(s["nota"], det_larg)) + tamanho(quebrar_med(texto_aviso_kv(), det_larg))
+        se nn > det_nota_max {
+            det_nota_max = nn
+        }
+    }
+}
+
+funcao atualizar_detalhe() {
+    # Reescreve os rotulos PRE-ALOCADOS do detalhe; slot sem
+    # conteudo recebe "" (sem texto-fantasma da selecao anterior).
+    se tamanho(det_rot_ids) == 0 {
+        retorne 0
+    }
+    seja cab = ""
+    seja lk = []
+    seja nt = []
+    se sug_sel >= 0 e sug_sel < tamanho(SUGESTOES) {
+        cab = "Link oficial (botão Copiar o link, abaixo):"
+        lk = det_link_de(SUGESTOES[sug_sel])
+        nt = det_nota_de(SUGESTOES[sug_sel])
+    }
+    seja k = 0
+    enquanto k < tamanho(det_rot_ids) {
+        seja txt = ""
+        se k == 0 {
+            txt = cab
+        } senao {
+            se k <= det_link_max {
+                se k - 1 < tamanho(lk) {
+                    txt = lk[k - 1]
+                }
+            } senao {
+                seja j = k - 1 - det_link_max
+                se j < tamanho(nt) {
+                    txt = nt[j]
+                }
+            }
+        }
+        se det_rot_ids[k] != 0 {
+            mudar_texto(det_rot_ids[k], txt)
+        }
+        k = k + 1
+    }
+    retorne 0
+}
+
+funcao atualizar_cabe_inst() {
+    # R2: o aviso de cabimento dos instalados mora em 2 rotulos
+    # PRE-ALOCADOS (a faixa de 44 px existe sempre) - selecionar
+    # um modelo que nao cabe preenche; um que cabe, esvazia.
+    se tamanho(mod_cabe_ids) < 2 {
+        retorne 0
+    }
+    seja t1 = ""
+    seja t2 = ""
+    se mod_sel >= 0 e mod_sel < tamanho(modelos_inst) e modelos_inst[mod_sel]["cabe"] == "nao-cabe" {
+        t1 = "Aviso: este modelo pode não caber na memória desta máquina - ele, somado"
+        t2 = "ao contexto de 16 mil, passa da RAM: ele pode não abrir. A troca não é bloqueada."
+    }
+    se mod_cabe_ids[0] != 0 {
+        mudar_texto(mod_cabe_ids[0], t1)
+    }
+    se mod_cabe_ids[1] != 0 {
+        mudar_texto(mod_cabe_ids[1], t2)
+    }
+    retorne 0
+}
+
+funcao definir_mod_aviso(txt) {
+    # R3: avisos que FICAM na tela Modelos (copiar link, ja e o
+    # ativo, ja na estante, licenca) atualizam no lugar.
+    mod_aviso = txt
+    se mod_aviso_id != 0 {
+        mudar_texto(mod_aviso_id, txt)
+    }
+}
+
+funcao ao_mod_sel(item) {
+    seja i = 0
+    seja achou = -1
+    para l em mod_linhas {
+        se l == item {
+            achou = i
+        }
+        i = i + 1
+    }
+    se achou < 0 ou achou == mod_sel {
+        retorne 0
+    }
+    mod_sel = achou
+    # build134 (A1-a): trocar a selecao desarma a exclusao.
+    mod_excluir_nome = ""
+    se mod_lista_id != 0 {
+        selecionar_lista(mod_lista_id, mod_sel)
+    }
+    se rot_mod_sel_id != 0 {
+        mudar_texto(rot_mod_sel_id, "Selecionado: " + modelos_inst[mod_sel]["rotulo"])
+    }
+    atualizar_cabe_inst()
+    retorne 0
+}
+
+funcao ao_sug_sel(item) {
+    seja i = 0
+    seja achou = -1
+    para l em sug_linhas {
+        se l == item {
+            achou = i
+        }
+        i = i + 1
+    }
+    se achou < 0 ou achou == sug_sel {
+        retorne 0
+    }
+    sug_sel = achou
+    # build134 (A1-a): mexer nos sugeridos tambem desarma.
+    mod_excluir_nome = ""
+    se sug_lista_id != 0 {
+        selecionar_lista(sug_lista_id, sug_sel)
+    }
+    atualizar_detalhe()
+    retorne 0
+}
+
+funcao ao_usar_sel() {
+    se mod_sel < 0 ou mod_sel >= tamanho(modelos_inst) {
+        retorne 0
+    }
+    seja m = modelos_inst[mod_sel]
+    se m["nome"] == ativo_nome {
+        definir_mod_aviso("Esse ja e o modelo ativo.")
+        retorne 0
+    }
+    # O ia.py aponta o symlink e derruba o servidor (ele esta
+    # com o modelo velho na memoria); a conversa acorda com o
+    # novo, sob demanda.
+    executar_cmd(["python3", IA_PY, "usar", m["nome"]])
+    ler_modelos()
+    # build131 (Frente B): trocou para um modelo que pode nao
+    # caber - o aviso fica registrado na tela de Modelos (ele
+    # ja estava no detalhe, antes do toque; aqui e o eco).
+    se m["cabe"] == "nao-cabe" {
+        mod_aviso = "Aviso: " + m["rotulo"] + " pode não caber na memória desta máquina."
+    }
+    modelo_antigo = contem(m["nome"], "0.5B") ou contem(m["rotulo"], "Qwen2")
+    tela = "conversa"
+    servidor_falhou = falso
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_excluir_sel() {
+    # build134 (A1-a): o [Excluir] do modelo selecionado da
+    # prateleira, no padrao de dois toques da casa (o mesmo
+    # do Remover do usuarios_terminal): o 1o toque ARMA - o
+    # botao remonta como "Confirmar exclusão?" e o aviso
+    # explica; o 2o, com o MESMO modelo armado, executa.
+    # Selecionar outro modelo desarma (ao_mod_sel e
+    # ao_sug_sel zeram mod_excluir_nome).
+    se mod_sel < 0 ou mod_sel >= tamanho(modelos_inst) {
+        retorne 0
+    }
+    seja m = modelos_inst[mod_sel]
+    se mod_excluir_nome != m["nome"] {
+        mod_excluir_nome = m["nome"]
+        mod_aviso = "Excluir " + m["rotulo"] + " (" + fmt_tamanho(m["bytes"]) + ")? Toque em Confirmar exclusão para apagar de vez."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # Confirmado: apaga o .gguf, o .info dele e um .tmp
+    # irmao que tenha sobrado - os arquivos por modelo que
+    # o gerenciador cria (ia.py listar/importar e o
+    # instalar-modelo.sh). O nome vem da LISTAGEM da
+    # prateleira, nunca de texto livre, e a remocao e por
+    # argv (["rm", "-f", ...]), o mesmo mecanismo que o
+    # tique usa para apagar os arquivos de marca.
+    seja nome = m["nome"]
+    seja era_ativo = nome == ativo_nome
+    tentar {
+        executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/modelos/" + nome, "/opt/propria/dados/.sistema/ia/modelos/" + nome + ".info", "/opt/propria/dados/.sistema/ia/modelos/" + nome + ".tmp"])
+        se era_ativo {
+            # O ativo e um symlink para o arquivo apagado:
+            # sem tirar o link e o modelo-info.txt, o app
+            # apontaria para um arquivo que nao existe.
+            # Tirados, a deteccao cai no caminho de sempre
+            # do "modelo ativo ausente" (fase sem-modelo).
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/modelo.gguf", "/opt/propria/dados/.sistema/ia/modelo-info.txt"])
+        }
+    } erro {}
+    mod_excluir_nome = ""
+    mod_sel = -1
+    ler_modelos()
+    se era_ativo {
+        servidor_falhou = falso
+        falha_linhas = []
+        fase = "sem-modelo"
+    }
+    mod_aviso = "Modelo excluído: " + m["rotulo"] + ". O espaço foi liberado - ele pode ser baixado de novo."
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_baixar_sel() {
+    se sug_sel < 0 ou sug_sel >= tamanho(SUGESTOES) {
+        retorne 0
+    }
+    seja s = SUGESTOES[sug_sel]
+    se modelo_esta_instalado(s["nome"]) {
+        definir_mod_aviso("Esse modelo ja esta na estante (veja em Instalados).")
+        retorne 0
+    }
+    # build125 (Frente 4): modelo com licenca do dono (o
+    # Gemma do Google) nao baixa anonimo - o site devolve
+    # erro sem o aceite. A tela explica e aponta o caminho
+    # (navegador + Procurar); nao tenta um download fadado.
+    se tem_chave(s, "licenca") e s["licenca"] == verdadeiro {
+        definir_mod_aviso("Este e por licenca: baixe pelo link no navegador e importe em Procurar.")
+        retorne 0
+    }
+    # Sem nenhum modelo ativo, baixar ja ativa; com um ativo,
+    # o novo so entra na estante (a troca e escolha dele).
+    seja ativar = nao existe_abs(ARQ_MODELO)
+    iniciar_download(s["nome"], s["rotulo"], s["url"], s["bytes"], ativar, falso, "modelos")
+}
+
+funcao ao_copiar_link() {
+    se sug_sel < 0 ou sug_sel >= tamanho(SUGESTOES) {
+        retorne 0
+    }
+    salvar(ARQ_COPIA, SUGESTOES[sug_sel]["url"])
+    executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " copiar /opt/propria/dados/.sistema/ia/conversa-copia.txt >/dev/null 2>&1 &"])
+    # R3: o link COMPLETO vai para o arquivo de copia (a exibicao
+    # pode ser quebrada em linhas); o aviso atualiza no lugar.
+    definir_mod_aviso("Link copiado: " + SUGESTOES[sug_sel]["rotulo"] + ".")
+}
+
+funcao ao_abrir_procurar() {
+    proc_itens = []
+    proc_linhas = []
+    proc_sel = -1
+    tentar {
+        seja out = executar_cmd(["/bin/sh", "-c", "ls -1 /opt/propria/dados/downloads/*.gguf /opt/propria/dados/*.gguf 2>/dev/null"])
+        para l em dividir(out, "\n") {
+            seja p = aparar(l)
+            se p != "" {
+                adicionar(proc_itens, p)
+            }
+        }
+    } erro {}
+    para p em proc_itens {
+        seja partes = dividir(p, "/")
+        adicionar(proc_linhas, partes[tamanho(partes) - 1])
+    }
+    tela = "procurar"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_proc_sel(item) {
+    seja i = 0
+    para l em proc_linhas {
+        se l == item {
+            proc_sel = i
+        }
+        i = i + 1
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_importar() {
+    seja caminho = ""
+    se campo_proc != 0 {
+        caminho = aparar(valor(campo_proc))
+    }
+    se caminho == "" e proc_sel >= 0 e proc_sel < tamanho(proc_itens) {
+        caminho = proc_itens[proc_sel]
+    }
+    se caminho == "" {
+        proc_aviso = "Escolha um arquivo da lista ou digite o caminho dele."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # O caminho vai por ARQUIVO (o mesmo cuidado da pergunta):
+    # texto do usuario nao vira comando de shell.
+    salvar(ARQ_IMP_CAMINHO, caminho)
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/importar.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py importar \"$(cat /opt/propria/dados/.sistema/ia/importar-caminho.txt)\" > /opt/propria/dados/.sistema/ia/importar.txt 2>&1; echo fim > /opt/propria/dados/.sistema/ia/importar.fim' >/dev/null 2>&1 &"])
+    fase = "importando"
+    proc_aviso = "Importando..."
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_usar_importado() {
+    se proc_importado == "" {
+        retorne 0
+    }
+    executar_cmd(["python3", IA_PY, "usar", proc_importado])
+    ler_modelos()
+    proc_importado = ""
+    proc_aviso = ""
+    tela = "conversa"
+    servidor_falhou = falso
+    detectar()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_voltar_modelos() {
+    tela = "modelos"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- build130: biblioteca, guardar, resumir ----------
+
+funcao ultima_pergunta() {
+    seja i = tamanho(mensagens) - 1
+    enquanto i >= 0 {
+        se mensagens[i]["autor"] == "voce" {
+            retorne mensagens[i]["texto"]
+        }
+        i = i - 1
+    }
+    retorne ""
+}
+
+funcao ler_biblioteca() {
+    bib_notas = []
+    bib_linhas = []
+    bib_total = 0
+    tentar {
+        seja out = executar_cmd(["python3", IA_PY, "biblioteca"])
+        para linha em dividir(out, "\n") {
+            seja p = dividir(aparar(linha), "|")
+            se tamanho(p) >= 2 e p[0] == "BIBLIOTECA" {
+                bib_total = numero(p[1])
+            }
+            se tamanho(p) >= 5 e p[0] == "NOTA" {
+                seja alvos = []
+                se p[4] != "" {
+                    alvos = dividir(p[4], ";")
+                }
+                # build132 (Frente 1): o sexto campo do mapa -
+                # 'ia' = a nota carrega a marca de origem
+                # (resposta antiga da IA, fora das fontes).
+                # build135 (F2): o campo estendido da F1 -
+                # ia-nuvem/ia-local dizem QUAL motor gerou a
+                # nota; 'ia' sozinho e a marca sem provedor.
+                seja origem = falso
+                seja prov = ""
+                se tamanho(p) >= 6 {
+                    origem = p[5] == "ia" ou p[5] == "ia-nuvem" ou p[5] == "ia-local"
+                    se p[5] == "ia-nuvem" {
+                        prov = "nuvem"
+                    }
+                    se p[5] == "ia-local" {
+                        prov = "local"
+                    }
+                }
+                adicionar(bib_notas, {"id": p[1], "titulo": p[2], "tags": p[3], "alvos": alvos, "origem_ia": origem, "origem_prov": prov})
+            }
+        }
+    } erro {}
+    # As linhas da lista: titulo (+ tags); titulo repetido
+    # ganha o id ao lado para a linha continuar unica (o
+    # toque casa pelo texto da linha). build132: a nota
+    # marcada ganha o selo [resposta da IA] no fim da linha.
+    para n em bib_notas {
+        seja l = n["titulo"]
+        seja rep = 0
+        para m em bib_notas {
+            se m["titulo"] == l {
+                rep = rep + 1
+            }
+        }
+        se rep > 1 {
+            l = l + " (" + n["id"] + ")"
+        }
+        se n["tags"] != "" {
+            l = l + "  -  " + n["tags"]
+        }
+        se n["origem_ia"] {
+            # build135 (F2): com provedor conhecido, o selo
+            # o mostra; 'ia' sozinho mantem o selo de sempre.
+            se n["origem_prov"] == "nuvem" {
+                l = l + "  [resposta da IA · nuvem]"
+            } senao {
+                se n["origem_prov"] == "local" {
+                    l = l + "  [resposta da IA · local]"
+                } senao {
+                    l = l + "  [resposta da IA]"
+                }
+            }
+        }
+        adicionar(bib_linhas, l)
+    }
+}
+
+funcao bib_montar_alvos() {
+    bib_alvo_linhas = []
+    bib_alvo_idx = []
+    se bib_sel < 0 ou bib_sel >= tamanho(bib_notas) {
+        retorne 0
+    }
+    para aid em bib_notas[bib_sel]["alvos"] {
+        seja j = 0
+        para m em bib_notas {
+            se m["id"] == aid {
+                adicionar(bib_alvo_idx, j)
+                adicionar(bib_alvo_linhas, bib_linhas[j])
+            }
+            j = j + 1
+        }
+    }
+}
+
+funcao ao_abrir_biblioteca() {
+    ler_biblioteca()
+    bib_sel = -1
+    bib_alvo_linhas = []
+    bib_alvo_idx = []
+    bib_aviso = ""
+    tela = "biblioteca"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_voltar_biblioteca() {
+    tela = "biblioteca"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_bib_sel(item) {
+    seja i = 0
+    para l em bib_linhas {
+        se l == item {
+            bib_sel = i
+        }
+        i = i + 1
+    }
+    bib_montar_alvos()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_bib_alvo_sel(item) {
+    seja i = 0
+    para l em bib_alvo_linhas {
+        se l == item {
+            bib_sel = bib_alvo_idx[i]
+        }
+        i = i + 1
+    }
+    bib_montar_alvos()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_resumir_nota() {
+    se bib_sel < 0 ou bib_sel >= tamanho(bib_notas) {
+        retorne 0
+    }
+    seja n = bib_notas[bib_sel]
+    res_nota_id = n["id"]
+    res_nota_titulo = n["titulo"]
+    res_texto = ""
+    res_aviso = ""
+    tentar {
+        salvar(ARQ_NOTA_ATUAL, res_nota_id)
+    } erro {}
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/resumo-nota.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py resumir-nota @/opt/propria/dados/.sistema/ia/nota-atual.txt > /opt/propria/dados/.sistema/ia/resumo-nota-saida.txt 2>/dev/null; echo fim > /opt/propria/dados/.sistema/ia/resumo-nota.fim' >/dev/null 2>&1 &"])
+    fase = "resumindo-nota"
+    tela = "resumo"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_aplicar_resumo() {
+    tentar {
+        salvar(ARQ_APLICAR, para_json({"nota": res_nota_id, "resumo": res_texto}))
+    } erro {}
+    seja out = aparar(executar_cmd(["python3", IA_PY, "aplicar-resumo", "/opt/propria/dados/.sistema/ia/aplicar-resumo.json"]))
+    se comeca_com(out, "aplicado") {
+        bib_aviso = "Resumo gravado na nota \"" + res_nota_titulo + "\"."
+    } senao {
+        se comeca_com(out, "filha") {
+            bib_aviso = "A nota é intocável: o resumo virou a nota-filha \"Resumo de " + res_nota_titulo + "\"."
+        } senao {
+            bib_aviso = "Não consegui gravar o resumo. Nada foi alterado."
+        }
+    }
+    ler_biblioteca()
+    bib_sel = -1
+    bib_alvo_linhas = []
+    bib_alvo_idx = []
+    tela = "biblioteca"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_alternar_origem() {
+    # build132 (Frente 1): o toque do dono na marca de
+    # origem da nota selecionada. Marcar = a nota vira
+    # registro (a IA nao a usa mais como fonte); desmarcar =
+    # ela volta a ser documento. Quem mexe no arquivo e o
+    # ia.py (marcar-nota/desmarcar-nota); aqui so vai o id,
+    # pelo arquivo de sempre, e o mapa e relido no fim.
+    se bib_sel < 0 ou bib_sel >= tamanho(bib_notas) {
+        retorne 0
+    }
+    seja n = bib_notas[bib_sel]
+    seja id_sel = n["id"]
+    tentar {
+        salvar(ARQ_NOTA_ATUAL, id_sel)
+    } erro {}
+    seja cmd = "marcar-nota"
+    se n["origem_ia"] {
+        cmd = "desmarcar-nota"
+    }
+    seja out = aparar(executar_cmd(["python3", IA_PY, cmd, "@/opt/propria/dados/.sistema/ia/nota-atual.txt"]))
+    se out == "marcada" {
+        bib_aviso = "Nota marcada como resposta da IA: ela não entra mais nas respostas como fonte."
+    } senao {
+        se out == "desmarcada" {
+            bib_aviso = "Marca removida: a nota volta a ser usada como fonte pela IA."
+        } senao {
+            bib_aviso = "Não consegui mudar a marca agora - tente de novo."
+        }
+    }
+    ler_biblioteca()
+    bib_sel = -1
+    seja i = 0
+    para m em bib_notas {
+        se m["id"] == id_sel {
+            bib_sel = i
+        }
+        i = i + 1
+    }
+    bib_montar_alvos()
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_guardar_abrir() {
+    # Os links sugeridos vem das fontes DESTE turno (o
+    # arquivo que o ia.py grava a cada perguntar): so as
+    # notas do vault viram [[link]].
+    guard_fontes = []
+    tentar {
+        seja f = carregar(ARQ_FONTES)
+        para linha em dividir(f, "\n") {
+            seja p = dividir(aparar(linha), "|")
+            se tamanho(p) >= 3 e p[0] == "NOTA" {
+                adicionar(guard_fontes, aparar(p[2]))
+            }
+        }
+    } erro {}
+    guard_titulo = aparar(ultima_pergunta())
+    se tamanho(guard_titulo) > 60 {
+        guard_titulo = aparar(trecho(guard_titulo, 0, 60))
+    }
+    se guard_titulo == "" {
+        guard_titulo = "Nota da conversa"
+    }
+    guard_prev = []
+    seja q = quebrar(ultima_resposta(), 86)
+    seja i = 0
+    enquanto i < tamanho(q) e i < 7 {
+        adicionar(guard_prev, q[i])
+        i = i + 1
+    }
+    tela = "guardar"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_guardar_confirmar() {
+    seja titulo = aparar(valor(guard_campo))
+    se titulo == "" {
+        titulo = guard_titulo
+    }
+    tentar {
+        salvar(ARQ_NOTA_NOVA, para_json({"titulo": titulo, "texto": ultima_resposta(), "links": guard_fontes}))
+    } erro {}
+    seja out = aparar(executar_cmd(["python3", IA_PY, "guardar-nota", "/opt/propria/dados/.sistema/ia/nota-nova.json"]))
+    se comeca_com(out, "guardada") {
+        aviso_txt = "Guardada na biblioteca: \"" + titulo + "\" (marcada como resposta da IA)."
+    } senao {
+        aviso_txt = "Não consegui guardar a nota agora - tente de novo."
+    }
+    tela = "conversa"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- build135 (F2): o seletor de motor e a tela da nuvem ----------
+
+funcao ao_motor_local() {
+    prov_escolha = "local"
+    prov_aviso = ""
+    tentar {
+        salvar(ARQ_PROVEDOR, "local")
+    } erro {}
+    # Trocar para o Local com a conversa pronta acorda a
+    # reserva na hora (o caminho do Tentar de novo); com uma
+    # pergunta em voo, so a escolha fica gravada.
+    se fase == "pronta" {
+        detectar()
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_motor_nuvem() {
+    se nao nuvem_configurada {
+        # Sem chave nao ha nuvem: o toque NAO grava a
+        # escolha - explica numa linha, na propria tela, e
+        # o motor continua o Local.
+        prov_aviso = "Configure a chave da nuvem para usar este motor."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    prov_escolha = "nuvem"
+    prov_aviso = ""
+    tentar {
+        salvar(ARQ_PROVEDOR, "nuvem")
+    } erro {}
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao abrir_nuvem(volta) {
+    ler_estado_nuvem()
+    nuvem_volta = volta
+    nuvem_aviso = ""
+    nuvem_teste_res = ""
+    tela = "nuvem"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_abrir_nuvem() {
+    abrir_nuvem("conversa")
+}
+
+funcao ao_abrir_nuvem_mod() {
+    abrir_nuvem("modelos")
+}
+
+funcao ao_nuvem_voltar() {
+    tela = nuvem_volta
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_nuvem_salvar() {
+    seja chave = ""
+    se campo_chave != 0 {
+        chave = aparar(valor(campo_chave))
+    }
+    seja modelo = ""
+    se campo_nuvem_modelo != 0 {
+        modelo = aparar(valor(campo_nuvem_modelo))
+    }
+    se modelo == "" {
+        modelo = "gemini-3.6-flash"
+    }
+    se chave == "" {
+        # Padrao write-only: sem a chave digitada, nada e
+        # gravado - a chave salva nunca volta para esta tela
+        # (o motor 9.17 nao tem campo com mascara).
+        nuvem_aviso = "Digite a chave do Gemini para salvar. A chave que já estiver salva nunca é mostrada."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    # A chave vai por ARQUIVO temporario (o cuidado de sempre
+    # com texto do dono: nada de chave em comando de shell):
+    # o ia.py grava a conf 600 a partir dele e o APAGA. A
+    # segunda linha GEMINI_MODELO= e o canal da troca de
+    # modelo (build135, dependencia F2 resolvida pelo
+    # coordenador no _nuvem_configurar do ia.py).
+    seja conteudo = chave
+    se modelo != "" {
+        conteudo = conteudo + "\nGEMINI_MODELO=" + modelo
+    }
+    salvar(ARQ_NUVEM_TMP, conteudo)
+    seja out = aparar(executar_cmd(["python3", IA_PY, "nuvem", "configurar", "@/opt/propria/dados/.sistema/ia/nuvem-chave-tmp.txt"]))
+    # Se o ia.py nao apagou o temporario, o app apaga: a
+    # chave nao fica em arquivo nenhum alem da conf 600.
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/ia/nuvem-chave-tmp.txt"])
+    ler_estado_nuvem()
+    se out == "ok" e nuvem_configurada {
+        se modelo != nuvem_modelo {
+            nuvem_aviso = "Chave salva. O modelo digitado não foi aceito pelo serviço da IA (use só letras, números, ponto e traço) - continua " + nuvem_modelo + "."
+        } senao {
+            nuvem_aviso = "Chave salva e configurada. A nuvem já pode ser o motor da IA."
+        }
+        nuvem_teste_res = ""
+    } senao {
+        nuvem_aviso = "Não consegui salvar a chave agora - o serviço da IA não confirmou. Tente de novo."
+    }
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_nuvem_testar() {
+    se nao nuvem_configurada {
+        nuvem_teste_res = "Nenhuma chave configurada - salve a chave antes de testar."
+        acao = "atualizar"
+        fechar(jan)
+        retorne 0
+    }
+    nuvem_teste_res = ""
+    # A chamada de rede roda destacada (o padrao nohup + .fim
+    # da casa); quem le o nuvem-teste.txt e o tique.
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/ia/nuvem-teste.fim; nohup /bin/sh -c 'python3 /opt/propria/sistema/ia/ia.py nuvem testar >/dev/null 2>&1; echo fim > /opt/propria/dados/.sistema/ia/nuvem-teste.fim' >/dev/null 2>&1 &"])
+    fase = "testando-nuvem"
+    acao = "atualizar"
+    fechar(jan)
+}
+
+funcao ao_nuvem_apagar() {
+    executar_cmd(["python3", IA_PY, "nuvem", "apagar"])
+    ler_estado_nuvem()
+    # Sem chave, a escolha "nuvem" nao pode ficar gravada:
+    # o seletor volta para o Local na hora.
+    se prov_escolha == "nuvem" {
+        prov_escolha = "local"
+        tentar {
+            salvar(ARQ_PROVEDOR, "local")
+        } erro {}
+    }
+    nuvem_aviso = "Chave apagada. A IA volta a usar o modelo local."
+    nuvem_teste_res = ""
+    acao = "atualizar"
+    fechar(jan)
+}
+
+# ---------- as telas ----------
+
+funcao cabecalho(titulo) {
+    jan = janela(titulo, tam_l, tam_a)
+    titulo_jan = titulo
+    posicao(jan, jan_x, jan_y)
+    # build125: se a janela anterior estava maximizada, a
+    # nova nasce no mesmo estado - o ajudante espera ela
+    # ficar visivel e pede a maximizacao ao gerenciador
+    # (destacado, como todos os ajudantes deste app).
+    se estava_max {
+        executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " maximizar '" + titulo + "' >/dev/null 2>&1 &"])
+    }
+    imagem(jan, "icones/ia.png", 16, 10, 48, 48, ao_nada)
+    rotulo(jan, "IA Propria", 76, 14)
+    rotulo(jan, "O assistente local do Propria OS - roda nesta máquina, sob demanda.", 76, 38)
+}
+
+funcao montar_conversa() {
+    cabecalho("IA Propria - conversa")
+    se fase == "sem-modelo" {
+        rotulo(jan, "O modelo da IA ainda NÃO está nesta máquina.", 20, 92)
+        rotulo(jan, "Sem ele, a conversa não funciona: é o cérebro local (Qwen3-1.7B,", 20, 122)
+        rotulo(jan, "fonte oficial Qwen, ~1,8 GB, uma vez só). O download é pelo", 20, 144)
+        rotulo(jan, "caminho do sistema (instalar-modelo) e precisa de internet.", 20, 166)
+        botao(jan, "Baixar o modelo agora", 20, 206, ao_baixar)
+        botao(jan, "Modelos e outras opções", 20, 252, ao_abrir_modelos)
+        # build135 (F2): sem modelo local, a nuvem tambem e
+        # caminho - a tela da chave mora a um toque daqui.
+        botao(jan, "Configurar a nuvem (Gemini)", 20, 298, ao_abrir_nuvem)
+        rotulo(jan, "Se preferir, feche e baixe depois - o bonequinho espera.", 20, 344)
+    }
+    se fase == "baixando" {
+        rot_status = rotulo(jan, "Baixando o modelo...", 20, 92)
+        rotulo(jan, "Pode deixar esta janela aberta: quando o download termina,", 20, 122)
+        rotulo(jan, "a conversa continua sozinha. Fechar a janela não cancela", 20, 144)
+        rotulo(jan, "o download - ele segue em segundo plano.", 20, 166)
+        temporizador(900, tique)
+    }
+    se fase == "acordando" {
+        rot_status = rotulo(jan, "Acordando a IA... (o serviço local sobe só agora, sob demanda)", 20, 92)
+        rotulo(jan, "Carregar o modelo pode levar um minuto na primeira vez.", 20, 122)
+        temporizador(900, tique)
+    }
+    se fase == "compactando" {
+        rot_status = rotulo(jan, "A conversa ficou longa: resumindo a parte antiga...", 20, 92)
+        rotulo(jan, "O resumo entra no lugar das mensagens antigas para a conversa", 20, 122)
+        rotulo(jan, "continuar cabendo na janela do modelo - nada se perde em silêncio.", 20, 144)
+        rotulo(jan, "A sua pergunta segue logo depois do resumo.", 20, 166)
+        temporizador(900, tique)
+    }
+    se fase == "pronta" ou fase == "pensando" {
+        seja ytopo = 84
+        se modelo_antigo {
+            rotulo(jan, "Modelo antigo no disco (anterior ao Qwen3). Ele responde, mas o", 20, ytopo)
+            rotulo(jan, "padrão atual é o Qwen3-1.7B - a troca é sua escolha:", 20, ytopo + 20)
+            botao(jan, "Trocar pelo Qwen3 1.7B", 470, ytopo - 6, ao_trocar)
+            ytopo = ytopo + 52
+        }
+        se servidor_falhou {
+            # build131 (Frente B): o texto acompanha a regra
+            # nova - o que vem sem o modelo e TRECHO ROTULADO,
+            # sem a linha de fontes de uma geracao.
+            # build132 (Frente 2): havendo MOTIVO gravado, ele
+            # ocupa o aviso (o porque, em linguagem simples) -
+            # a faixa cresce com as linhas dele; sem motivo,
+            # o texto generico de sempre.
+            se tamanho(falha_linhas) > 0 {
+                seja fi = 0
+                enquanto fi < tamanho(falha_linhas) {
+                    rotulo(jan, falha_linhas[fi], 20, ytopo + fi * 20)
+                    fi = fi + 1
+                }
+                botao(jan, "Tentar de novo", 470, ytopo + 14, ao_tentar)
+                ytopo = ytopo + tamanho(falha_linhas) * 20 + 8
+            } senao {
+                rotulo(jan, "O modelo não subiu nesta máquina; o que aparece vem marcado", 20, ytopo)
+                rotulo(jan, "como trecho das suas notas - não é resposta gerada.", 20, ytopo + 20)
+                botao(jan, "Tentar de novo", 470, ytopo + 14, ao_tentar)
+                ytopo = ytopo + 46
+            }
+        }
+        # build135 (F2): o SELETOR DE MOTOR, junto do
+        # "Modelo ativo:": [Local] [Nuvem] e a porta da tela
+        # da chave. O ativo vem no rotulo do botao; sem chave,
+        # a Nuvem aparece "não configurada" e o toque nela so
+        # explica (ao_motor_nuvem nao grava a escolha).
+        rotulo(jan, "Motor:", 20, ytopo + 4)
+        seja txt_local = "Local"
+        seja txt_nuvem = "Nuvem"
+        se provedor_efetivo() == "local" {
+            txt_local = "Local (ativo)"
+        } senao {
+            txt_nuvem = "Nuvem (ativo)"
+        }
+        se nao nuvem_configurada {
+            txt_nuvem = "Nuvem (não configurada)"
+        }
+        botao(jan, txt_local, 66, ytopo, ao_motor_local)
+        botao(jan, txt_nuvem, 200, ytopo, ao_motor_nuvem)
+        botao(jan, "Configurar a nuvem", 430, ytopo, ao_abrir_nuvem)
+        ytopo = ytopo + 34
+        se prov_aviso != "" {
+            rotulo(jan, prov_aviso, 20, ytopo)
+            ytopo = ytopo + 24
+        }
+        se provedor_efetivo() == "nuvem" {
+            seja ma = "Modelo ativo: nuvem - Gemini"
+            se nuvem_modelo != "" {
+                ma = ma + " (" + nuvem_modelo + ")"
+            }
+            rotulo(jan, ma, 20, ytopo)
+            ytopo = ytopo + 26
+        } senao {
+            se ativo_rotulo != "" {
+                rotulo(jan, "Modelo ativo: " + ativo_rotulo, 20, ytopo)
+                ytopo = ytopo + 26
+            }
+        }
+        # build135 (F2): o selo da origem do ultimo turno -
+        # so a nuvem ganha linha propria; o local e o
+        # comportamento de sempre (a queda da nuvem com
+        # resposta local aparece na faixa de aviso, acima).
+        se origem_turno == "nuvem" {
+            rotulo(jan, "☁ Nuvem (Gemini)", 20, ytopo)
+            ytopo = ytopo + 24
+        }
+        # build126 (Frente 6): o MEDIDOR DE CONTEXTO - quanto
+        # da janela o ultimo turno ocupou (e, gerando, quanto
+        # esta ocupando agora: o tique atualiza sem remontar).
+        ler_uso()
+        rot_medidor = rotulo(jan, medidor_txt(), 20, ytopo)
+        barra_medidor = barra_progresso(jan, 420, ytopo, 220, 14, 0)
+        atualizar_medidor()
+        ytopo = ytopo + 26
+        # A visao da conversa: do fim dos avisos ate a linha
+        # de status - NADA entra nem sai deste retangulo.
+        view_y = ytopo
+        view_alt = (tam_a - 134) - ytopo
+        se view_alt < 80 {
+            view_alt = 80
+        }
+        reconstruir_linhas()
+        se tamanho(mensagens) == 0 {
+            rotulo(jan, "Pergunte alguma coisa - sobre os seus documentos ou qualquer assunto.", 20, ytopo + 6)
+        } senao {
+            desenhar_visao()
+        }
+        # Linha de status: o rotulo PERMANENTE dos avisos (a
+        # copia escreve nele sem remontar) e, com selecao
+        # ativa, o botao de copiar so o trecho.
+        seja y_nav = tam_a - 128
+        rot_aviso = rotulo(jan, aviso_txt, 20, y_nav + 6)
+        se sel_ativa {
+            botao(jan, "Copiar seleção", tam_l - 330, y_nav, ao_copiar_selecao)
+        }
+        # build130: a Biblioteca e o Guardar moram nesta
+        # linha, a direita - a Biblioteca sempre (com a
+        # conversa pronta); o Guardar, quando a ultima fala
+        # e da IA e nao ha selecao ativa (o canto esquerdo
+        # da fileira e do Copiar selecao).
+        se fase == "pronta" {
+            botao(jan, "Biblioteca", tam_l - 170, y_nav, ao_abrir_biblioteca)
+            se nao sel_ativa e ultima_resposta() != "" {
+                botao(jan, "Guardar resposta", tam_l - 360, y_nav, ao_guardar_abrir)
+            }
+        }
+        seja y_in = tam_a - 92
+        se fase == "pensando" {
+            # build135 (F2): quem esta pensando e o efetivo.
+            se provedor_efetivo() == "nuvem" {
+                rot_status = rotulo(jan, "Pensando... (a IA na nuvem está respondendo)", 20, y_in + 4)
+            } senao {
+                rot_status = rotulo(jan, "Pensando... (a IA local está respondendo)", 20, y_in + 4)
+            }
+        } senao {
+            campo_pergunta = campo(jan, 20, y_in, tam_l - 230)
+            se campo_txt != "" {
+                mudar_texto(campo_pergunta, campo_txt)
+            }
+            ao_enviar(campo_pergunta, ao_perguntar)
+            botao(jan, "Perguntar", tam_l - 190, y_in - 4, ao_perguntar)
+        }
+        # A area de clique da visao entra POR ULTIMO: fica
+        # por cima dos baloes e recebe roda, trilho e o
+        # arrasto da selecao (motor 9.10).
+        se tamanho(mensagens) > 0 {
+            area_clique(jan, view_x, view_y, tam_l - 32, view_alt, ao_area, "conversa")
+        }
+        botao(jan, "Nova conversa", 105, tam_a - 48, ao_nova_conversa)
+        botao(jan, "Modelos", 250, tam_a - 48, ao_abrir_modelos)
+        botao(jan, "Copiar conversa", 345, tam_a - 48, ao_copiar_conversa)
+        botao(jan, "Copiar resposta", 510, tam_a - 48, ao_copiar_resposta)
+        temporizador(900, tique)
+        temporizador(150, tique_rapido)
+    }
+    botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+}
+
+funcao montar_modelos() {
+    cabecalho("IA Propria - modelos")
+    ler_modelos()
+    # build133 (F3 Fase 2): ids vivos recomecam a cada montagem;
+    # a SELECAO nao remonta mais - estes ids sao o caminho dela.
+    mod_lista_id = 0
+    sug_lista_id = 0
+    rot_mod_sel_id = 0
+    mod_cabe_ids = []
+    det_rot_ids = []
+    mod_aviso_id = 0
+    # SARJETA UNICA (R5): o conteudo acaba em tam_l-46; a barra
+    # da regiao mora sozinha em tam_l-26 (12 px). A largura de
+    # MEDICAO do detalhe e tam_l-66 (x=20 ate o fim do conteudo).
+    det_larg = tam_l - 66
+    seja y = 76
+    se ativo_nome == "" {
+        rotulo(jan, "Modelo ativo: nenhum nesta máquina.", 20, y)
+    } senao {
+        rotulo(jan, "Modelo ativo: " + ativo_rotulo, 20, y)
+    }
+    y = y + 30
+    # build135 (F2): a porta da tela da nuvem tambem mora
+    # aqui - e onde o dono ja gerencia os motores locais.
+    ler_estado_nuvem()
+    botao(jan, "Configurar a nuvem (Gemini)", 20, y - 4, ao_abrir_nuvem_mod)
+    se nuvem_configurada {
+        rotulo(jan, "Chave configurada.", 290, y)
+    } senao {
+        rotulo(jan, "Sem chave configurada.", 290, y)
+    }
+    y = y + 30
+    rotulo(jan, "Instalados nesta máquina (toque numa linha para escolher):", 20, y)
+    y = y + 22
+    mod_linhas = []
+    para m em modelos_inst {
+        # build134 (A1-b): esperado (do catalogo) x em disco
+        # (o getsize do ia.py). Divergencia = arquivo
+        # truncado/corrompido, dito na linha, no padrao de
+        # aviso em texto do app. Fora do catalogo (importado),
+        # nao ha esperado: fica so o tamanho em disco.
+        seja esp = esperado_de(m["nome"])
+        seja l = ""
+        se esp > 0 {
+            l = m["rotulo"] + " - esperado " + fmt_tamanho(esp) + ", em disco " + fmt_tamanho(m["bytes"])
+            se m["bytes"] != esp {
+                l = l + " - tamanho diferente do esperado"
+            }
+        } senao {
+            l = m["rotulo"] + " - " + fmt_tamanho(m["bytes"])
+        }
+        se m["nome"] == ativo_nome {
+            l = l + " (ativo)"
+        }
+        adicionar(mod_linhas, l)
+    }
+    se tamanho(mod_linhas) == 0 {
+        rotulo(jan, "(nenhum modelo instalado ainda)", 20, y + 6)
+        y = y + 30
+    } senao {
+        # altura derivada da contagem (teto 76, o de sempre)
+        seja alt_inst = 76
+        se tamanho(mod_linhas) == 1 {
+            alt_inst = 28
+        } senao {
+            se tamanho(mod_linhas) == 2 {
+                alt_inst = 52
+            }
+        }
+        seja idl = lista(jan, mod_linhas, 20, y, tam_l - 66, alt_inst, ao_mod_sel)
+        mod_lista_id = idl
+        se mod_sel >= 0 {
+            selecionar_lista(idl, mod_sel)
+        }
+        y = y + alt_inst + 8
+    }
+    botao(jan, "Usar o selecionado", 20, y, ao_usar_sel)
+    seja txtsel = ""
+    se mod_sel >= 0 e mod_sel < tamanho(modelos_inst) {
+        txtsel = "Selecionado: " + modelos_inst[mod_sel]["rotulo"]
+    }
+    rot_mod_sel_id = rotulo(jan, txtsel, 250, y + 4)
+    y = y + 42
+    # build134 (A1-a): a fileira do Excluir - a faixa existe
+    # sempre (como a do aviso de cabimento, R2); o botao so
+    # nasce com modelo na prateleira, e o rotulo dele e o
+    # estado da confirmacao: armado para o selecionado, vira
+    # "Confirmar exclusão?" (o 2o toque executa - ver
+    # ao_excluir_sel).
+    se tamanho(mod_linhas) > 0 {
+        seja txt_excluir = "Excluir o selecionado"
+        se mod_sel >= 0 e mod_sel < tamanho(modelos_inst) e mod_excluir_nome == modelos_inst[mod_sel]["nome"] {
+            txt_excluir = "Confirmar exclusão?"
+        }
+        botao(jan, txt_excluir, 20, y, ao_excluir_sel)
+    }
+    y = y + 42
+    # build131 (Frente B) + build133 (R2): o aviso de cabimento
+    # do SELECIONADO mora em 2 rotulos PRE-ALOCADOS - a faixa de
+    # 44 px existe SEMPRE (vazia quando cabe), para a selecao
+    # local nao saltar o layout nem remontar.
+    seja cab1 = ""
+    seja cab2 = ""
+    se mod_sel >= 0 e mod_sel < tamanho(modelos_inst) e modelos_inst[mod_sel]["cabe"] == "nao-cabe" {
+        cab1 = "Aviso: este modelo pode não caber na memória desta máquina - ele, somado"
+        cab2 = "ao contexto de 16 mil, passa da RAM: ele pode não abrir. A troca não é bloqueada."
+    }
+    adicionar(mod_cabe_ids, rotulo(jan, cab1, 20, y))
+    adicionar(mod_cabe_ids, rotulo(jan, cab2, 20, y + 18))
+    y = y + 44
+    # build126 (Frente 8): daqui para baixo TUDO mora numa
+    # regiao com ROLAGEM propria: sugeridos, o detalhe do
+    # sugerido, os botoes e o aviso.
+    mod_view_y = y
+    mod_view_alt = (tam_a - 60) - y
+    se mod_view_alt < 90 {
+        mod_view_alt = 90
+    }
+    sug_linhas = []
+    para s em SUGESTOES {
+        seja l2 = s["rotulo"] + " - " + s["tam_txt"]
+        se modelo_esta_instalado(s["nome"]) {
+            # build134 (A1-b): o catalogo tambem mostra o
+            # tamanho em disco ao lado do esperado (tam_txt),
+            # com o mesmo destaque de divergencia.
+            seja db = disco_de(s["nome"])
+            l2 = l2 + ", em disco " + fmt_tamanho(db)
+            se db != s["bytes"] {
+                l2 = l2 + " - tamanho diferente do esperado"
+            }
+            l2 = l2 + " (ja na estante)"
+        }
+        adicionar(sug_linhas, l2)
+    }
+    # build133 (F3): detalhe com quebrar_med (R4: o quebrar() por
+    # contagem fica INTOCADO para Procurar/Guardar/Resumo e o
+    # ler_motivo da build132) e faixa PRE-ALOCADA pelo pior caso
+    # (R1: calcular_det_max varre as 11 sugestoes com o aviso KV).
+    calcular_det_max()
+    seja det_cab = ""
+    seja det_link = []
+    seja det_nota = []
+    se sug_sel >= 0 e sug_sel < tamanho(SUGESTOES) {
+        det_cab = "Link oficial (botão Copiar o link, abaixo):"
+        det_link = det_link_de(SUGESTOES[sug_sel])
+        det_nota = det_nota_de(SUGESTOES[sug_sel])
+    }
+    seja c_det = 24 + 18 * (det_link_max + det_nota_max) + 4
+    mod_total_alt = 22 + 108 + c_det + 42 + 36 + 24
+    seja maxoff = mod_total_alt - mod_view_alt
+    se maxoff < 0 {
+        maxoff = 0
+    }
+    se mod_rol_yoff > maxoff {
+        mod_rol_yoff = maxoff
+    }
+    se mod_rol_yoff < 0 {
+        mod_rol_yoff = 0
+    }
+    mod_rol_alvo = mod_rol_yoff
+    seja cy = 0 - mod_rol_yoff
+    # build133 (F3): desenho SO de itens INTEIROS na faixa - o
+    # teste agora olha o FUNDO do item (cy + altura), nao so o topo.
+    se cy >= 0 e cy + 18 <= mod_view_alt {
+        rotulo(jan, "Sugeridos - dos donos oficiais (Qwen, Google, Meta e Prism) no Hugging Face:", 20, mod_view_y + cy)
+    }
+    cy = cy + 22
+    se cy >= 0 e cy + 100 <= mod_view_alt {
+        seja idl2 = lista(jan, sug_linhas, 20, mod_view_y + cy, tam_l - 66, 100, ao_sug_sel)
+        sug_lista_id = idl2
+        se sug_sel >= 0 {
+            selecionar_lista(idl2, sug_sel)
+        }
+    }
+    cy = cy + 108
+    # detalhe PRE-ALOCADO: 1 (cabecalho) + det_link_max +
+    # det_nota_max rotulos em posicoes FIXAS; atualizar_detalhe()
+    # reescreve os textos sem remontar ("" nos slots vazios).
+    seja idc = 0
+    se cy >= 0 e cy + 18 <= mod_view_alt {
+        idc = rotulo(jan, det_cab, 20, mod_view_y + cy)
+    }
+    adicionar(det_rot_ids, idc)
+    cy = cy + 24
+    seja li = 0
+    enquanto li < det_link_max {
+        seja idl3 = 0
+        se cy >= 0 e cy + 18 <= mod_view_alt {
+            seja tl = ""
+            se li < tamanho(det_link) {
+                tl = det_link[li]
+            }
+            idl3 = rotulo(jan, tl, 20, mod_view_y + cy)
+        }
+        adicionar(det_rot_ids, idl3)
+        cy = cy + 18
+        li = li + 1
+    }
+    seja ni = 0
+    enquanto ni < det_nota_max {
+        seja idn = 0
+        se cy >= 0 e cy + 18 <= mod_view_alt {
+            seja tn = ""
+            se ni < tamanho(det_nota) {
+                tn = det_nota[ni]
+            }
+            idn = rotulo(jan, tn, 20, mod_view_y + cy)
+        }
+        adicionar(det_rot_ids, idn)
+        cy = cy + 18
+        ni = ni + 1
+    }
+    cy = cy + 4
+    se cy >= 0 e cy + 28 <= mod_view_alt {
+        botao(jan, "Baixar o selecionado", 20, mod_view_y + cy, ao_baixar_sel)
+        botao(jan, "Copiar o link", 250, mod_view_y + cy, ao_copiar_link)
+    }
+    cy = cy + 42
+    se cy >= 0 e cy + 28 <= mod_view_alt {
+        botao(jan, "Procurar um arquivo .gguf", 20, mod_view_y + cy, ao_abrir_procurar)
+    }
+    cy = cy + 36
+    # o aviso da tela tambem e PRE-ALOCADO (rotulo vazio inclusive):
+    # definir_mod_aviso() escreve nele sem remontar (R3).
+    se cy >= 0 e cy + 18 <= mod_view_alt {
+        mod_aviso_id = rotulo(jan, mod_aviso, 20, mod_view_y + cy)
+    }
+    # a barra de rolagem da regiao, quando o conteudo passa -
+    # sozinha na sarjeta (tam_l-26), nunca sobre lista ou texto.
+    se mod_total_alt > mod_view_alt {
+        cartao(jan, tam_l - 26, mod_view_y, 12, mod_view_alt, "#202225", "#202225")
+        seja altp = mod_view_alt * mod_view_alt / mod_total_alt
+        se altp < 20 {
+            altp = 20
+        }
+        seja ypol = mod_view_y + mod_rol_yoff * (mod_view_alt - altp) / (mod_total_alt - mod_view_alt)
+        cartao(jan, tam_l - 26, ypol, 12, altp, "#e95420", "#e95420")
+    }
+    # build127 (Frente 3) + build133 (R6, dono da roda declarado
+    # no bloco da selecao): a area de clique da regiao so existe
+    # na FAIXA da barra (que nao alcanca mais a lista: ela acaba
+    # em tam_l-46 e a faixa comeca em tam_l-34).
+    se mod_total_alt > mod_view_alt {
+        area_clique(jan, tam_l - 34, mod_view_y, 26, mod_view_alt, ao_area, "modelos")
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_conversa)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+    temporizador(150, tique_rapido)
+}
+
+funcao montar_procurar() {
+    cabecalho("IA Propria - procurar")
+    se fase == "importando" {
+        rotulo(jan, "Importando o modelo para a estante...", 20, 92)
+        rotulo(jan, "A cópia pode levar um pouco em arquivos grandes.", 20, 122)
+        temporizador(900, tique)
+        botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+        retorne 0
+    }
+    seja y = 76
+    rotulo(jan, "Procurar um modelo (.gguf) que você já baixou:", 20, y)
+    y = y + 26
+    rotulo(jan, "Arquivos .gguf achados em Downloads e na pasta principal:", 20, y)
+    y = y + 22
+    se tamanho(proc_linhas) == 0 {
+        rotulo(jan, "(nenhum .gguf encontrado nessas pastas)", 20, y + 6)
+        y = y + 30
+    } senao {
+        # build126 (Frente 9): idem Modelos - a selecao volta
+        # destacada apos a remontagem.
+        seja idp = lista(jan, proc_linhas, 20, y, tam_l - 40, 110, ao_proc_sel)
+        se proc_sel >= 0 {
+            selecionar_lista(idp, proc_sel)
+        }
+        y = y + 118
+    }
+    rotulo(jan, "Ou digite o caminho completo do arquivo:", 20, y)
+    y = y + 22
+    campo_proc = campo(jan, 20, y, tam_l - 190)
+    botao(jan, "Importar", tam_l - 150, y - 4, ao_importar)
+    y = y + 44
+    se proc_aviso != "" {
+        para l em quebrar(proc_aviso, 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+        y = y + 6
+    }
+    se proc_importado != "" {
+        botao(jan, "Usar agora", 20, y, ao_usar_importado)
+        botao(jan, "Agora não", 170, y, ao_voltar_modelos)
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_modelos)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+}
+
+funcao montar_biblioteca() {
+    cabecalho("IA Propria - biblioteca")
+    seja y = 76
+    rotulo(jan, "Biblioteca - as suas notas em dados/Notas (" + texto(bib_total) + " notas)", 20, y)
+    y = y + 24
+    rotulo(jan, "A IA lê estas notas para responder - e segue os links [[...]] entre elas.", 20, y)
+    y = y + 28
+    se bib_aviso != "" {
+        rotulo(jan, bib_aviso, 20, y)
+        y = y + 24
+    }
+    se tamanho(bib_linhas) == 0 {
+        rotulo(jan, "(nenhuma nota ainda)", 20, y + 6)
+        y = y + 30
+    } senao {
+        seja idb = lista(jan, bib_linhas, 20, y, tam_l - 40, 110, ao_bib_sel)
+        se bib_sel >= 0 {
+            selecionar_lista(idb, bib_sel)
+        }
+        y = y + 118
+    }
+    se bib_sel >= 0 e bib_sel < tamanho(bib_notas) {
+        seja n = bib_notas[bib_sel]
+        rotulo(jan, "Nota: " + n["titulo"], 20, y)
+        y = y + 22
+        se n["tags"] != "" {
+            rotulo(jan, "Tags: " + n["tags"], 20, y)
+            y = y + 22
+        }
+        se tamanho(bib_alvo_linhas) > 0 {
+            rotulo(jan, "Esta nota liga para (toque para ir até ela):", 20, y)
+            y = y + 22
+            lista(jan, bib_alvo_linhas, 20, y, tam_l - 40, 64, ao_bib_alvo_sel)
+            y = y + 72
+        } senao {
+            rotulo(jan, "Esta nota não liga para nenhuma outra.", 20, y)
+            y = y + 22
+        }
+        botao(jan, "Resumir esta nota", 20, y, ao_resumir_nota)
+        rotulo(jan, "A IA propõe o resumo; ele só entra com o seu Aplicar.", 250, y + 4)
+        # build132 (Frente 1): a origem da nota, com o toque
+        # para mudar. Marcada: o selo explica e o botao tira
+        # a marca; sem marca: o botao marca (o caso da nota
+        # antiga, de antes da marca existir).
+        se n["origem_ia"] {
+            # build135 (F2): o detalhe tambem diz o provedor.
+            seja org = "Origem: resposta da IA"
+            se n["origem_prov"] != "" {
+                org = org + " (" + n["origem_prov"] + ")"
+            }
+            org = org + " - fica como registro; a IA não a usa como fonte."
+            rotulo(jan, org, 20, y + 36)
+            botao(jan, "Remover a marca da IA", 20, y + 58, ao_alternar_origem)
+        } senao {
+            botao(jan, "Marcar como resposta da IA", 20, y + 36, ao_alternar_origem)
+            rotulo(jan, "Marcar tira a nota das fontes da IA (ela vira registro).", 290, y + 40)
+        }
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_conversa)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+    temporizador(900, tique)
+    temporizador(150, tique_rapido)
+}
+
+funcao montar_guardar() {
+    cabecalho("IA Propria - guardar na biblioteca")
+    seja y = 84
+    rotulo(jan, "Guardar a última resposta da IA como uma nota nova da biblioteca:", 20, y)
+    y = y + 28
+    rotulo(jan, "Título da nota:", 20, y)
+    y = y + 22
+    guard_campo = campo(jan, 20, y, tam_l - 40)
+    se guard_titulo != "" {
+        mudar_texto(guard_campo, guard_titulo)
+    }
+    y = y + 40
+    rotulo(jan, "Começo da resposta:", 20, y)
+    y = y + 22
+    para l em guard_prev {
+        rotulo(jan, l, 20, y)
+        y = y + 18
+    }
+    y = y + 8
+    se tamanho(guard_fontes) > 0 {
+        seja lt = "Links sugeridos (das notas citadas nesta resposta): "
+        seja i = 0
+        para t em guard_fontes {
+            se i > 0 {
+                lt = lt + ", "
+            }
+            lt = lt + "[[" + t + "]]"
+            i = i + 1
+        }
+        para l em quebrar(lt, 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+    } senao {
+        rotulo(jan, "Links sugeridos: nenhum (esta resposta não citou notas).", 20, y)
+        y = y + 18
+    }
+    y = y + 10
+    # build132 (Frente 1): a promessa antiga desta tela era
+    # o proprio ciclo que o dono mandou fechar - a nota de
+    # resposta NAO vira fonte. O texto diz o desenho novo.
+    rotulo(jan, "A nota nasce marcada como resposta da IA: fica na biblioteca como", 20, y)
+    rotulo(jan, "registro, mas NÃO vira fonte das próximas respostas.", 20, y + 18)
+    botao(jan, "Guardar", 20, tam_a - 92, ao_guardar_confirmar)
+    botao(jan, "Cancelar", 150, tam_a - 92, ao_voltar_conversa)
+    botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+    temporizador(150, tique_rapido)
+}
+
+funcao montar_resumo() {
+    cabecalho("IA Propria - resumo da nota")
+    se fase == "resumindo-nota" {
+        rot_status = rotulo(jan, "Resumindo a nota \"" + res_nota_titulo + "\"...", 20, 92)
+        rotulo(jan, "A IA está lendo a nota inteira - pode levar um pouco.", 20, 122)
+        temporizador(900, tique)
+        botao(jan, "Fechar", 20, tam_a - 48, ao_fechar_app)
+        retorne 0
+    }
+    seja y = 84
+    rotulo(jan, "Resumo proposto para \"" + res_nota_titulo + "\":", 20, y)
+    y = y + 26
+    se res_aviso != "" {
+        para l em quebrar(res_aviso, 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+    } senao {
+        para l em quebrar(res_texto, 86) {
+            se y < tam_a - 120 {
+                rotulo(jan, l, 20, y)
+            }
+            y = y + 18
+        }
+        y = y + 8
+        rotulo(jan, "Aplicar grava este resumo na nota, na seção Resumo. Se a nota estiver", 20, y)
+        rotulo(jan, "marcada como intocável, ele vira uma nota-filha \"Resumo de ...\".", 20, y + 18)
+        y = y + 44
+        botao(jan, "Aplicar", 20, y, ao_aplicar_resumo)
+        botao(jan, "Descartar", 150, y, ao_voltar_biblioteca)
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_voltar_biblioteca)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+    temporizador(900, tique)
+    temporizador(150, tique_rapido)
+}
+
+funcao montar_nuvem() {
+    # build135 (F2): a tela da chave. A chave salva NUNCA
+    # volta para esta tela: o campo e write-only (o motor
+    # 9.17 nao tem campo com mascara - o campo desenha o
+    # texto puro), serve so para digitar a chave nova; ao
+    # salvar, o campo limpa na remontagem e o estado vira
+    # "Chave configurada ••••".
+    cabecalho("IA Propria - nuvem")
+    seja y = 76
+    rotulo(jan, "A nuvem (Gemini, do Google) é o motor principal da IA: responde pela internet.", 20, y)
+    y = y + 24
+    rotulo(jan, "Sem internet, sem chave ou com a cota esgotada, quem responde é o modelo local - e a tela avisa.", 20, y)
+    y = y + 30
+    se nuvem_configurada {
+        rotulo(jan, "Estado: chave configurada •••• (ela nunca é mostrada de novo).", 20, y)
+        y = y + 22
+        seja mn = "Modelo da nuvem: " + nuvem_modelo
+        se nuvem_modelo == "" {
+            mn = "Modelo da nuvem: gemini-3.6-flash (o padrão)"
+        }
+        rotulo(jan, mn, 20, y)
+        y = y + 30
+    } senao {
+        rotulo(jan, "Estado: nenhuma chave configurada - a IA está usando o modelo local.", 20, y)
+        y = y + 30
+    }
+    rotulo(jan, "Chave do Gemini (cole aqui; ao salvar, ela some desta tela):", 20, y)
+    y = y + 22
+    campo_chave = campo(jan, 20, y, tam_l - 40)
+    y = y + 40
+    rotulo(jan, "Modelo:", 20, y)
+    y = y + 22
+    campo_nuvem_modelo = campo(jan, 20, y, tam_l - 40)
+    se nuvem_modelo != "" {
+        mudar_texto(campo_nuvem_modelo, nuvem_modelo)
+    } senao {
+        mudar_texto(campo_nuvem_modelo, "gemini-3.6-flash")
+    }
+    y = y + 44
+    botao(jan, "Salvar", 20, y, ao_nuvem_salvar)
+    botao(jan, "Testar conexão", 130, y, ao_nuvem_testar)
+    se nuvem_configurada {
+        botao(jan, "Apagar chave", 310, y, ao_nuvem_apagar)
+    }
+    y = y + 42
+    se fase == "testando-nuvem" {
+        rot_status = rotulo(jan, "Testando a conexão com a nuvem...", 20, y)
+        y = y + 24
+    } senao {
+        se nuvem_teste_res != "" {
+            rotulo(jan, nuvem_teste_res, 20, y)
+            y = y + 24
+        }
+    }
+    se nuvem_aviso != "" {
+        para l em quebrar(nuvem_aviso, 86) {
+            rotulo(jan, l, 20, y)
+            y = y + 18
+        }
+    }
+    botao(jan, "Voltar", 20, tam_a - 48, ao_nuvem_voltar)
+    botao(jan, "Fechar", 130, tam_a - 48, ao_fechar_app)
+    temporizador(900, tique)
+}
+
+funcao montar() {
+    campo_pergunta = 0
+    campo_proc = 0
+    guard_campo = 0
+    campo_chave = 0
+    campo_nuvem_modelo = 0
+    rot_status = 0
+    rot_aviso = 0
+    rot_medidor = 0
+    barra_medidor = 0
+    se tela == "modelos" {
+        montar_modelos()
+        retorne 0
+    }
+    se tela == "procurar" {
+        montar_procurar()
+        retorne 0
+    }
+    se tela == "biblioteca" {
+        montar_biblioteca()
+        retorne 0
+    }
+    se tela == "guardar" {
+        montar_guardar()
+        retorne 0
+    }
+    se tela == "resumo" {
+        montar_resumo()
+        retorne 0
+    }
+    se tela == "nuvem" {
+        montar_nuvem()
+        retorne 0
+    }
+    montar_conversa()
+}
+
+# ---------- fluxo principal ----------
+
+detectar()
+# O ajudante da banda elastica acompanha a sessao inteira
+# (destacado): ele so desenha quando o arquivo manda.
+tentar {
+    salvar(ARQ_BANDA, "limpar")
+} erro {}
+executar_cmd(["/bin/sh", "-c", "nohup python3 " + IA_JANELA + " banda 'IA Propria - conversa' /opt/propria/dados/.sistema/ia/selecao-banda.txt >/dev/null 2>&1 &"])
+enquanto nao sair {
+    montar()
+    mostrar(jan)
+    se acao == "" e nao sair {
+        sair = verdadeiro
+    }
+    acao = ""
+}
+tentar {
+    salvar(ARQ_BANDA, "sair")
+} erro {}
+mostre "ia conversa encerrada"
