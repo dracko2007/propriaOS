@@ -1,0 +1,26 @@
+# Sonda de despacho (build134, aceite): um clique na LISTA e
+# um clique no BOTAO trocam o texto do rotulo de estado.
+# Se o rotulo nao mudar, o despacho do clique nao chegou.
+
+seja jan = 0
+seja estado = 0
+
+funcao ao_lista(item) {
+    mudar_texto(estado, "lista clicou: " + item)
+}
+
+funcao ao_botao() {
+    mudar_texto(estado, "botao clicou")
+}
+
+funcao ao_fechar_auto() {
+    fechar(jan)
+}
+
+jan = janela("Sonda de despacho", 460, 300)
+posicao(jan, 700, 420)
+estado = rotulo(jan, "sem clique ainda", 20, 30)
+lista(jan, ["alfa", "beta", "gama"], 20, 70, 200, 96, ao_lista)
+botao(jan, "Botao sonda", 260, 70, ao_botao)
+temporizador(180000, ao_fechar_auto)
+mostrar(jan)

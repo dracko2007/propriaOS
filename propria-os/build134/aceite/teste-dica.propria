@@ -1,0 +1,38 @@
+# Teste visual M2/M3 (build134): cursor de mao sobre clicavel
+# e balao de legenda (dica) apos ~0,6 s de mouse parado.
+# Rodar na sessao do guest com o motor 9.17:
+#   propria-c teste-dica.propria
+# Provas: ponteiro sobre o botao -> cursor vira mao; parado
+# ~1 s -> o balao "Dica do botao comum" aparece; mover para
+# fora -> o balao some. Um temporizador de seguranca fecha a
+# janela em 120 s se ninguem fechar antes.
+
+seja jan = 0
+
+funcao ao_botao() {
+}
+
+funcao ao_area(arg) {
+}
+
+funcao ao_lista(item) {
+}
+
+funcao ao_fechar_auto() {
+    fechar(jan)
+}
+
+jan = janela("Teste de dicas - build134", 560, 320)
+posicao(jan, 380, 180)
+rotulo(jan, "Pare o mouse sobre os elementos e espere:", 20, 30)
+seja b = botao(jan, "Botao comum", 20, 60, ao_botao)
+dica(b, "Dica do botao comum")
+seja bc = botao_cor(jan, "Botao colorido", 20, 120, "#2e7d32", "#ffffff", ao_botao)
+dica(bc, "Dica do botao colorido")
+rotulo(jan, "Area de clique ao lado:", 250, 70)
+seja a = area_clique(jan, 250, 90, 200, 44, ao_area, "zona")
+dica(a, "Dica da area de clique")
+seja l = lista(jan, ["um", "dois", "tres"], 250, 160, 200, 96, ao_lista)
+dica(l, "Dica da lista")
+temporizador(120000, ao_fechar_auto)
+mostrar(jan)

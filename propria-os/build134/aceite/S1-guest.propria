@@ -1,0 +1,29 @@
+# Sonda S1 (build134, M4): clique com ERRO dentro do callback.
+# O callback do botao chama mudar_texto num id inexistente
+# (99999) - erro de execucao dentro do callback de clique.
+# Um temporizador fecha a janela 30 s depois do mostrar (variante do guest: tempo de clicar).
+#
+# ESPERADO no 9.17: o erro vira AVISO no stderr
+# ("Aviso: erro no callback 'ao_clicar': ..."), o processo
+# segue vivo, o temporizador fecha a janela e o programa
+# imprime "sobreviveu" e sai 0.
+# CONTROLE no 9.16: o chamar() nu do despacho deixava o
+# die() matar o processo no clique - saida 1, sem "sobreviveu".
+# Uso (Xvfb no host): propria-c S1-clique-com-erro.propria
+# + clique sintetico (xdotool) sobre o botao.
+
+seja jan = 0
+
+funcao ao_clicar() {
+    mudar_texto(99999, "x")
+}
+
+funcao ao_fechar_auto() {
+    fechar(jan)
+}
+
+jan = janela("S1 clique com erro", 300, 200)
+botao(jan, "Clique", 20, 20, ao_clicar)
+temporizador(120000, ao_fechar_auto)
+mostrar(jan)
+mostre "sobreviveu"

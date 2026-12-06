@@ -1,0 +1,55 @@
+# Teste F4-fechamento (build133, motor 9.15 + alfa): icone com
+# alfa sobre GRADIENTE Luna, lado a lado com PNG opaco e JPEG.
+# Preparado para o aceite consolidado no guest limpo (o
+# supervisor roda; esta frente NAO usa o guest).
+#
+# Ativos nesta mesma pasta:
+#   icone-alfa.png  - cantos 100% transparentes, circulo
+#                     vermelho opaco, centro azul a=128
+#   icone-opaco.png - PNG totalmente opaco (regressao zero)
+#   foto-teste.jpg  - JPEG (opaco por definicao, idem)
+#
+# Esperado no degrau A (XRender/ARGB):
+#   - icone-alfa SEM quadrado solido atras: os cantos mostram
+#     o gradiente #3f8cf3 -> #245edb que passa por baixo, e o
+#     centro semitransparente mistura com o gradiente.
+#   - no motor <= 9.14 (defeito F1) os cantos virariam um
+#     quadrado solido #3a6ea5 (cor do tema abaixo).
+#   - icone-opaco e foto identicos aos da v28.5 (bit a bit).
+# Se a foto do guest mostrar quadrado opaco mesmo no degrau
+# A (IceWM sem compositor), o supervisor decide o plano B
+# (mascara XShape) - ver F4-revisao.md §4.2.3.
+# Uso no guest: propria-c teste-icone-alfa.propria
+#
+# POS-ACEITE (motor 9.16, PLANO B aplicado): a foto f4-02 do
+# aceite REPROVOU o degrau A (cantos PRETOS no guest) e o
+# plano B entrou. Esperado no 9.16, inclusive no guest:
+#   - cantos do icone-alfa mostram o GRADIENTE (a janela-
+#     filha e recortada pela mascara XShape, a>=128);
+#   - o centro a=128 aparece com a cor CRUA (azul cheio),
+#     sem mistura - transparencia de 1 bit, e o preco
+#     aceito no §4.2.3;
+#   - icone-opaco e foto identicos aos de antes.
+# Provado localmente (Xvfb 1366x768, sem compositor):
+# aceite/provas/plano-b-antes-9.15.png (canto = (0,0,0)) x
+# plano-b-depois-9.16.png (canto = (56,128,237) = o
+# gradiente naquele ponto).
+
+seja jan = 0
+
+funcao ao_fechar() {
+    fechar(jan)
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+jan = janela("F4 Alfa sobre gradiente", 680, 300)
+gradiente(jan, 0, 0, 680, 200, "#3f8cf3", "#245edb")
+rotulo(jan, "alfa (cantos transparentes)", 30, 15)
+rotulo(jan, "PNG opaco", 215, 15)
+rotulo(jan, "JPEG", 390, 15)
+imagem(jan, "icone-alfa.png", 40, 50, 96, 96)
+imagem(jan, "icone-opaco.png", 200, 50, 96, 96)
+imagem(jan, "foto-teste.jpg", 360, 50, 96, 96)
+botao(jan, "Fechar", 20, 230, ao_fechar)
+mostrar(jan)
+mostre "teste icone alfa encerrado"

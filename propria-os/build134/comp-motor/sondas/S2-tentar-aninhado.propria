@@ -1,0 +1,27 @@
+# Sonda S2 (build134, M4): tentar/erro ANINHADO ate estourar
+# a pilha de tratadores (128). A funcao recursiva abre um
+# tentar a cada nivel e desce sem fim; quem para a descida
+# nao e condicao nenhuma do programa - e a TRAVA do motor.
+#
+# ESPERADO no 9.17: ao tentar empilhar o 129o tratador, o
+# motor levanta o erro TRATAVEL "tentar/erro aninhado demais
+# (limite de 128)", o erro {} do nivel vigente captura e
+# imprime "capturado: ...", a recursao desenrola, o programa
+# imprime "sobreviveu" e sai 0.
+# CONTROLE no 9.16: a escrita em tratadores[128] (fora do
+# array) corrompia a memoria - SIGSEGV (saida 139).
+
+funcao descer(n) {
+    tentar {
+        descer(n + 1)
+    } erro {
+        mostre "capturado: " + mensagem_erro
+    }
+}
+
+tentar {
+    descer(1)
+} erro {
+    mostre "capturado: " + mensagem_erro
+}
+mostre "sobreviveu"

@@ -1,0 +1,14 @@
+# Sonda S3 (build134, M4): juntar() com o 1o argumento
+# NAO-lista (texto). Ate a 9.16 era SIGSEGV incapturavel
+# (o motor lia l.lista->n de um texto).
+#
+# ESPERADO no 9.17: o erro "juntar(): o primeiro argumento
+# precisa ser uma lista" e TRATAVEL - o erro {} captura,
+# o programa imprime "capturado" e sai 0.
+
+tentar {
+    mostre juntar("nao-lista", "-")
+} erro {
+    mostre "capturado"
+}
+mostre "fim"

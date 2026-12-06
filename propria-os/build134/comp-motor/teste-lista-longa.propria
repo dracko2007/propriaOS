@@ -1,0 +1,33 @@
+# Teste mínimo F4 (build133, motor 9.15): lista com itens longos
+# o bastante para, no motor <= 9.14, atravessarem a faixa da
+# barra de rolagem e serem cortados a seco na borda direita.
+# No 9.15 cada linha desenhada termina em "…" antes da faixa
+# da barra; o callback continua recebendo o texto INTEGRAL
+# (gravado no marcador ao clicar no primeiro item).
+# Uso no guest/notebook com X: propria-c teste-lista-longa.propria
+# Conferir visualmente (screenshot) e em marcador-lista.txt.
+
+seja jan = 0
+seja itens = [
+    "Qwen3-1.7B (Q8_0) - o padrao - 1,8 GB (ativo)",
+    "Um nome de modelo propositalmente muito longo para estourar a largura util da lista inteira - 9,9 GB (ja na estante)",
+    "Curto - 1,1 GB",
+    "Arquivo .gguf com nome enorme baixado da internet para a pasta de downloads do usuario.gguf - 5,0 GB",
+    "Item 5", "Item 6", "Item 7", "Item 8", "Item 9", "Item 10", "Item 11", "Item 12"
+]
+
+funcao ao_sel(item) {
+    salvar("marcador-lista.txt", "selecionado=" + item + "\n")
+}
+
+funcao ao_fechar() {
+    fechar(jan)
+}
+
+jan = janela("F4 Lista Longa", 680, 300)
+rotulo(jan, "Itens longos: no 9.15 terminam em reticencias antes da barra.", 20, 20)
+seja idl = lista(jan, itens, 20, 50, 640, 150, ao_sel)
+selecionar_lista(idl, 1)
+botao(jan, "Fechar", 20, 230, ao_fechar)
+mostrar(jan)
+mostre "teste lista encerrado"

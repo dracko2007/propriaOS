@@ -1,0 +1,699 @@
+# atualizador.propria — Central Avancada de Atualizacoes OTA (Propria UX)
+# Coloque este arquivo em: opt/propria/apps/atualizador.propria (componente 'apps')
+# Compativel com propria-ui-fluent.c (GUI v9.4+ / Motor 9.5+).
+
+seja CONF_UX = "dados/.config/ux.conf"
+seja CONF_OTA = "dados/.config/atualizar.conf"
+seja PEND_JSON = "dados/.sistema/pendentes/pendentes.json"
+seja AGUARDANDO = "dados/.sistema/aguardando-boot-ok"
+seja FALHOS = "dados/.sistema/boots-falhos"
+seja INDICE_MAN = "dados/.sistema/manifestos/indice.txt"
+seja ST_ARQ = "dados/.sistema/tmp-ota/ota-ui-status.txt"
+seja ST_ABS = "/opt/propria/dados/.sistema/tmp-ota/ota-ui-status.txt"
+seja WORKER_ARQ = "dados/.sistema/tmp-ota/ota-ui-worker.py"
+seja WORKER_ABS = "/opt/propria/dados/.sistema/tmp-ota/ota-ui-worker.py"
+seja WORKER_LOG = "/opt/propria/dados/.sistema/tmp-ota/ota-ui-worker.log"
+
+# build114 (empacotamento OTA, adaptacoes minimas p/ o motor 9.6):
+# 1) resto_depois() e contem_txt() sao helpers do shell
+#    (propria_os.propria), NAO builtins do motor - o app os usava
+#    sem defini-los: o campo do repositorio nunca carregava, os
+#    textos de progresso nunca apareciam e a confirmacao do
+#    rollback morria com "funcao nao definida" (mesma classe do
+#    defeito do aceite S2 da build110). Definicoes copiadas do
+#    shell, semantica identica.
+# 2) os dois blocos "se jan_X != 0 { fechar(jan_X); jan_X = 0 }"
+#    viraram blocos multilinha: o lexer do motor 9.6 nao aceita
+#    ";" como separador de comandos (o fonte original nem
+#    parseava: "linha 238: caractere inesperado: ;").
+# 3) "tentar { } erro e { }" virou "erro { }": o parser do 9.6
+#    nao aceita variavel de erro (a variavel nunca era usada
+#    nos blocos). Idem a cadeia "senao se" do tique_progresso,
+#    reescrita como "se" aninhado dentro de "senao" - o 9.6
+#    tambem nao aceita "senao se". Comportamento e textos
+#    preservados nas quatro adaptacoes.
+# 4) versao_arq(): no motor 9.6, carregar() de arquivo
+#    inexistente devolve "" (NAO levanta erro) - o sentinela
+#    "-" do autor nunca disparava: sem pendentes.json o app
+#    dizia "Pendente p/ proximo boot", e componente so da
+#    imagem aparecia como "ativo (disco, img X)" sem versao.
+#    Agora "" tambem vira "-". So exibicao/estado: nenhuma
+#    acao destrutiva dependia disso.
+# build119 (apps 9.3.11, adendo do dono): a tela principal foi
+# redesenhada - o dono achou o fluxo confuso. Agora ela abre
+# com a VERSAO ATUAL do sistema (a do ultimo manifesto
+# ancorado) e o resumo de componentes numa linha so; o
+# Verificar responde com um ESTADO CLARO: "Voce esta na
+# versao mais recente (vX)" ou "Nova versao disponivel: vY"
+# + a linha "O que muda:" com os componentes que trocam de
+# versao. O despejo de componentes (lista + linhas por
+# componente + detalhe/rollback) saiu da tela principal e
+# virou a janela "Detalhes" (botao proprio) - informacao
+# secundaria, a um clique, sem poluir o fluxo. O worker, a
+# assinatura e o progresso sao os mesmos da 9.3.10.
+# build118 (apps 9.3.10, rodada de UX parte 2 - SPEC-progresso):
+# 6) o "Progresso:" virou barra de verdade: o worker baixa em
+#    blocos e publica "RUN:<fase>|<pct>" com a fracao REAL em
+#    bytes (total pelo Content-Length ou pelo tamanho do arquivo
+#    local); fase sem fracao (assinatura, preparo) publica -1 e a
+#    UI anima a barra varrendo - % inventado, nunca. Com o motor
+#    9.8, a area de progresso ganha cartao + barra_progresso
+#    Fluent e o rotulo de % ao lado. Tres chaves de
+#    dados/.config/ux.conf mandam no comportamento (secao UX das
+#    Configuracoes): fluent=nao volta ao texto classico;
+#    progresso=nao esconde o % numerico; animacao=nao congela a
+#    barra indeterminada em 0.
+# build115 (apps 9.3.8, correcao do aceite da build114):
+# 5) o worker Python e o arquivo de status viviam em /tmp - e
+#    o salvar() do motor NAO escreve em /tmp no sistema real
+#    (descarta em silencio, provado no aceite): "Verificar
+#    Agora" e "Baixar e Preparar" nunca concluiam e a UI
+#    esperava para sempre. Os dois arquivos moram agora em
+#    dados/.sistema/tmp-ota/ (a pasta e criada na abertura do
+#    app e de novo antes de cada tarefa). Depois de gravar, o
+#    app CONFERE que o worker existe de fato (test -s) e
+#    mostra erro visivel se a gravacao falhar; o stderr do
+#    worker vai para ota-ui-worker.log na mesma pasta (nada
+#    de >/dev/null); e se o status ficar vazio por mais de
+#    ~10 s com tarefa ativa, a UI desiste com erro apontando
+#    o log - nunca espera para sempre. O restante do app e
+#    identico ao da 9.3.7 (adaptacoes 1-4 acima intactas).
+funcao resto_depois(linha, n) {
+    seja r = ""
+    seja i = n
+    enquanto i < tamanho(linha) {
+        r = r + linha[i]
+        i = i + 1
+    }
+    retorne r
+}
+
+funcao contem_txt(texto, trecho) {
+    seja partes = dividir(texto, trecho)
+    retorne tamanho(partes) > 1
+}
+
+seja COMPONENTES = ["motor", "shell", "desktop", "servicos", "apps"]
+
+funcao aplicar_tema_ux() {
+    seja paletas = {
+        "oceano":  ["#1e3a4c", "#2f5d75", "#e8f1f5"],
+        "grafite": ["#26282b", "#3a3f44", "#e8e8e8"],
+        "verde":   ["#1d3320", "#2e5d3a", "#e6f2e6"],
+        "vinho":   ["#3a1d26", "#5d2e3e", "#f5e6ec"],
+        "claro":   ["#cfd8dc", "#90a4ae", "#102027"]
+    }
+    seja nome = "oceano"
+    tentar {
+        seja bruto = carregar(CONF_UX)
+        para l em dividir(bruto, "\n") {
+            seja p = dividir(l, "=")
+            se tamanho(p) == 2 e aparar(p[0]) == "tema" {
+                nome = aparar(p[1])
+            }
+        }
+    } erro {}
+    se tem_chave(paletas, nome) {
+        seja c = paletas[nome]
+        tema(c[0], c[1], c[2])
+        tema_botao = c[1]
+        tema_texto = c[2]
+    } senao {
+        tema("#202026", "#2b2b33", "#f3f3f3")
+        tema_botao = "#2b2b33"
+        tema_texto = "#f3f3f3"
+    }
+}
+
+# build118: chaves da secao UX das Configuracoes (ux.conf).
+seja tema_botao = "#2f5d75"
+seja tema_texto = "#e8f1f5"
+seja ux_progresso = verdadeiro
+seja ux_animacao = verdadeiro
+seja ux_fluent = verdadeiro
+funcao ler_ux() {
+    tentar {
+        seja bruto = carregar(CONF_UX)
+        para l em dividir(bruto, "\n") {
+            seja p = dividir(l, "=")
+            se tamanho(p) == 2 {
+                seja k = aparar(p[0])
+                seja v = aparar(p[1])
+                se k == "progresso" { ux_progresso = v != "nao" }
+                se k == "animacao" { ux_animacao = v != "nao" }
+                se k == "fluent" { ux_fluent = v != "nao" }
+            }
+        }
+    } erro {}
+}
+
+funcao ler_repo() {
+    tentar {
+        seja txt = carregar(CONF_OTA)
+        para l em dividir(txt, "\n") {
+            seja p = aparar(l)
+            se comeca_com(p, "repositorio=") {
+                retorne aparar(resto_depois(p, 12))
+            }
+        }
+    } erro {}
+    retorne ""
+}
+
+funcao versao_arq(caminho) {
+    tentar {
+        seja v = aparar(carregar(caminho))
+        se v == "" {
+            retorne "-"
+        }
+        retorne v
+    } erro {
+        retorne "-"
+    }
+}
+
+funcao origem_comp(nome) {
+    seja v_disco = versao_arq("dados/.sistema/componentes/" + nome + "/versao.txt")
+    se v_disco != "-" { retorne "disco" }
+    retorne "imagem"
+}
+
+funcao versao_ativa(nome) {
+    seja v_disco = versao_arq("dados/.sistema/componentes/" + nome + "/versao.txt")
+    se v_disco != "-" { retorne v_disco }
+    retorne versao_arq("componentes/" + nome + "/versao.txt")
+}
+
+funcao tem_backup(nome) {
+    retorne versao_arq("dados/.sistema/anteriores/" + nome + "/versao.txt") != "-"
+}
+
+funcao ler_manifesto_tmp() {
+    tentar {
+        retorne de_json(carregar("dados/.sistema/tmp-ota/manifesto.json"))
+    } erro {
+        retorne {}
+    }
+}
+
+funcao estado_ota_resumo() {
+    seja pend = versao_arq(PEND_JSON)
+    seja ag = versao_arq(AGUARDANDO)
+    seja bf = versao_arq(FALHOS)
+    se pend != "-" { retorne "Pendente p/ proximo boot  |  boots-falhos: " + bf }
+    se ag != "-" { retorne "Aguardando confirmacao de boot  |  boots-falhos: " + bf }
+    retorne "Sistema estavel  |  boots-falhos: " + bf + "  |  Assinatura: Ed25519"
+}
+
+seja man_atual = {}
+seja tarefa_ativa = falso
+seja tiques_espera = 0
+seja rot_linhas = {}
+seja rot_prog = 0
+seja barra_prog = 0
+seja rot_pct = 0
+seja anim_fase = 0
+seja anim_dir = 1
+
+funcao versao_sistema_atual() {
+    # A versao do sistema = a do ultimo manifesto ANCORADO
+    # (dados/.sistema/manifestos/indice.txt, linhas
+    # "N.json=<sha>"). 0 = nenhum OTA aplicado ainda (vale a
+    # versao da imagem instalada).
+    seja ind = versao_arq(INDICE_MAN)
+    se ind == "-" {
+        retorne 0
+    }
+    seja maior = 0
+    para l em dividir(ind, "\n") {
+        seja cab = dividir(aparar(l), ".")
+        se tamanho(cab) >= 2 {
+            seja n = numero(cab[0])
+            se n > maior {
+                maior = n
+            }
+        }
+    }
+    retorne maior
+}
+
+funcao atualizar_estado() {
+    # build119: a tela principal inteira se resume aqui -
+    # versao atual, resumo de componentes numa linha, o
+    # ESTADO CLARO e a linha tecnica (Estado OTA) pequena.
+    seja v_atual = versao_sistema_atual()
+    se v_atual > 0 {
+        mudar_texto(rot_versao, "Versão atual do sistema: v" + texto(v_atual))
+    } senao {
+        mudar_texto(rot_versao, "Versão atual do sistema: a da imagem (nenhum OTA aplicado ainda)")
+    }
+    seja res = ""
+    para nome em COMPONENTES {
+        se res != "" {
+            res = res + "  ·  "
+        }
+        res = res + nome + " " + versao_ativa(nome)
+    }
+    mudar_texto(rot_resumo, res)
+    se tem_chave(man_atual, "versao") {
+        seja v_rem = man_atual["versao"]
+        seja mud = []
+        se tem_chave(man_atual, "componentes") {
+            para nome em COMPONENTES {
+                se tem_chave(man_atual["componentes"], nome) {
+                    seja v_nv = man_atual["componentes"][nome]["versao"]
+                    se v_nv != versao_ativa(nome) {
+                        adicionar(mud, nome + " → " + v_nv)
+                    }
+                }
+            }
+        }
+        se v_rem > v_atual {
+            mudar_texto(rot_estado, "Nova versão disponível: v" + texto(v_rem))
+            mudar_texto(rot_mudancas, "O que muda: " + juntar(mud, "  ·  "))
+        } senao {
+            se tamanho(mud) > 0 {
+                mudar_texto(rot_estado, "Há componentes para atualizar (manifesto v" + texto(v_rem) + ").")
+                mudar_texto(rot_mudancas, "O que muda: " + juntar(mud, "  ·  "))
+            } senao {
+                mudar_texto(rot_estado, "Você está na versão mais recente (v" + texto(v_atual) + ").")
+                mudar_texto(rot_mudancas, "")
+            }
+        }
+    } senao {
+        mudar_texto(rot_estado, "Toque em Verificar Agora para procurar atualizações.")
+        mudar_texto(rot_mudancas, "")
+    }
+    mudar_texto(rot_ota, "Estado OTA: " + estado_ota_resumo())
+}
+
+funcao ao_detalhes() {
+    # A lista de componentes como DETALHE secundario (janela
+    # propria): versao ativa/origem, versao do repo, rollback
+    # e o arquivo+sha do manifesto verificado.
+    seja linhas = []
+    para nome em COMPONENTES {
+        seja v_at = versao_ativa(nome)
+        seja v_im = versao_arq("componentes/" + nome + "/versao.txt")
+        seja orig = origem_comp(nome)
+        seja v_nv = "-"
+        seja tag = "atual"
+        se tem_chave(man_atual, "componentes") e tem_chave(man_atual["componentes"], nome) {
+            v_nv = man_atual["componentes"][nome]["versao"]
+            se v_nv != v_at { tag = "DISPONIVEL" }
+        }
+        seja bk = "nao"
+        se tem_backup(nome) {
+            bk = "sim (" + versao_arq("dados/.sistema/anteriores/" + nome + "/versao.txt") + ")"
+        }
+        adicionar(linhas, nome + ": ativo " + v_at + " (" + orig + ", img " + v_im + ")  |  repo: " + v_nv + "  [" + tag + "]  |  rollback: " + bk)
+        se tem_chave(man_atual, "componentes") e tem_chave(man_atual["componentes"], nome) {
+            seja info = man_atual["componentes"][nome]
+            adicionar(linhas, "    arq=" + info["arquivo"] + "  sha256=" + info["sha256"])
+        }
+    }
+    abrir_janela_info("Detalhes dos componentes", linhas)
+}
+
+funcao ao_salvar_repo() {
+    seja r = aparar(valor(campo_repo))
+    se r == "" {
+        mudar_texto(rot_prog, "Erro: informe uma URL ou caminho valido para o repositorio.")
+        retorne 0
+    }
+    executar_cmd(["/bin/sh", "-c", "umask 077 && mkdir -p /opt/propria/dados/.config && : > /opt/propria/dados/.config/atualizar.conf"])
+    salvar(CONF_OTA, "repositorio=" + r + "\n")
+    mudar_texto(rot_prog, "Repositorio salvo em " + CONF_OTA)
+}
+
+funcao iniciar_worker(modo) {
+    se tarefa_ativa {
+        mudar_texto(rot_prog, "Aguarde: operacao em andamento...")
+        retorne 0
+    }
+    seja repo = aparar(valor(campo_repo))
+    se repo == "" {
+        mudar_texto(rot_prog, "Erro: configure o repositorio antes de continuar.")
+        retorne 0
+    }
+    ao_salvar_repo()
+    tarefa_ativa = verdadeiro
+    anim_fase = 0
+    anim_dir = 1
+    definir_barra(0)
+    mudar_texto(rot_prog, "Iniciando tarefa (" + modo + ")...")
+
+    seja codigo = "import hashlib, json, os, shutil, subprocess, sys, urllib.request\n"
+    codigo = codigo + "ST = '/opt/propria/dados/.sistema/tmp-ota/ota-ui-status.txt'\n"
+    codigo = codigo + "DADOS = '/opt/propria/dados'\n"
+    codigo = codigo + "SIS = DADOS + '/.sistema'\n"
+    codigo = codigo + "TMP = SIS + '/tmp-ota'\n"
+    codigo = codigo + "PEND = SIS + '/pendentes'\n"
+    codigo = codigo + "def st(m):\n  open(ST, 'w').write(m + '\\n')\n"
+    codigo = codigo + "def baixar(repo, arq, dst, fase):\n"
+    codigo = codigo + "  if repo.startswith('/'): src = repo.rstrip('/') + '/' + arq\n"
+    codigo = codigo + "  elif repo.startswith('file://'): src = repo[7:].rstrip('/') + '/' + arq\n"
+    codigo = codigo + "  else: src = repo.rstrip('/') + '/' + arq\n"
+    codigo = codigo + "  if src.startswith('/'):\n    total = os.path.getsize(src); f = open(src, 'rb')\n"
+    codigo = codigo + "  else:\n    r = urllib.request.urlopen(src); total = int(r.headers.get('Content-Length') or 0); f = r\n"
+    codigo = codigo + "  feito = 0; ultimo = -1\n"
+    codigo = codigo + "  with open(dst, 'wb') as out:\n"
+    codigo = codigo + "    while True:\n"
+    codigo = codigo + "      bloco = f.read(65536)\n"
+    codigo = codigo + "      if not bloco: break\n"
+    codigo = codigo + "      out.write(bloco); feito += len(bloco)\n"
+    codigo = codigo + "      if total > 0:\n"
+    codigo = codigo + "        p = feito * 100 // total\n"
+    codigo = codigo + "        if p != ultimo: ultimo = p; st('RUN:' + fase + '|' + str(p))\n"
+    codigo = codigo + "  f.close()\n"
+    codigo = codigo + "def sha(p):\n  h=hashlib.sha256()\n  with open(p,'rb') as f:\n    for b in iter(lambda:f.read(65536),b''): h.update(b)\n  return h.hexdigest()\n"
+    # build133/F5 (apps): helpers da ANCORA DISCIPLINADA do
+    # manifesto (ver o bloco da ancora, mais abaixo): leitura
+    # do indice detectando duplicidade, ancora de UM elo
+    # (arquivo + linha) e o formato de versao da casa
+    # (26.0 -> '26', 26.5 -> '26.5', como o texto() da shell).
+    codigo = codigo + "def ler_indice():\n  ordem = []; mapa = {}; dup = False\n  p = SIS+'/manifestos/indice.txt'\n  if os.path.exists(p):\n    for l in open(p).read().split('\\n'):\n      par = l.split('=')\n      if len(par) == 2 and par[0].strip():\n        n = par[0].strip()\n        if n in mapa: dup = True\n        else: mapa[n] = par[1].strip(); ordem.append(n)\n  return ordem, mapa, dup\n"
+    codigo = codigo + "def ancorar(vt, soma, src):\n  shutil.copyfile(src, SIS+'/manifestos/'+vt+'.json')\n  open(SIS+'/manifestos/indice.txt', 'a').write(vt+'.json='+soma+'\\n')\n"
+    codigo = codigo + "def fmt_v(v):\n  return '%g' % float(v)\n"
+    codigo = codigo + "try:\n"
+    codigo = codigo + "  modo, repo = sys.argv[1], sys.argv[2]\n"
+    codigo = codigo + "  os.makedirs(TMP, exist_ok=True)\n"
+    codigo = codigo + "  baixar(repo, 'manifesto.json', TMP+'/manifesto.json', 'Baixando manifesto')\n"
+    codigo = codigo + "  baixar(repo, 'manifesto.json.sig', TMP+'/manifesto.json.sig', 'Baixando assinatura')\n"
+    codigo = codigo + "  st('RUN:Verificando assinatura (Ed25519)|-1')\n"
+    codigo = codigo + "  v = subprocess.run(['openssl','pkeyutl','-verify','-pubin','-inkey','/opt/propria/sistema/chave-publica.pem','-rawin','-in',TMP+'/manifesto.json','-sigfile',TMP+'/manifesto.json.sig'], capture_output=True, text=True)\n"
+    codigo = codigo + "  if 'Verified Successfully' not in (v.stdout + v.stderr): raise RuntimeError('Assinatura Ed25519 INVALIDA')\n"
+    codigo = codigo + "  man = json.load(open(TMP+'/manifesto.json'))\n"
+    codigo = codigo + "  if modo == 'verificar':\n    st('OK_VER:Manifesto v'+str(man.get('versao'))+' verificado (Ed25519 OK).'); sys.exit(0)\n"
+    codigo = codigo + "  plano = {'versao': man.get('versao'), 'componentes': {}}\n"
+    codigo = codigo + "  for nome, info in man.get('componentes', {}).items():\n"
+    codigo = codigo + "    p_d = SIS+'/componentes/'+nome+'/versao.txt'\n"
+    codigo = codigo + "    p_i = '/opt/propria/componentes/'+nome+'/versao.txt'\n"
+    codigo = codigo + "    cur = open(p_d).read().strip() if os.path.exists(p_d) else (open(p_i).read().strip() if os.path.exists(p_i) else '')\n"
+    codigo = codigo + "    if info['versao'] != cur:\n"
+    codigo = codigo + "      dst = TMP + '/' + info['arquivo']\n"
+    codigo = codigo + "      baixar(repo, info['arquivo'], dst, 'Baixando ' + nome + ' ' + info['versao'])\n"
+    codigo = codigo + "      st('RUN:Conferindo SHA-256 de ' + nome + '|-1')\n"
+    codigo = codigo + "      if sha(dst) != info['sha256']: raise RuntimeError('SHA-256 invalido para '+info['arquivo'])\n"
+    codigo = codigo + "      plano['componentes'][nome] = {'arquivo': info['arquivo'], 'versao': info['versao']}\n"
+    codigo = codigo + "  if not plano['componentes']:\n    st('OK_PREP:Todos os componentes ja estao atualizados.'); sys.exit(0)\n"
+    codigo = codigo + "  st('RUN:Preparando arquivos p/ o proximo boot|-1')\n"
+    codigo = codigo + "  if os.path.exists(PEND): shutil.rmtree(PEND)\n"
+    codigo = codigo + "  os.makedirs(PEND, exist_ok=True)\n"
+    codigo = codigo + "  for nome, info in plano['componentes'].items():\n    shutil.copyfile(TMP+'/'+info['arquivo'], PEND+'/'+info['arquivo'])\n"
+    codigo = codigo + "  json.dump(plano, open(PEND+'/pendentes.json', 'w'))\n"
+    codigo = codigo + "  os.makedirs(SIS+'/manifestos', exist_ok=True)\n"
+    # build133/F5 (apps): ANCORA DISCIPLINADA - a ancora cega
+    # antiga (copyfile + append, sem conferir nada) foi a que
+    # ancorou a 28.5 direto sobre a 25.5 no hardware do dono e
+    # envenenou o historico. Agora, na mesma disciplina da
+    # shell: (a) indice com DUPLICIDADE ou a versao-alvo ja
+    # ancorada com sha DIFERENTE = ferida - recusa ancorar e
+    # manda para o 'atualizar' do Terminal, que repara;
+    # (b) alvo ja ancorado com o MESMO sha = nao duplica a
+    # linha; (c) proximo elo (anterior == ultimo sha do
+    # indice) ou historico vazio = ancora direto; (d) SALTO =
+    # caminhada pelos manifestos intermediarios do repo
+    # (mesmos passos v+0.5/v+1 e teto 40 da shell, cada elo
+    # com assinatura Ed25519 + versao + anterior conferidos),
+    # ancorando os intermediarios EM ORDEM e so entao o alvo;
+    # (e) caminhada impossivel = NAO ancora nada e recusa com
+    # a mensagem abaixo. A ancora continua DEPOIS dos
+    # componentes preparados (pendentes.json ja gravado).
+    codigo = codigo + "  ordem_i, mapa_i, dup_i = ler_indice()\n"
+    codigo = codigo + "  alvo_sha = sha(TMP+'/manifesto.json')\n"
+    codigo = codigo + "  alvo_txt = fmt_v(man['versao'])\n"
+    codigo = codigo + "  if dup_i: raise RuntimeError('Historico com indice duplicado - nada foi ancorado. Rode atualizar no Terminal, que repara o historico.')\n"
+    codigo = codigo + "  if alvo_txt+'.json' in mapa_i:\n"
+    codigo = codigo + "    if mapa_i[alvo_txt+'.json'] != alvo_sha: raise RuntimeError('Manifesto '+alvo_txt+' ja ancorado com outro sha - nada foi ancorado. Rode atualizar no Terminal, que repara o historico.')\n"
+    codigo = codigo + "  elif not ordem_i:\n"
+    codigo = codigo + "    ancorar(alvo_txt, alvo_sha, TMP+'/manifesto.json')\n"
+    codigo = codigo + "  elif man.get('anterior') == mapa_i[ordem_i[-1]]:\n"
+    codigo = codigo + "    ancorar(alvo_txt, alvo_sha, TMP+'/manifesto.json')\n"
+    codigo = codigo + "  else:\n"
+    codigo = codigo + "    v_at = float(ordem_i[-1][:-5]); esperado = mapa_i[ordem_i[-1]]; elos = []; passos = 0; alvo_v = float(man['versao'])\n"
+    codigo = codigo + "    while esperado != man.get('anterior'):\n"
+    codigo = codigo + "      passos += 1\n"
+    codigo = codigo + "      if passos > 40: raise RuntimeError('Salto de versoes sem corrente completa no repositorio - nada foi ancorado. Use o aviso de atualizacao do desktop ou o comando atualizar no Terminal, que repara o historico.')\n"
+    codigo = codigo + "      avancou = False\n"
+    codigo = codigo + "      for cv in (v_at + 0.5, v_at + 1):\n"
+    codigo = codigo + "        if cv < alvo_v:\n"
+    codigo = codigo + "          nm = 'manifesto-' + fmt_v(cv) + '.json'\n"
+    codigo = codigo + "          for suf in ('', '.sig'):\n"
+    codigo = codigo + "            try: os.remove(TMP+'/'+nm+suf)\n"
+    codigo = codigo + "            except OSError: pass\n"
+    codigo = codigo + "          try:\n"
+    codigo = codigo + "            baixar(repo, nm, TMP+'/'+nm, 'Baixando manifesto intermediario'); baixar(repo, nm+'.sig', TMP+'/'+nm+'.sig', 'Baixando assinatura')\n"
+    codigo = codigo + "          except Exception: continue\n"
+    codigo = codigo + "          vv = subprocess.run(['openssl','pkeyutl','-verify','-pubin','-inkey','/opt/propria/sistema/chave-publica.pem','-rawin','-in',TMP+'/'+nm,'-sigfile',TMP+'/'+nm+'.sig'], capture_output=True, text=True)\n"
+    codigo = codigo + "          if 'Verified Successfully' not in (vv.stdout + vv.stderr): continue\n"
+    codigo = codigo + "          try: mm = json.load(open(TMP+'/'+nm))\n"
+    codigo = codigo + "          except Exception: continue\n"
+    codigo = codigo + "          if fmt_v(mm.get('versao')) == fmt_v(cv) and mm.get('anterior') == esperado:\n"
+    codigo = codigo + "            elos.append((fmt_v(cv), sha(TMP+'/'+nm), TMP+'/'+nm)); esperado = elos[-1][1]; v_at = cv; avancou = True; break\n"
+    codigo = codigo + "      if not avancou: raise RuntimeError('Salto de versoes sem corrente completa no repositorio - nada foi ancorado. Use o aviso de atualizacao do desktop ou o comando atualizar no Terminal, que repara o historico.')\n"
+    codigo = codigo + "    for (vt, sm, src) in elos: ancorar(vt, sm, src)\n"
+    codigo = codigo + "    ancorar(alvo_txt, alvo_sha, TMP+'/manifesto.json')\n"
+    codigo = codigo + "  st('OK_PREP:Pronto! '+str(len(plano['componentes']))+' componente(s) preparados p/ o proximo boot.')\n"
+    codigo = codigo + "except Exception as e:\n  st('ERR:' + str(e))\n"
+
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/tmp-ota && printf '%s' '' > " + ST_ABS])
+    salvar(WORKER_ARQ, codigo)
+    seja chk = executar_cmd(["/bin/sh", "-c", "test -s " + WORKER_ABS + " && echo OK || echo FALHA"])
+    se nao contem_txt(chk, "OK") {
+        tarefa_ativa = falso
+        mudar_texto(rot_prog, "ERRO: nao foi possivel gravar o worker OTA em dados/.sistema/tmp-ota/ - a tarefa NAO foi iniciada.")
+        retorne 0
+    }
+    tiques_espera = 0
+    executar_cmd(["/bin/sh", "-c", "python3 " + WORKER_ABS + " '" + modo + "' '" + repo + "' > " + WORKER_LOG + " 2>&1 &"])
+}
+
+funcao ao_verificar() { iniciar_worker("verificar") }
+funcao ao_preparar()  { iniciar_worker("preparar") }
+
+funcao definir_barra(pct) {
+    # pct >= 0: fracao real. pct = -1: indeterminado (sem % falso).
+    se barra_prog != 0 {
+        mudar_progresso(barra_prog, pct)
+    }
+    se rot_pct != 0 {
+        se pct >= 0 e ux_progresso {
+            mudar_texto(rot_pct, texto(pct) + "%")
+        } senao {
+            mudar_texto(rot_pct, "")
+        }
+    }
+}
+
+funcao tique_progresso() {
+    se nao tarefa_ativa { retorne 0 }
+    tentar {
+        seja st = aparar(executar_cmd(["cat", ST_ARQ]))
+        se st == "" {
+            tiques_espera = tiques_espera + 1
+            se tiques_espera > 25 {
+                tarefa_ativa = falso
+                tiques_espera = 0
+                definir_barra(0)
+                mudar_texto(rot_prog, "ERRO: o worker OTA nao respondeu - detalhes em dados/.sistema/tmp-ota/ota-ui-worker.log")
+            }
+            retorne 0
+        }
+        tiques_espera = 0
+        se comeca_com(st, "RUN:") {
+            seja corpo = resto_depois(st, 4)
+            seja partes = dividir(corpo, "|")
+            seja fase = partes[0]
+            seja pct = -1
+            se tamanho(partes) > 1 {
+                pct = numero(partes[1])
+            }
+            se pct >= 0 {
+                anim_fase = pct
+                definir_barra(pct)
+                se ux_progresso {
+                    mudar_texto(rot_prog, "Progresso: " + fase + " - " + texto(pct) + "%")
+                } senao {
+                    mudar_texto(rot_prog, "Progresso: " + fase)
+                }
+            } senao {
+                # Indeterminado: a barra varre 0..100..0 (animacao)
+                # ou fica em 0 - a fase diz o que esta acontecendo.
+                se barra_prog != 0 {
+                    se ux_animacao {
+                        anim_fase = anim_fase + anim_dir * 6
+                        se anim_fase >= 100 {
+                            anim_fase = 100
+                            anim_dir = -1
+                        }
+                        se anim_fase <= 0 {
+                            anim_fase = 0
+                            anim_dir = 1
+                        }
+                        mudar_progresso(barra_prog, anim_fase)
+                    } senao {
+                        mudar_progresso(barra_prog, 0)
+                    }
+                }
+                se rot_pct != 0 {
+                    mudar_texto(rot_pct, "")
+                }
+                mudar_texto(rot_prog, "Progresso: " + fase)
+            }
+        } senao {
+            se comeca_com(st, "OK_VER:") {
+                tarefa_ativa = falso
+                definir_barra(100)
+                man_atual = ler_manifesto_tmp()
+                atualizar_estado()
+                mudar_texto(rot_prog, resto_depois(st, 7))
+            } senao {
+                se comeca_com(st, "OK_PREP:") {
+                    tarefa_ativa = falso
+                    definir_barra(100)
+                    man_atual = ler_manifesto_tmp()
+                    atualizar_estado()
+                    # build119: o estado claro do preparo e a
+                    # propria mensagem do worker ("Pronto! N
+                    # componente(s) preparados..." / "Todos os
+                    # componentes ja estao atualizados.")
+                    mudar_texto(rot_estado, resto_depois(st, 8))
+                    mudar_texto(rot_mudancas, "")
+                    mudar_texto(rot_prog, resto_depois(st, 8))
+                } senao {
+                    se comeca_com(st, "ERR:") {
+                        tarefa_ativa = falso
+                        definir_barra(0)
+                        mudar_texto(rot_prog, "ERRO: " + resto_depois(st, 4))
+                    }
+                }
+            }
+        }
+    } erro {}
+}
+
+seja jan_info = 0
+funcao fechar_info() {
+    se jan_info != 0 {
+        fechar(jan_info)
+        jan_info = 0
+    }
+}
+funcao ao_item_info(it) {}
+funcao abrir_janela_info(titulo_j, linhas) {
+    fechar_info()
+    jan_info = janela(titulo_j, 700, 420)
+    lista(jan_info, linhas, 16, 16, 668, 340, ao_item_info)
+    botao(jan_info, "Fechar", 580, 372, fechar_info)
+    mostrar(jan_info)
+}
+
+funcao ao_auditar_cves() {
+    mudar_texto(rot_prog, "Consultando Alpine secdb (CVEs)...")
+    seja out = executar_cmd(["python3", "/opt/propria/sistema/seguranca.py"])
+    mudar_texto(rot_prog, "Auditoria de CVEs concluida.")
+    abrir_janela_info("Auditoria de Seguranca (Alpine secdb)", dividir(out, "\n"))
+}
+
+funcao ao_historico() {
+    seja linhas = ["--- Corrente de Manifestos ---"]
+    seja ind = versao_arq(INDICE_MAN)
+    se ind != "-" {
+        para l em dividir(ind, "\n") {
+            se aparar(l) != "" { adicionar(linhas, l) }
+        }
+    } senao {
+        adicionar(linhas, "(nenhum manifesto ancorado ainda)")
+    }
+    adicionar(linhas, "--- Ultimas entradas do ota.log ---")
+    seja lg = aparar(executar_cmd(["tail", "-n", "12", "/opt/propria/dados/.sistema/ota.log"]))
+    para l em dividir(lg, "\n") {
+        se aparar(l) != "" { adicionar(linhas, l) }
+    }
+    abrir_janela_info("Historico OTA e Logs", linhas)
+}
+
+seja jan_conf = 0
+funcao fechar_conf() {
+    se jan_conf != 0 {
+        fechar(jan_conf)
+        jan_conf = 0
+    }
+}
+funcao confirmar_reboot() {
+    fechar_conf()
+    executar_cmd(["/bin/sh", "-c", "sync && reboot &"])
+}
+funcao ao_reiniciar() {
+    fechar_conf()
+    jan_conf = janela("Confirmar Reinicio", 420, 150)
+    rotulo(jan_conf, "Reiniciar o sistema agora para aplicar o OTA?", 20, 24)
+    botao(jan_conf, "Sim, Reiniciar", 20, 80, confirmar_reboot)
+    botao(jan_conf, "Cancelar", 180, 80, fechar_conf)
+    mostrar(jan_conf)
+}
+funcao confirmar_rollback() {
+    fechar_conf()
+    seja r = executar_cmd(["/bin/sh", "-c", "rm -rf /opt/propria/dados/.sistema/pendentes && cp -a /opt/propria/dados/.sistema/anteriores/* /opt/propria/dados/.sistema/componentes/ 2>/dev/null && echo OK || echo FALHA"])
+    se contem_txt(r, "OK") {
+        atualizar_estado()
+        mudar_texto(rot_prog, "Rollback restaurado p/ componentes/. Reinicie para ativar.")
+    } senao {
+        mudar_texto(rot_prog, "Nenhum backup disponivel em anteriores/ para rollback.")
+    }
+}
+funcao ao_rollback() {
+    fechar_conf()
+    jan_conf = janela("Confirmar Rollback", 440, 150)
+    rotulo(jan_conf, "Restaurar versao anterior dos componentes (anteriores/)?", 20, 24)
+    botao(jan_conf, "Sim, Restaurar", 20, 80, confirmar_rollback)
+    botao(jan_conf, "Cancelar", 180, 80, fechar_conf)
+    mostrar(jan_conf)
+}
+funcao ao_fechar() { fechar(tela) }
+
+aplicar_tema_ux()
+executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/tmp-ota"])
+seja tela = janela("Atualizador OTA — Propria OS", 760, 360)
+
+# build119: a tela principal redesenhada - versao atual em
+# destaque, o estado claro no meio, detalhes sob demanda.
+seja rot_versao = rotulo(tela, "Versão atual do sistema: ...", 20, 16)
+seja rot_resumo = rotulo(tela, "", 20, 40)
+seja rot_estado = rotulo(tela, "", 20, 74)
+seja rot_mudancas = rotulo(tela, "", 20, 98)
+seja rot_ota = rotulo(tela, "Estado OTA: carregando...", 20, 126)
+
+rotulo(tela, "Repositorio OTA:", 20, 160)
+seja campo_repo = campo(tela, 152, 156, 443)
+mudar_texto(campo_repo, ler_repo())
+ao_enviar(campo_repo, ao_salvar_repo)
+botao(tela, "Salvar Repo", 610, 154, ao_salvar_repo)
+
+botao(tela, "Verificar Agora",     20,  198, ao_verificar)
+botao(tela, "Baixar e Preparar",   170, 198, ao_preparar)
+botao(tela, "Reiniciar p/ Aplicar",340, 198, ao_reiniciar)
+botao(tela, "Detalhes",            530, 198, ao_detalhes)
+botao(tela, "Fechar",              640, 198, ao_fechar)
+
+botao(tela, "Historico / Log",     20,  238, ao_historico)
+botao(tela, "Rollback",            170, 238, ao_rollback)
+botao(tela, "Auditar CVEs",        340, 238, ao_auditar_cves)
+
+# build118: com fluent=sim (padrao), a area de progresso ganha o
+# cartao Fluent + a barra de verdade + o rotulo de %; com
+# fluent=nao, fica o texto classico da 9.3.8, sem barra.
+ler_ux()
+se ux_fluent {
+    cartao(tela, 12, 282, 736, 54, tema_botao, tema_texto)
+    rot_prog = rotulo(tela, "Progresso: Pronto.", 20, 288)
+    barra_prog = barra_progresso(tela, 20, 312, 540, 14, 0)
+    rot_pct = rotulo(tela, "", 575, 310)
+} senao {
+    rot_prog = rotulo(tela, "Progresso: Pronto.", 20, 296)
+}
+
+atualizar_estado()
+temporizador(400, tique_progresso)
+mostrar(tela)
