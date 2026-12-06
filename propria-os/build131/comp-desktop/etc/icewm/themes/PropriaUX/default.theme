@@ -1,0 +1,24 @@
+# Tema PropriaUX para o IceWM - paleta oceano do Propria OS.
+# Molduras das janelas gerenciadas nas cores do ambiente Propria
+# (#1e3a4c fundo, #2f5d75 botoes, #e8f1f5 texto, #9fc4d4 bordas).
+ColorNormalTitle="#e8f1f5"
+ColorNormalTitleBar="#2f5d75"
+ColorNormalBorder="#9fc4d4"
+ColorActiveTitle="#ffffff"
+ColorActiveTitleBar="#1e3a4c"
+ColorActiveBorder="#9fc4d4"
+ColorNormalButton="#2f5d75"
+ColorActiveButton="#1e3a4c"
+ColorNormalMenu="#e8f1f5"
+ColorNormalMenuItem="#1e3a4c"
+ColorActiveMenuItem="#e8f1f5"
+ColorActiveMenuItemText="#1e3a4c"
+ColorDefaultTaskBar="#1e3a4c"
+ColorNormalTaskBarApp="#2f5d75"
+ColorActiveTaskBarApp="#1e3a4c"
+ColorNormalInactiveApp="#2f5d75"
+TitleBarHeight=20
+BorderSizeX=4
+BorderSizeY=4
+FontName="-*-sans-medium-r-*-*-*-120-*-*-*-*-*-*"
+TitleFontName="-*-sans-bold-r-*-*-*-120-*-*-*-*-*-*"

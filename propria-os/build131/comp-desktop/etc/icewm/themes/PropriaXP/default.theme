@@ -1,0 +1,43 @@
+ThemeDescription="Propria XP (Luna Blue)"
+ThemeAuthor="Propria OS"
+Look=metal
+Gradients="menubg.xpm"
+
+TitleBarHeight=24
+BorderSizeX=4
+BorderSizeY=4
+DlgBorderSizeX=4
+DlgBorderSizeY=4
+CornerSizeX=16
+CornerSizeY=16
+
+TitleButtonsLeft="m"
+TitleButtonsRight="xmi"
+TitleBarJustify=0
+TitleBarHorzOffset=4
+TitleBarVertOffset=0
+
+ColorActiveTitleBar="#0054e3"
+ColorActiveTitleBarText="#ffffff"
+ColorNormalTitleBar="#7a96df"
+ColorNormalTitleBarText="#d8e4f8"
+
+ColorActiveBorder="#003ddc"
+ColorNormalBorder="#6b89d4"
+
+ColorDialog="#ece9d8"
+ColorActiveMenuItem="#316ac5"
+ColorActiveMenuItemText="#ffffff"
+ColorNormalMenu="#ffffff"
+ColorNormalMenuItemText="#000000"
+ColorDisabledMenuItemText="#808080"
+
+ColorNormalButton="#ece9d8"
+ColorNormalButtonText="#000000"
+ColorActiveButton="#d6d2c2"
+ColorActiveButtonText="#000000"
+
+TitleFontNameXft="DejaVu Sans:size=10:bold"
+MenuFontNameXft="DejaVu Sans:size=10"
+NormalButtonFontNameXft="DejaVu Sans:size=10"
+ActiveButtonFontNameXft="DejaVu Sans:size=10"

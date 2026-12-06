@@ -1,0 +1,42 @@
+ThemeDescription="Windows XP Luna Blue (Propria OS)"
+ThemeAuthor="Propria OS"
+Look=metal
+
+TitleBarHeight=24
+BorderSizeX=3
+BorderSizeY=3
+DlgBorderSizeX=3
+DlgBorderSizeY=3
+CornerSizeX=16
+CornerSizeY=16
+
+TitleButtonsLeft="m"
+TitleButtonsRight="xmi"
+TitleBarJustify=0
+TitleBarHorzOffset=6
+TitleBarVertOffset=0
+
+ColorActiveTitleBar="#0058EE"
+ColorActiveTitleBarText="#FFFFFF"
+ColorNormalTitleBar="#7A96DF"
+ColorNormalTitleBarText="#D8E4F8"
+
+ColorActiveBorder="#0054E3"
+ColorNormalBorder="#6B89D4"
+
+ColorDialog="#ECE9D8"
+ColorActiveMenuItem="#316AC5"
+ColorActiveMenuItemText="#FFFFFF"
+ColorNormalMenu="#FFFFFF"
+ColorNormalMenuItemText="#000000"
+ColorDisabledMenuItemText="#808080"
+
+ColorNormalButton="#ECE9D8"
+ColorNormalButtonText="#000000"
+ColorActiveButton="#D6D2C2"
+ColorActiveButtonText="#000000"
+
+TitleFontNameXft="DejaVu Sans:size=10:bold"
+MenuFontNameXft="DejaVu Sans:size=10"
+NormalButtonFontNameXft="DejaVu Sans:size=10"
+ActiveButtonFontNameXft="DejaVu Sans:size=10"

@@ -1,0 +1,37 @@
+{
+ "anterior": "e5c81e229a7491d88aff98c25de02cc9b294c8ef0faef528a1f49ea0053595a1",
+ "componentes": {
+  "apps": {
+   "arquivo": "apps-9.3.26.tar.gz",
+   "sha256": "36337a0c9565d1889b5a1a6c331017609b8dcb6b450896c7f83a646391543d1d",
+   "tamanho": 113061,
+   "versao": "9.3.26"
+  },
+  "desktop": {
+   "arquivo": "desktop-9.4.22.tar.gz",
+   "sha256": "219b54c60417703609896aecc29ae8de2fc8104c93cd4987c0ba4cb7e5507b41",
+   "tamanho": 86645,
+   "versao": "9.4.22"
+  },
+  "motor": {
+   "arquivo": "motor-9.14.tar.gz",
+   "sha256": "4755ba1cae32a727db0404baeacd22ab07ee98d4d688ca864d82a28650245161",
+   "tamanho": 141553,
+   "versao": "9.14"
+  },
+  "servicos": {
+   "arquivo": "servicos-9.4.29.tar.gz",
+   "sha256": "0b682feee65d8aac49d6164b0c8a69a84faa121df14bb73c71fbb897c7b08ec0",
+   "tamanho": 372288133,
+   "versao": "9.4.29"
+  },
+  "shell": {
+   "arquivo": "shell-9.5.11.tar.gz",
+   "sha256": "8f3d1794c1c27e788e8e2ee5096e33b4420541e47224a2ca313b23ec5618490d",
+   "tamanho": 1095086,
+   "versao": "9.5.11"
+  }
+ },
+ "drivers": [],
+ "versao": 46
+}

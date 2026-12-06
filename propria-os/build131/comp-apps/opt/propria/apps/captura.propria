@@ -1,0 +1,326 @@
+# Captura de Tela - Propria UX (build120, pedido expresso do
+# dono): a tecla PrintScreen abre esta ferramenta (ligacao no
+# /etc/icewm/keys -> sistema/captura-tecla.sh). Tres modos:
+#
+#   - AREA: o app fecha a propria janela e chama o ajudante
+#     sistema/captura.py (python3/ctypes sobre a libX11 - o
+#     motor so entrega clique, sem movimento/soltar, entao o
+#     arrasto nao pode ser feito em Propria). O ajudante congela
+#     a tela num pixmap, sobe uma janela-escudo de tela cheia e
+#     desenha nela, em XOR, o retangulo PONTILHADO com ALCAS nos
+#     cantos enquanto o usuario arrasta (estilo Debian/GNOME);
+#     ao soltar, grava o PNG recortado.
+#   - TELA CHEIA: o mesmo ajudante, modo foto.
+#   - GRAVAR: video da tela com ffmpeg/x11grab. O ffmpeg NAO
+#     vai na imagem: o conjunto viaja no componente servicos
+#     (pacotes-captura/) e e instalado sob demanda pelo
+#     sistema/captura.sh (padrao da secao Drivers da build119:
+#     marca em dados/.config e reinstalacao a cada boot).
+#     PARCIAL HONESTO: durante a gravacao, a janelinha de
+#     controle (com o botao Parar) APARECE no video - sem um
+#     compositor/icone de bandeja proprio nao ha onde ela se
+#     esconda nesta rodada.
+#
+# Destino: dados/capturas/ (a pasta do usuario - NAO e a
+# dados/midia, que e a pasta COMPARTILHADA na rede), com nome
+# por data/hora: captura-AAAA-MM-DD_HH-MM-SS.png / .mkv.
+#
+# DIALETO (bug pego no aceite da build120): temporizador() no
+# motor 9.9 e de DOIS argumentos - temporizador(ms, funcao).
+# A forma de tres (jan, ms, funcao) NAO casa com a posicao de
+# callback do motor: o identificador da funcao e avaliado como
+# variavel e o app MORRE com "variavel nao definida" ao armar
+# o timer. A secao Drivers das Configuracoes (build119) tinha
+# a mesma forma quebrada no tique_drivers - corrigida junto
+# nesta rodada (apps 9.3.13), com a secao Impressoras nova ja
+# na forma certa.
+
+# ---------- estado ----------
+seja sair = falso
+seja secao = "inicio"
+seja destino = ""
+seja acao = ""
+seja jan = 0
+seja rot_status = 0
+seja rot_tempo = 0
+seja est = {}
+seja resultado_tipo = ""
+seja resultado_caminho = ""
+seja resultado_rel = ""
+seja resultado_msg = ""
+seja res_larg = 0
+seja res_alt = 0
+seja grav_seg = 0
+seja grav_arquivo = ""
+
+funcao ir_para(nome) {
+    destino = nome
+    fechar(jan)
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao carimbo() {
+    seja c = substituir(agora(), " ", "_")
+    retorne substituir(c, ":", "-")
+}
+
+funcao div_int(a, b) {
+    # Divisao inteira exata: no motor, int/int com resto vira
+    # decimal - e os argumentos graficos so aceitam inteiro.
+    # (a - a%b) e sempre divisivel por b: o resultado sai
+    # inteiro de verdade.
+    retorne (a - (a % b)) / b
+}
+
+funcao ler_estado() {
+    est = {}
+    tentar {
+        seja bruto = executar_cmd(["/bin/sh", "/opt/propria/sistema/captura.sh", "estado"])
+        para linha em dividir(bruto, "\n") {
+            para par em dividir(linha, " ") {
+                seja kv = dividir(par, "=")
+                se tamanho(kv) == 2 {
+                    est[aparar(kv[0])] = aparar(kv[1])
+                }
+            }
+        }
+    } erro {}
+}
+
+funcao est_txt(chave, padrao) {
+    se contem(chaves(est), chave) {
+        retorne est[chave]
+    }
+    retorne padrao
+}
+
+# ---------- habilitar a gravacao (ffmpeg sob demanda) ----------
+funcao tique_habilitar() {
+    tentar {
+        seja s = aparar(carregar("dados/.sistema/captura-status.txt"))
+        se s == "ok" ou s == "erro" {
+            executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/captura-status.txt"])
+            ir_para("inicio")
+            retorne 0
+        }
+    } erro {}
+    temporizador(700, tique_habilitar)
+    retorne 0
+}
+
+funcao ao_habilitar() {
+    executar_cmd(["/bin/sh", "-c", "rm -f /opt/propria/dados/.sistema/captura-status.txt; /bin/sh /opt/propria/sistema/captura.sh habilitar"])
+    mudar_texto(rot_status, "Instalando o ffmpeg dos pacotes do sistema (sem rede)...")
+    temporizador(700, tique_habilitar)
+}
+
+# ---------- pedir uma foto (a janela fecha; o laco executa) ----------
+funcao ao_area() {
+    acao = "area"
+    fechar(jan)
+}
+
+funcao ao_tela() {
+    acao = "tela"
+    fechar(jan)
+}
+
+funcao executar_acao() {
+    seja nome = "captura-" + carimbo()
+    resultado_caminho = "/opt/propria/dados/capturas/" + nome + ".png"
+    resultado_rel = "dados/capturas/" + nome + ".png"
+    se acao == "area" {
+        seja geom = "/opt/propria/dados/.sistema/captura-geom.txt"
+        executar_cmd(["rm", "-f", geom])
+        seja saida = executar_cmd(["python3", "/opt/propria/sistema/captura.py", "selecionar", resultado_caminho, geom])
+        se comeca_com(aparar(saida), "OK") {
+            resultado_tipo = "foto"
+            resultado_msg = "Área salva em " + resultado_rel
+            tentar {
+                seja g = dividir(aparar(carregar("dados/.sistema/captura-geom.txt")), " ")
+                se tamanho(g) == 4 {
+                    res_larg = numero(g[2])
+                    res_alt = numero(g[3])
+                }
+            } erro {}
+        } senao {
+            resultado_tipo = "cancelado"
+            resultado_msg = "Captura cancelada - nada foi salvo."
+        }
+    } senao {
+        seja saida2 = executar_cmd(["python3", "/opt/propria/sistema/captura.py", "foto", resultado_caminho])
+        se comeca_com(aparar(saida2), "OK") {
+            resultado_tipo = "foto"
+            resultado_msg = "Tela cheia salva em " + resultado_rel
+            seja t = tela()
+            res_larg = t["largura"]
+            res_alt = t["altura"]
+        } senao {
+            resultado_tipo = "cancelado"
+            resultado_msg = "A captura falhou - nada foi salvo."
+        }
+    }
+}
+
+# ---------- gravacao de video ----------
+funcao ao_gravar() {
+    grav_arquivo = "/opt/propria/dados/capturas/gravacao-" + carimbo() + ".mkv"
+    grav_seg = 0
+    executar_cmd(["/bin/sh", "/opt/propria/sistema/captura.sh", "gravar-iniciar", grav_arquivo])
+    ir_para("gravando")
+}
+
+funcao tique_gravando() {
+    grav_seg = grav_seg + 1
+    mudar_texto(rot_tempo, "Tempo: " + texto(grav_seg) + "s")
+    temporizador(1000, tique_gravando)
+    retorne 0
+}
+
+funcao ao_parar() {
+    executar_cmd(["/bin/sh", "/opt/propria/sistema/captura.sh", "gravar-parar"])
+    resultado_tipo = "video"
+    resultado_caminho = grav_arquivo
+    resultado_rel = substituir(grav_arquivo, "/opt/propria/", "")
+    seja tam = aparar(executar_cmd(["stat", "-c", "%s", grav_arquivo]))
+    resultado_msg = "Vídeo salvo em " + resultado_rel + " (" + tam + " bytes, " + texto(grav_seg) + "s)"
+    ir_para("resultado")
+}
+
+funcao ao_abrir_pasta() {
+    executar_cmd(["pcmanfm", "/opt/propria/dados/capturas"])
+}
+
+funcao ao_nova() {
+    ir_para("inicio")
+}
+
+# ---------- telas ----------
+funcao montar_inicio() {
+    ler_estado()
+    jan = janela("Captura de Tela", 560, 392)
+    posicao(jan, 403, 170)
+    rotulo(jan, "Captura de Tela", 20, 14)
+    rotulo(jan, "As capturas ficam em dados/capturas, com nome por data e hora.", 20, 44)
+    botao(jan, "Capturar área...", 20, 76, ao_area)
+    rotulo(jan, "Arraste para escolher o retângulo (alças", 240, 76)
+    rotulo(jan, "nos cantos, contorno pontilhado). Botão", 240, 94)
+    rotulo(jan, "direito ou Esc cancela.", 240, 112)
+    botao(jan, "Capturar tela cheia", 20, 128, ao_tela)
+    rotulo(jan, "Foto da tela inteira, sem escolher área.", 240, 134)
+    se est_txt("ffmpeg", "nao") == "sim" {
+        botao(jan, "Gravar a tela", 20, 174, ao_gravar)
+        rotulo(jan, "Vídeo da tela (ffmpeg). A janelinha de", 240, 180)
+        rotulo(jan, "controle aparece na gravação.", 240, 198)
+    } senao {
+        botao(jan, "Habilitar gravação", 20, 174, ao_habilitar)
+        rotulo(jan, "Gravar vídeo precisa do ffmpeg: instala", 240, 180)
+        rotulo(jan, "dos pacotes do sistema (~47 MB), sem rede,", 240, 198)
+        rotulo(jan, "e fica habilitado nos próximos boots.", 240, 216)
+    }
+    botao(jan, "Abrir a pasta das capturas", 20, 244, ao_abrir_pasta)
+    rot_status = rotulo(jan, "", 20, 286)
+    botao(jan, "Fechar", 20, 330, ao_fechar_app)
+}
+
+funcao montar_gravando() {
+    jan = janela("Gravando a tela", 380, 190)
+    posicao(jan, 493, 260)
+    rotulo(jan, "● Gravando a tela...", 20, 16)
+    rot_tempo = rotulo(jan, "Tempo: 0s", 20, 48)
+    rotulo(jan, "Arquivo: " + substituir(grav_arquivo, "/opt/propria/dados/", "dados/"), 20, 80)
+    rotulo(jan, "Esta janela aparece na gravação.", 20, 106)
+    botao(jan, "Parar e salvar", 20, 136, ao_parar)
+    temporizador(1000, tique_gravando)
+}
+
+funcao montar_resultado() {
+    jan = janela("Captura de Tela", 560, 470)
+    posicao(jan, 403, 130)
+    rotulo(jan, "Captura de Tela", 20, 14)
+    se resultado_tipo == "foto" {
+        rotulo(jan, resultado_msg, 20, 44)
+        # Previa com a proporcao real dentro da caixa 520x300.
+        seja pw = 520
+        seja ph = 300
+        se res_larg > 0 e res_alt > 0 {
+            pw = 520
+            ph = div_int(res_alt * 520, res_larg)
+            se ph > 300 {
+                ph = 300
+                pw = div_int(res_larg * 300, res_alt)
+            }
+            se pw < 40 {
+                pw = 40
+            }
+            se ph < 30 {
+                ph = 30
+            }
+        }
+        tentar {
+            imagem(jan, resultado_rel, 20, 74, pw, ph)
+        } erro {}
+        botao(jan, "Nova captura", 20, 396, ao_nova)
+        botao(jan, "Abrir a pasta", 170, 396, ao_abrir_pasta)
+        botao(jan, "Fechar", 320, 396, ao_fechar_app)
+    } senao {
+        se resultado_tipo == "video" {
+            rotulo(jan, resultado_msg, 20, 44)
+            rotulo(jan, "Abra pela pasta das capturas (Fotos e Vídeos lê a pasta", 20, 74)
+            rotulo(jan, "de mídia compartilhada; o vídeo fica em dados/capturas).", 20, 94)
+            botao(jan, "Nova captura", 20, 396, ao_nova)
+            botao(jan, "Abrir a pasta", 170, 396, ao_abrir_pasta)
+            botao(jan, "Fechar", 320, 396, ao_fechar_app)
+        } senao {
+            rotulo(jan, resultado_msg, 20, 44)
+            botao(jan, "Nova captura", 20, 396, ao_nova)
+            botao(jan, "Fechar", 170, 396, ao_fechar_app)
+        }
+    }
+}
+
+# ---------- fluxo principal ----------
+executar_cmd(["mkdir", "-p", "/opt/propria/dados/capturas"])
+ler_estado()
+se est_txt("gravando", "nao") == "sim" {
+    # Um app fechado no meio da gravacao: reabre no controle.
+    secao = "gravando"
+    grav_arquivo = "(gravação em andamento)"
+}
+enquanto nao sair {
+    se secao == "inicio" {
+        montar_inicio()
+    }
+    se secao == "resultado" {
+        montar_resultado()
+    }
+    se secao == "gravando" {
+        montar_gravando()
+    }
+    mostrar(jan)
+    se acao != "" {
+        executar_acao()
+        acao = ""
+        secao = "resultado"
+    } senao {
+        se destino != "" {
+            secao = destino
+            destino = ""
+        } senao {
+            se secao == "gravando" {
+                # Fecharam a janela de controle pelo X: a
+                # gravacao continua - reabre o controle em
+                # vez de encerrar o app.
+                destino = "gravando"
+                secao = "gravando"
+            } senao {
+                sair = verdadeiro
+            }
+        }
+    }
+}
+mostre "captura encerrada"

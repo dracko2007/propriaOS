@@ -1,0 +1,109 @@
+# Login da sessao - Propria UX (build119, desktop 9.4.7).
+#
+# A tela de login grafica do sistema INSTALADO, estilo Debian:
+# quem chama e o /etc/propria/xinitrc, ANTES da sessao do
+# desktop, quando (1) o boot e do disco instalado e (2) a senha
+# da instalacao ja foi definida (marca dados/.config/
+# senha-definida). Na sessao LIVE do pendrive este app nunca e
+# chamado - a live continua entrando direto, como sempre.
+#
+# A senha pedida e a UNICA senha do sistema (a definida na
+# instalacao): a conferencia e do /etc/propria/
+# login_verificar.py contra o hash sha512crypt do usuario
+# 'nas' - este app nunca ve o hash, so o veredito (OK/ERRO/
+# SEMSENHA). A candidata viaja num arquivo 0600 em
+# dados/.sistema/ (o padrao S2-TOCTOU da casa) e e apagada
+# logo apos a conferencia.
+#
+# Sucesso: grava a marca /tmp/propria-login-ok (o xinitrc a
+# apaga e abre a sessao) e fecha a janela - o mostrar() volta
+# e o programa termina. SEMSENHA (hash ausente/invalido:
+# estado de primeira inicializacao) NAO barra: registra e
+# entra, para a tela nunca trancar o dono fora do proprio
+# sistema por um estado que nao e culpa de senha errada.
+#
+# Desligar/Reiniciar na tela: como nos greeters classicos,
+# agem direto (sem confirmacao) - a tela e publica por
+# natureza e desligar nao expoe dado nenhum.
+
+funcao aplicar_tema() {
+    tentar {
+        seja bruto = carregar("dados/.config/ux.conf")
+        para linha em dividir(bruto, "\n") {
+            seja par = dividir(linha, "=")
+            se tamanho(par) == 2 e aparar(par[0]) == "tema" {
+                seja t = aparar(par[1])
+                se t == "grafite" { tema("#26282b", "#3a3f44", "#e8e8e8") }
+                se t == "verde" { tema("#1d3320", "#2e5d3a", "#e6f2e6") }
+                se t == "vinho" { tema("#3a1d26", "#5d2e3e", "#f5e6ec") }
+                se t == "claro" { tema("#cfd8dc", "#90a4ae", "#102027") }
+                se t == "oceano" { tema("#1e3a4c", "#2f5d75", "#e8f1f5") }
+                se t == "xp" { tema("#1f4e9e", "#3f8cf3", "#ffffff") }
+            }
+        }
+    } erro {}
+}
+
+funcao entrar_ok() {
+    executar_cmd(["/bin/sh", "-c", "touch /tmp/propria-login-ok"])
+    fechar(jan)
+}
+
+funcao ao_entrar() {
+    seja senha = valor(campo_senha)
+    se senha == "" {
+        mudar_texto(rot_status, "Digite a senha definida na instalacao.")
+        retorne 0
+    }
+    mudar_texto(rot_status, "Conferindo...")
+    executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+    executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.sistema/.login-tmp"])
+    salvar("dados/.sistema/.login-tmp", senha + "\n")
+    executar_cmd(["chmod", "600", "/opt/propria/dados/.sistema/.login-tmp"])
+    seja veredito = aparar(executar_cmd(["python3", "/etc/propria/login_verificar.py", "/opt/propria/dados/.sistema/.login-tmp"]))
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/.login-tmp"])
+    se veredito == "OK" {
+        mudar_texto(rot_status, "Bem-vindo!")
+        entrar_ok()
+    } senao {
+        se veredito == "SEMSENHA" {
+            mostre "login: senha nao definida (SEMSENHA) - entrando sem barrar"
+            mudar_texto(rot_status, "Senha ainda nao definida - entrando...")
+            entrar_ok()
+        } senao {
+            tentativas = tentativas + 1
+            mudar_texto(rot_status, "Senha incorreta (tentativa " + texto(tentativas) + "). Tente de novo.")
+        }
+    }
+    retorne 0
+}
+
+funcao ao_desligar_login() {
+    executar_cmd(["/bin/sh", "-c", "poweroff >/dev/null 2>&1 &"])
+}
+
+funcao ao_reiniciar_login() {
+    executar_cmd(["/bin/sh", "-c", "reboot >/dev/null 2>&1 &"])
+}
+
+aplicar_tema()
+seja tentativas = 0
+seja t = tela()
+seja jan = janela("Propria OS - Login", t["largura"], t["altura"])
+painel(jan)
+posicao(jan, 0, 0)
+seja cx = (t["largura"] - 460) / 2
+seja cy = (t["altura"] - 300) / 2
+cartao(jan, cx - 10, cy - 10, 480, 320, "#2f5d75", "#9fc4d4")
+rotulo(jan, "Propria OS", cx + 130, cy + 16)
+rotulo(jan, "Sessao do usuario principal (nas)", cx + 62, cy + 52)
+rotulo(jan, "Senha (a mesma da instalacao):", cx + 20, cy + 96)
+seja campo_senha = campo(jan, cx + 20, cy + 122, 420)
+ao_enviar(campo_senha, ao_entrar)
+seja rot_status = rotulo(jan, "", cx + 20, cy + 166)
+botao(jan, "Entrar", cx + 20, cy + 200, ao_entrar)
+rotulo(jan, "A senha aparece ao digitar (o motor não tem máscara).", cx + 20, cy + 252)
+botao(jan, "Desligar", t["largura"] - 250, t["altura"] - 60, ao_desligar_login)
+botao(jan, "Reiniciar", t["largura"] - 130, t["altura"] - 60, ao_reiniciar_login)
+mostrar(jan)
+mostre "login encerrado"
