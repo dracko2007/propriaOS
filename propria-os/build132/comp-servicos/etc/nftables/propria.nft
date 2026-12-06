@@ -1,0 +1,39 @@
+# Propria OS - firewall padrao (nftables)
+# Entrada: bloqueia tudo, exceto conexoes ja estabelecidas, loopback,
+# ping, renovacao DHCP e a interface do Tailscale. Os servicos do NAS
+# (FTP, SMB, SSH, WebUIs, midia HTTP e DLNA) so aceitam IPs de rede
+# local (RFC1918). A porta de pares do torrent e a do Tailscale
+# (WireGuard, autenticada por chave) ficam abertas.
+# Saida liberada. Encaminhamento bloqueado.
+table inet propria {
+    chain input {
+        type filter hook input priority 0; policy drop;
+        iif "lo" accept
+        ct state established,related accept
+        ip protocol icmp accept
+        ip6 nexthdr icmpv6 accept
+        udp dport 68 accept
+        # Tailscale: trafego da rede privada (tailnet) liberado
+        # NESTA tabela - mas a tabela 'inet auditoria' (prioridade
+        # -10, sistema/auditoria.sh, build107/S1) roda ANTES e,
+        # com a auditoria DESLIGADA, derruba todas as portas de
+        # servico vindas de tailscale0. Ou seja: este accept so
+        # vale com a auditoria LIGADA (a chave-geral do acesso
+        # remoto). Nao remover o accept: sem ele, nem ligada a
+        # auditoria alcanca os servicos.
+        iifname "tailscale0" accept
+        udp dport 41641 accept
+        # Servicos do NAS: somente rede local
+        ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport { 21, 22, 139, 445, 3389, 8080, 8082, 8083, 8084, 8443, 8200 } accept
+        ip saddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 } tcp dport 40000-40100 accept
+        # Torrent (pares na internet - seeding 24/7): aberto
+        tcp dport 6881 accept
+        udp dport 6881 accept
+    }
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}

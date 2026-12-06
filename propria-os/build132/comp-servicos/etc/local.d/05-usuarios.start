@@ -1,0 +1,76 @@
+#!/bin/sh
+# Propria OS: usuarios do NAS (criados no boot; /etc vive em RAM).
+# A senha do usuario nas persiste no disco de dados: se existir
+# .config/usuarios.shadow no disco, o hash de la e usado. Sem ele
+# (primeira inicializacao), o usuario nasce com uma senha ALEATORIA
+# desconhecida - nao ha senha de fabrica; o assistente de primeira
+# inicializacao (assistente-senha.sh) e quem define a senha de
+# verdade, e o hash e salvo no disco na hora (aplicar-senha.sh).
+ARQ_SENHA=/opt/propria/dados/.config/usuarios.shadow
+if ! grep -q '^nas:' /etc/passwd; then
+  adduser -D -h /opt/propria/dados -s /bin/sh nas 2>/dev/null
+  if [ -f "$ARQ_SENHA" ] && grep -q '^nas:' "$ARQ_SENHA"; then
+    LINHA=$(grep '^nas:' "$ARQ_SENHA")
+    sed -i "s|^nas:.*|$LINHA|" /etc/shadow
+    echo "Propria OS: usuario 'nas' criado com a senha salva no disco"
+  else
+    RAND=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d '[:space:]')
+    printf 'nas:%s\n' "$RAND" | chpasswd
+    echo "Propria OS: usuario 'nas' criado com senha aleatoria (o assistente de primeira inicializacao define a senha)"
+  fi
+fi
+if ! grep -q '^qbit:' /etc/passwd; then
+  adduser -D -H -s /bin/sh qbit 2>/dev/null
+fi
+# Etapa 8 (edicao Server): recria os usuarios do comando 'usuarios'.
+# A lista vive em dados/.config/usuarios-lista.txt e os hashes em
+# dados/.config/usuarios.shadow (o mesmo arquivo do 'nas', que o
+# usuarios.py mantem com uma linha por usuario). Grupo
+# propriausers = quem pode abrir o compartilhamento [usuarios].
+grep -q '^propriausers:' /etc/group || addgroup propriausers 2>/dev/null
+grep -q '^nas:' /etc/passwd && addgroup nas propriausers 2>/dev/null
+LISTA=/opt/propria/dados/.config/usuarios-lista.txt
+if [ -f "$LISTA" ]; then
+  while IFS= read -r NOME; do
+    case "$NOME" in ''|*[!a-z0-9_]*|root|nas|qbit|admin) continue ;; esac
+    PASTA=/opt/propria/dados/usuarios/$NOME
+    mkdir -p "$PASTA"
+    if ! grep -q "^$NOME:" /etc/passwd; then
+      adduser -D -h "$PASTA" -s /bin/sh "$NOME" 2>/dev/null
+      echo "Propria OS Server: usuario '$NOME' recriado do disco de dados"
+    fi
+    addgroup "$NOME" propriausers 2>/dev/null
+    chown "$NOME" "$PASTA" 2>/dev/null
+    chmod 700 "$PASTA"
+    # hash persistido (se houver) por cima do usuario recem-criado
+    if [ -f "$ARQ_SENHA" ] && grep -q "^$NOME:" "$ARQ_SENHA"; then
+      LINHA=$(grep "^$NOME:" "$ARQ_SENHA")
+      sed -i "s|^$NOME:.*|$LINHA|" /etc/shadow
+    else
+      echo "Propria OS Server: AVISO: usuario '$NOME' sem hash salvo no disco - conta nasce travada ate a senha ser redefinida"
+    fi
+  done < "$LISTA"
+fi
+# build119 (secao Data e Hora das Configuracoes): a raiz e RAM,
+# entao /etc/localtime nao sobrevive ao boot - o fuso escolhido
+# pelo dono mora em dados/.config/hora.conf e o hora-aplicar.sh
+# o reaplica aqui, cedo no boot (antes do desktop e dos logs do
+# dia). Sem hora.conf, nada muda (padrao UTC da imagem).
+if [ -f /opt/propria/sistema/hora-aplicar.sh ]; then
+  /bin/sh /opt/propria/sistema/hora-aplicar.sh || true
+fi
+# build127 (Frente 1): a pasta Templates dos diretorios de
+# usuario. O PCManFM avisa "~/Templates doesn't exist" na
+# partida quando ela falta (saiu nos dois pacotes de crash do
+# dono na v25) - e o aviso e so a parte visivel de um ambiente
+# de usuario incompleto. Cria em todos os lares conhecidos:
+# root (a sessao do console), o lar do nas (a propria particao
+# de dados), os usuarios do terminal e /home se existir.
+mkdir -p /root/Templates /Templates 2>/dev/null
+mkdir -p /opt/propria/dados/Templates 2>/dev/null
+for D in /opt/propria/dados/usuarios/* /home/*; do
+  if [ -d "$D" ]; then
+    mkdir -p "$D/Templates" 2>/dev/null
+    chown "$(basename "$D")" "$D/Templates" 2>/dev/null
+  fi
+done

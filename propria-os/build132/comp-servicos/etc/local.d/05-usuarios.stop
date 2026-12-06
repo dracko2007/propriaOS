@@ -1,0 +1,29 @@
+#!/bin/sh
+# Propria OS: ao desligar, salva no disco de dados os hashes do
+# usuario 'nas' E de todos os usuarios da edicao Server (lista em
+# .config/usuarios-lista.txt), para as senhas sobreviverem ao
+# proximo boot (/etc vive em RAM).
+# CORRECAO (Etapa 8): a versao original salvava SO a linha do nas
+# e APAGAVA os hashes dos usuarios do Server a cada desligamento
+# limpo - eles renasciam com a conta travada (!) e o login
+# (RDP/SSH/PAM) era recusado. Medido no aceite do build98.
+DADOS=/opt/propria/dados
+if mountpoint -q "$DADOS" && grep -q '^nas:' /etc/shadow; then
+  mkdir -p "$DADOS/.config"
+  TMP="$DADOS/.config/usuarios.shadow.tmp"
+  : > "$TMP"
+  grep '^nas:' /etc/shadow >> "$TMP"
+  LISTA="$DADOS/.config/usuarios-lista.txt"
+  if [ -f "$LISTA" ]; then
+    while IFS= read -r NOME; do
+      case "$NOME" in ''|*[!a-z0-9_]*|root|nas|qbit|admin) continue ;; esac
+      grep "^$NOME:" /etc/shadow >> "$TMP" 2>/dev/null
+    done < "$LISTA"
+  fi
+  if [ -s "$TMP" ]; then
+    chmod 600 "$TMP"
+    mv "$TMP" "$DADOS/.config/usuarios.shadow"
+  else
+    rm -f "$TMP"
+  fi
+fi

@@ -1,0 +1,163 @@
+# VPN - frente do Tailscale (motor v9.x).
+#
+# Mostra o estado real (de `tailscale status` e `tailscale ip -4`),
+# com botoes Conectar (dispara `tailscale up` destacado, gravando a
+# saida em dados/.config/tailscale-login.txt - se aparecer uma URL
+# de login, ela aparece nesta tela para copiar) e Desconectar
+# (`tailscale down`), e a lista dos aparelhos da rede (nome + IP de
+# cada linha do `tailscale status`). A janela e recriada a cada
+# acao para reler o estado (fechar + mostrar de novo).
+#
+# build127 (Frente 4 - regra do dono: "em todas as telas tem que
+# dar para selecionar qualquer coisa para poder copiar"): a URL
+# de login era um rotulo puro e ele NAO conseguiu copia-la na
+# v25. Agora ela tem o botao "Copiar URL", que usa o ajudante
+# da casa (ia_janela.py copiar - o mesmo caminho provado do
+# Copiar da conversa da IA): a URL vai para a area de
+# transferencia de verdade e cola com Ctrl+V no navegador.
+
+funcao campos(linha) {
+    # dividir por " " gera vazios nos espacos repetidos; filtra.
+    seja r = []
+    para p em dividir(linha, " ") {
+        se aparar(p) != "" {
+            adicionar(r, aparar(p))
+        }
+    }
+    retorne r
+}
+
+funcao url_login() {
+    seja txt = carregar("dados/.config/tailscale-login.txt")
+    para l em dividir(txt, "\n") {
+        seja t = aparar(l)
+        se comeca_com(t, "https://") {
+            retorne t
+        }
+    }
+    retorne ""
+}
+
+funcao ao_conectar() {
+    acao = "conectar"
+    fechar(tela)
+}
+
+funcao ao_desconectar() {
+    acao = "desconectar"
+    fechar(tela)
+}
+
+funcao ao_atualizar() {
+    # build122: "atualizar" e uma ACAO de verdade (antes era ""
+    # - indistinguivel do X da janela; ver o fim do laco).
+    acao = "atualizar"
+    fechar(tela)
+}
+
+funcao ao_copiar_url() {
+    # build127 (Frente 4): a URL vai para a area de
+    # transferencia pelo ajudante da casa e a tela remonta com
+    # a confirmacao no lugar do rotulo.
+    se url_atual != "" {
+        salvar("dados/.config/vpn-copia.txt", url_atual)
+        executar_cmd(["/bin/sh", "-c", "nohup python3 /opt/propria/sistema/ia/ia_janela.py copiar /opt/propria/dados/.config/vpn-copia.txt >/dev/null 2>&1 &"])
+        copiou = verdadeiro
+    }
+    acao = "atualizar"
+    fechar(tela)
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao ao_escolher(item) {
+    mostre "aparelho: " + item
+}
+
+funcao montar() {
+    seja estado = aparar(executar_cmd(["tailscale", "status"]))
+    seja ip = aparar(executar_cmd(["tailscale", "ip", "-4"]))
+    # Conectado de verdade = tem IP da VPN e o status nao e o de
+    # deslogado/parado. (So o texto do status engana: versoes
+    # diferentes do tailscale relatam o estado de jeitos varios.)
+    seja conectado = ip != "" e nao comeca_com(estado, "Logged out") e nao comeca_com(estado, "Tailscale is stopped")
+    tela = janela("VPN - Tailscale", 720, 540)
+    rotulo(tela, "VPN (Tailscale) - acesso seguro de fora de casa", 16, 12)
+    se conectado {
+        rotulo(tela, "Estado: CONECTADO", 16, 40)
+        rotulo(tela, "IP desta maquina na VPN: " + ip, 16, 64)
+    } senao {
+        rotulo(tela, "Estado: DESCONECTADO", 16, 40)
+        rotulo(tela, "Detalhe: " + estado, 16, 64)
+    }
+    seja url = url_login()
+    se url != "" {
+        url_atual = url
+        se copiou {
+            rotulo(tela, "URL copiada! Cole no navegador com Ctrl+V:", 16, 92)
+        } senao {
+            rotulo(tela, "URL de login (copie para o navegador):", 16, 92)
+        }
+        rotulo(tela, url, 16, 114)
+    } senao {
+        url_atual = ""
+        copiou = falso
+        rotulo(tela, "Sem URL de login pendente.", 16, 92)
+    }
+    botao(tela, "Conectar", 16, 146, ao_conectar)
+    botao(tela, "Desconectar", 130, 146, ao_desconectar)
+    botao(tela, "Atualizar", 262, 146, ao_atualizar)
+    se url_atual != "" {
+        botao(tela, "Copiar URL", 394, 146, ao_copiar_url)
+    }
+    rotulo(tela, "Aparelhos na rede:", 16, 196)
+    seja aparelhos = []
+    se conectado {
+        para l em dividir(estado, "\n") {
+            seja cs = campos(l)
+            se tamanho(cs) >= 2 {
+                adicionar(aparelhos, cs[1] + " - " + cs[0])
+            }
+        }
+    }
+    lista(tela, aparelhos, 16, 220, 688, 240, ao_escolher)
+    botao(tela, "Fechar", 16, 492, ao_fechar)
+}
+
+seja tela = 0
+seja acao = ""
+seja sair = falso
+seja url_atual = ""
+seja copiou = falso
+enquanto nao sair {
+    se acao == "conectar" {
+        executar_cmd(["/bin/sh", "-c", "nohup tailscale up > dados/.config/tailscale-login.txt 2>&1 &"])
+        acao = ""
+    }
+    se acao == "desconectar" {
+        executar_cmd(["tailscale", "down"])
+        acao = ""
+    }
+    se acao == "atualizar" {
+        acao = ""
+    }
+    montar()
+    mostrar(tela)
+    # build122 (item 1 da rodada do dono - "o X nao fecha"):
+    # este app recria a janela a cada acao, e o X do gerenciador
+    # de janelas NAO chama o ao_fechar (ele e so o callback do
+    # botao Fechar interno): o mostrar() voltava do X com
+    # acao == "" e sair == falso, e o laco remontava a janela -
+    # o app NUNCA fechava pelo X, so pelo botao interno (o
+    # mesmo defeito de raiz corrigido na Central/Arquivos na
+    # build119). Regra da casa a partir de agora: mostrar()
+    # voltar SEM nenhuma acao marcada = a janela foi fechada
+    # por fora (X) = sair.
+    se acao == "" e nao sair {
+        sair = verdadeiro
+    }
+}
+mostre "vpn encerrado"
