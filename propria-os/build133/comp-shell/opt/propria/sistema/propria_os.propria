@@ -1,0 +1,2035 @@
+# ============================================================
+# Propria OS - o shell do sistema, escrito em Propria.
+# Roda sobre o kernel Linux (Alpine) na maquina virtual / NAS.
+# O iniciar.sh abre este programa direto no console (tty1 e
+# serial). Comandos: ajuda, versao, ola, torrents, webui,
+# sistema, servicos, apps, discos, backup, eventos, publicar,
+# usuarios (edicao Server), vpn,
+# conectar, rede, wifi, auditoria, agora, eco, limpar,
+# atualizar, sair, desligar, reiniciar.
+# ============================================================
+
+importar "../modulos/sistema_os.propria"
+importar "../modulos/logs.propria"
+
+funcao resto_depois(linha, n) {
+  seja r = ""
+  seja i = n
+  enquanto i < tamanho(linha) {
+    r = r + linha[i]
+    i = i + 1
+  }
+  retorne r
+}
+
+funcao mostrar_ajuda() {
+  mostre "=================================================="
+  mostre "Propria OS 9.1.3 - ajuda"
+  mostre "Ambiente grafico: Propria UX"
+  mostre "=================================================="
+  mostre ""
+  mostre "COMANDOS (tudo que este shell aceita):"
+  mostre "  ajuda     - mostra esta ajuda completa"
+  mostre "  versao    - versao do sistema e do motor Propria"
+  mostre "  agora     - data e hora de agora"
+  mostre "  ola       - roda o programa de demonstracao"
+  mostre "  webui     - endereco do painel web do NAS (porta 8082)"
+  mostre "  torrents  - mostra a politica de seeding 24/7"
+  mostre "  sistema   - relatorio do sistema (CPU, memoria, disco)"
+  mostre "  servicos  - lista os servicos do sistema (OpenRC)"
+  mostre "  apps      - portas dos apps do NAS (torrent, FTP, SMB, midia)"
+  mostre "  discos    - discos e saude: uma linha de SMART por disco"
+  mostre "  backup    - status do backup automatico (ultima copia,"
+  mostre "              destino PROPRIA_BACKUP, proxima prevista)"
+  mostre "  backup agora - roda o backup agora p/ o disco de backup"
+  mostre "  eventos   - ultimos eventos e o estado da corrente de"
+  mostre "              eventos (a prova de adulteracao)"
+  mostre "  logs      - mostra o resumo mensal de logs (a revisao"
+  mostre "              do mes passado: seguranca, erros, OTA)"
+  mostre "  logs hoje - as linhas de log de hoje (categorias:"
+  mostre "              sessao, desktop, shell, sistema, seguranca)"
+  mostre "  logs seguranca - so as linhas de seguranca de hoje"
+  mostre "  publicar  - fluxo loja-NAS: quantos arquivos publicados,"
+  mostre "              ultima publicacao, raiz de Merkle e assinatura"
+  mostre "  publicar verificar - confere a lista de publicados"
+  mostre "              (midia/lista.json): sha256 de cada arquivo,"
+  mostre "              raiz de Merkle e assinatura do aparelho -"
+  mostre "              acusa pelo nome o arquivo adulterado"
+  mostre "  usuarios  - (edicao Server) lista os usuarios criados"
+  mostre "              e a pasta de cada um (dados/usuarios/)"
+  mostre "  usuarios adicionar <nome> - cria um usuario: pede a"
+  mostre "              senha duas vezes (sem mostrar no console),"
+  mostre "              cria a pasta privada dele (modo 700), o"
+  mostre "              login do sistema/Samba e o painel web so"
+  mostre "              com a pasta dele"
+  mostre "  usuarios remover <nome> - apaga as contas do usuario"
+  mostre "  ia <pergunta> - pergunta ao Nucleo IA local (modelo no"
+  mostre "              aparelho, com fontes dos documentos)"
+  mostre "  ia resumir  - resumo simples da saude (logs recentes)"
+  mostre "  ia status   - servico de IA: modelo no ar? indice pronto?"
+  mostre "  ia reindexar - reindexa os documentos do RAG"
+  mostre "              (sistema, Samba, painel) - a pasta dele"
+  mostre "              NAO e apagada"
+  mostre "  vpn       - estado da VPN (Tailscale, acesso de fora de casa)"
+  mostre "  conectar  - vincula a VPN a sua conta Tailscale"
+  mostre "  rede      - enderecos de rede desta maquina"
+  mostre "  wifi      - estado da rede Wi-Fi (rede atual, SSID, IP)"
+  mostre "  wifi listar - lista as redes Wi-Fi visiveis"
+  mostre "  wifi conectar <rede> - conecta numa rede Wi-Fi: pede a"
+  mostre "              senha sem mostrar; grava a rede para"
+  mostre "              reconectar sozinha no proximo boot"
+  mostre "  auditoria - acesso de auditoria da Muse a ESTA"
+  mostre "              maquina: mostra o estado (padrao:"
+  mostre "              desligado) e o que falta para funcionar"
+  mostre "  auditoria ligar - libera o acesso da Muse, so pela"
+  mostre "              sua rede Tailscale e so com a chave dela"
+  mostre "  auditoria desligar - encerra o acesso na hora: tira a"
+  mostre "              chave e fecha TODAS as portas de servico"
+  mostre "              para a rede Tailscale (nao so SSH/RDP)"
+  mostre "  limpar    - limpa a tela"
+  mostre "  eco texto - repete o texto que voce digitar"
+  mostre "  atualizar - baixa atualizacoes do sistema (ver ATUALIZACAO)"
+  mostre "  atualizar verificar - so confere se ha atualizacao nova"
+  mostre "              (nao baixa nada; anota p/ o aviso grafico)"
+  mostre "  atualizar historico - lista a corrente de manifestos"
+  mostre "              guardados e confere a integridade dela"
+  mostre "  sair      - reinicia o shell do Propria OS"
+  mostre "  desligar  - desliga a maquina"
+  mostre "  reiniciar - reinicia a maquina"
+  mostre ""
+  mostre "ONDE FICAM AS COISAS (disco de dados, pasta /opt/propria/dados):"
+  mostre "  publicar/  - solte arquivos aqui: o sistema copia para"
+  mostre "               midia/, semeia no torrent e registra na"
+  mostre "               lista assinada (midia/lista.json)"
+  mostre "  midia/     - fotos e videos: e o que aparece no DLNA da TV"
+  mostre "               e no endereco de midia HTTPS (porta 8443)"
+  mostre "  downloads/ - onde o programa de torrent baixa os arquivos"
+  mostre "  usuarios/  - (edicao Server) uma pasta privada por"
+  mostre "               usuario criado (modo 700: so o dono entra);"
+  mostre "               e a pasta dele no painel e na sessao remota"
+  mostre "  .config/   - configuracoes e senhas salvas (nao apague)"
+  mostre "  Pelo painel web (porta 8082) voce ve e mexe na pasta"
+  mostre "  arquivos/ do disco de dados pelo navegador, com login."
+  mostre "  No Windows, o compartilhamento de rede e \\PROPRIAOS\\dados"
+  mostre "  (mesmas pastas, pela rede de casa)."
+  mostre ""
+  mostre "SERVICOS E PORTAS (acesse de outro aparelho na mesma rede):"
+  mostre "  Torrent (qBittorrent)  porta 8080  http://IP-DESTA-MAQUINA:8080"
+  mostre "  Painel web do NAS      porta 8082  http://IP-DESTA-MAQUINA:8082"
+  mostre "  Midia por HTTPS        porta 8443  https://IP-DESTA-MAQUINA:8443"
+  mostre "  DLNA (TV)              porta 8200  aparece sozinho na TV"
+  mostre "  FTPS (FTP com TLS)     porta 21    usuario nas"
+  mostre "  SSH                    porta 22    usuario nas"
+  mostre "  SMB (Windows)          porta 445   \\PROPRIAOS\\dados"
+  mostre "  Area remota (RDP)      porta 3389  sessao Propria UX do"
+  mostre "               usuario (edicao Server, so rede local)"
+  mostre "  Escritorio web         porta 8083  Nextcloud (edicao"
+  mostre "               Server, so rede local)"
+  mostre "  Descubra o IP desta maquina com o comando: rede"
+  mostre ""
+  mostre "ATUALIZACAO (comando: atualizar):"
+  mostre "  O sistema se atualiza em pedacos (componentes: motor, shell,"
+  mostre "  desktop, servicos, apps), sem precisar gravar imagem nova."
+  mostre "  1. 'atualizar' baixa so o que mudou do repositorio"
+  mostre "     configurado em .config/atualizar.conf, confere a"
+  mostre "     assinatura e a integridade de cada pacote."
+  mostre "  2. A instalacao acontece sozinha no PROXIMO boot."
+  mostre "  3. Se a versao nova quebrar o boot, o sistema volta"
+  mostre "     sozinho para a versao anterior (rollback automatico)."
+  mostre "  O historico fica em .sistema/ota.log, no disco de dados."
+  mostre "  Cada manifesto aceito fica guardado em"
+  mostre "  .sistema/manifestos/ e encadeia no anterior (sha256):"
+  mostre "  se o historico local nao conferir, o atualizar tenta"
+  mostre "  REPARAR pela corrente assinada do repositorio (sem"
+  mostre "  tocar em nada aplicado); se nem a corrente servida"
+  mostre "  conferir, ABORTA e nao aplica nada. Veja com"
+  mostre "  'atualizar historico'."
+  mostre "  A checagem tambem compara os pacotes instalados com a"
+  mostre "  base de seguranca do Alpine (secdb) e lista AVISOS de"
+  mostre "  seguranca - SO AVISA, nunca instala nada sozinho."
+  mostre ""
+  mostre "BACKUP AUTOMATICO:"
+  mostre "  Com um segundo disco rotulado PROPRIA_BACKUP, o sistema"
+  mostre "  copia .config, midia e arquivos toda semana (config. em"
+  mostre "  .config/backup.conf) e mantem as ultimas 4 copias."
+  mostre "  'backup' mostra o status; 'backup agora' roda na hora."
+  mostre "  Sem o disco de backup, 'backup agora' faz o tar antigo"
+  mostre "  da configuracao dentro do proprio disco de dados."
+  mostre ""
+  mostre "LOGS DO SISTEMA (build111):"
+  mostre "  Tudo que acontece fica registrado em .sistema/logs/,"
+  mostre "  um arquivo por dia: aberturas e cliques do desktop,"
+  mostre "  comandos deste shell, rede, atualizacoes e seguranca"
+  mostre "  (logins SSH aceitos e recusados). O log guarda ACOES,"
+  mostre "  nunca senhas nem textos digitados. No dia 1o nasce o"
+  mostre "  resumo do mes anterior (resumo-AAAA-MM.md), com os"
+  mostre "  eventos de seguranca em destaque e o veredito da"
+  mostre "  vigilancia de pacotes: e ele que diz se uma"
+  mostre "  atualizacao de seguranca e recomendada. Veja com o"
+  mostre "  comando 'logs'. Quando uma atualizacao e APLICADA"
+  mostre "  com sucesso, os diarios antigos sao apagados sozinhos"
+  mostre "  (antes, o periodo sem resumo ganha um"
+  mostre "  resumo-parcial; os resumos nunca sao apagados e a"
+  mostre "  corrente de eventos fica fora dessa limpeza)."
+  mostre "  Para desligar o registro do desktop, crie"
+  mostre "  .config/logs.conf com a linha 'registrar_desktop = nao'."
+  mostre ""
+  mostre "PUBLICAR (fluxo loja-NAS):"
+  mostre "  Solte um arquivo na pasta publicar/ do disco de dados:"
+  mostre "  em ate ~1 minuto o sistema copia para midia/, cria o"
+  mostre "  .torrent, poe o qBittorrent para SEMEAR a copia e"
+  mostre "  registra nome/tamanho/sha256/infohash em"
+  mostre "  midia/lista.json - com raiz de Merkle de todos os"
+  mostre "  arquivos e assinatura Ed25519 DESTE aparelho (a chave"
+  mostre "  privada fica em .config/publicar-chave.pem e nunca sai"
+  mostre "  daqui; a publica vai em midia/lista.json.pub)."
+  mostre "  O original fica em publicar/ (nada e apagado); soltar o"
+  mostre "  mesmo nome com conteudo novo REPUBLICA o arquivo."
+  mostre "  'publicar' mostra o status; 'publicar verificar'"
+  mostre "  confere a lista inteira e acusa adulteracao pelo nome."
+  mostre ""
+  mostre "EDICAO SERVER (multi-usuario):"
+  mostre "  'usuarios adicionar <nome>' cria uma pessoa de verdade"
+  mostre "  neste aparelho: pasta privada dados/usuarios/<nome>"
+  mostre "  (modo 700 - nem outro usuario nem o painel alheio veem),"
+  mostre "  login do sistema com a senha criada, Samba no"
+  mostre "  compartilhamento [usuarios], painel web (8082) mostrando"
+  mostre "  SO a pasta dela e sessao remota Propria UX pela porta"
+  mostre "  3389 (RDP) com a mesma senha. A midia compartilhada"
+  mostre "  (dados/midia) continua de leitura para todos. O usuario"
+  mostre "  principal (nas/admin) continua como sempre."
+  mostre ""
+  mostre "AUDITORIA DA CLAUDE (acesso remoto controlado por voce):"
+  mostre "  Com 'auditoria ligar', a Muse (sua assistente) pode"
+  mostre "  entrar NESTA maquina para analisar e auditar: ler"
+  mostre "  logs, conferir discos e servicos e - com um usuario"
+  mostre "  de teste criado por voce (usuarios adicionar"
+  mostre "  muse-teste) - abrir a sessao remota como um usuario"
+  mostre "  comum, para conferir se tudo funciona do seu lado."
+  mostre "  O caminho e SO a sua rede privada Tailscale: nada"
+  mostre "  fica publico na internet. A entrada e SO com a chave"
+  mostre "  da Muse, na conta 'muse', que NAO tem senha (login"
+  mostre "  por senha nessa conta e impossivel). Padrao:"
+  mostre "  DESLIGADO - e o estado fica gravado: se voce ligou,"
+  mostre "  continua ligado nos proximos boots ate desligar."
+  mostre "  'auditoria desligar' remove a chave e fecha TODAS"
+  mostre "  as portas de servico (SSH, sessao remota, paineis,"
+  mostre "  arquivos, midia, torrent) para a rede privada na"
+  mostre "  hora, derrubando ate sessao aberta: com a auditoria"
+  mostre "  desligada, NENHUM servico deste aparelho responde"
+  mostre "  pela Tailscale - nem para voce. Ou seja: o comando"
+  mostre "  'auditoria' e a chave-geral do acesso remoto via"
+  mostre "  Tailscale; para alcancar os paineis do NAS de fora"
+  mostre "  de casa, ligue a auditoria. O isolamento com ela"
+  mostre "  desligada e total: nem ping (icmp) responde pela"
+  mostre "  Tailscale. Na rede local (LAN) nada muda. Ligar,"
+  mostre "  desligar e cada login SSH ficam registrados na"
+  mostre "  corrente de eventos (veja com o comando 'eventos')."
+  mostre ""
+  mostre "SENHA:"
+  mostre "  Nao existe senha de fabrica. No primeiro boot, o assistente"
+  mostre "  pede para VOCE criar uma senha - e essa senha unica vale"
+  mostre "  para tudo: usuario nas (FTP, SSH e SMB), painel web"
+  mostre "  (usuario admin) e torrent (usuario admin)."
+  retorne 0
+}
+
+mostre "=============================================="
+mostre "   Propria OS 9.1.3"
+mostre "   Ambiente: Propria UX"
+mostre "   Kernel Linux + linguagem Propria"
+mostre "   Digite 'ajuda' para ver os comandos."
+mostre "=============================================="
+
+# Boot-ok do OTA: chegar ate aqui prova que o shell subiu e responde;
+# zera o contador de boots falhos e apaga a marca de aguardando.
+tentar {
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+  salvar("dados/.sistema/boots-falhos", "0")
+  executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/aguardando-boot-ok"])
+} erro {
+}
+
+# build111 (SPEC-logs): a abertura desta sessao do shell entra no
+# log do dia (categoria sessao). As instancias internas de
+# verificacao (PROPRIA_VERIFICACAO=1) nao se registram: os eventos
+# delas que importam (atualizacao disponivel/baixada) sao
+# registrados nos pontos proprios, na categoria sistema.
+tentar {
+  se ambiente("PROPRIA_VERIFICACAO") == "" {
+    registrar("sessao", "console", "inicio", "shell do Propria OS")
+  }
+} erro {
+}
+
+# ---------------------------------------------------------------
+# atualizar - o comando OTA do Propria OS.
+# Le o repositorio de dados/.config/atualizar.conf (repositorio=...),
+# baixa manifesto.json + assinatura Ed25519, VERIFICA a assinatura
+# com a chave publica embutida, compara as versoes dos componentes,
+# baixa so os pacotes que mudaram (conferindo o sha256) e grava o
+# plano em dados/.sistema/pendentes/ - quem aplica e o boot
+# (sistema/ota/aplicar.py), com rollback automatico. A secao drivers
+# do manifesto e tratada aqui: id PCI/USB igual ao da maquina
+# instala os pacotes via apk na hora.
+# ---------------------------------------------------------------
+
+funcao contem_txt(texto, trecho) {
+  seja partes = dividir(texto, trecho)
+  retorne tamanho(partes) > 1
+}
+
+funcao baixar_um(repo, local, nome, destino) {
+  se local {
+    executar_cmd(["cp", repo + "/" + nome, destino])
+  } senao {
+    executar_cmd(["wget", "-q", "-O", destino, repo + "/" + nome])
+  }
+  seja lst = executar_cmd(["ls", destino])
+  retorne lst != ""
+}
+
+# build126 (shell 9.5.11, Frente 2): marca o fim (erro) no
+# arquivo de progresso que a janela do desktop acompanha -
+# sem isto, um download abortado deixaria a barra parada num
+# numero que parece "ainda andando". So mexe no arquivo se
+# ele existir (atualizacao sem tamanhos nao cria progresso).
+funcao marcar_progresso(fase) {
+  tentar {
+    se carregar("dados/.sistema/tmp-ota/progresso.txt") != "" {
+      salvar("dados/.sistema/tmp-ota/progresso.txt", "fase=" + fase + "\ncomponente=\nbaixados=0\ntotal=0\n")
+    }
+  } erro {
+  }
+}
+
+funcao versao_instalada(nome) {
+  seja v = aparar(carregar("dados/.sistema/componentes/" + nome + "/versao.txt"))
+  se v == "" {
+    v = aparar(carregar("componentes/" + nome + "/versao.txt"))
+  }
+  retorne v
+}
+
+# ---------------------------------------------------------------
+# Etapa 6 (D1): corrente de manifestos OTA encadeada por sha256.
+# Cada manifesto aceito fica em dados/.sistema/manifestos/<v>.json
+# e o sha256 dele em indice.txt (nome=sha). O campo "anterior" do
+# manifesto novo tem de ser o sha256 do ultimo manifesto guardado,
+# e cada guardado tem de encadear no seu anterior e conferir com o
+# indice. A PRIMEIRA gravacao local ancora a corrente: maquinas sem
+# historico guardado aceitam o primeiro manifesto assinado como o
+# inicio da corrente local e passam a exigir encadeamento dele.
+# ---------------------------------------------------------------
+
+funcao arquivos_manifestos() {
+  seja lst = aparar(executar_cmd(["ls", "/opt/propria/dados/.sistema/manifestos"]))
+  seja arqs = []
+  se lst != "" {
+    para l em dividir(lst, "\n") {
+      seja n = aparar(l)
+      se termina_com(n, ".json") {
+        adicionar(arqs, n)
+      }
+    }
+  }
+  retorne arqs
+}
+
+funcao conferir_guardados() {
+  # Retorna {"ok":bool, "detalhe":str, "ultimo_sha":str, "arqs":[...]}
+  # build133/F5 (shell 9.5.12, correcao C1 do revisor): a
+  # conferencia itera na ORDEM DAS LINHAS DO INDICE e SOMENTE
+  # os arquivos indexados. A versao antiga iterava na ordem do
+  # `ls`, onde "28.5.json" vem ANTES de "28.json" ('5' < 'j'):
+  # mesmo com o historico perfeito no disco, a conferencia
+  # acusava "elo quebrado em 28.5.json" - e um arquivo orfao
+  # qualquer em manifestos/ (fora da corrente) quebrava tudo.
+  # Pelo indice, a ordem e a da corrente e o orfao e ignorado.
+  # A DUPLICIDADE de linha no indice tambem passou a ser
+  # detectada aqui (antes a ultima linha vencia em silencio no
+  # dicionario, e a duplicidade - uma das feridas do estado
+  # envenenado - era invisivel): duplicidade = ok=falso, com
+  # detalhe proprio, para o autorreparo enxergar a ferida.
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/manifestos"])
+  seja indice = {}
+  seja ordem = []
+  seja duplicado = ""
+  para l em dividir(carregar("dados/.sistema/manifestos/indice.txt"), "\n") {
+    seja par = dividir(l, "=")
+    se tamanho(par) == 2 {
+      seja nome_i = aparar(par[0])
+      se nome_i != "" {
+        se tem_chave(indice, nome_i) {
+          se duplicado == "" {
+            duplicado = nome_i
+          }
+        } senao {
+          indice[nome_i] = aparar(par[1])
+          adicionar(ordem, nome_i)
+        }
+      }
+    }
+  }
+  se duplicado != "" {
+    retorne {"ok": falso, "detalhe": "indice com linha duplicada para " + duplicado, "ultimo_sha": "", "arqs": ordem}
+  }
+  se tamanho(ordem) == 0 {
+    # Sem indice: historico vazio de verdade (nenhum arquivo)
+    # confere; arquivo em disco sem indice e ferida reparavel.
+    seja em_disco = arquivos_manifestos()
+    se tamanho(em_disco) > 0 {
+      retorne {"ok": falso, "detalhe": "indice de manifestos vazio mas ha manifestos guardados", "ultimo_sha": "", "arqs": ordem}
+    }
+    retorne {"ok": verdadeiro, "detalhe": "", "ultimo_sha": "", "arqs": ordem}
+  }
+  seja anterior_sha = ""
+  seja i = 0
+  enquanto i < tamanho(ordem) {
+    seja nome = ordem[i]
+    seja lst = executar_cmd(["ls", "/opt/propria/dados/.sistema/manifestos/" + nome])
+    se lst == "" {
+      retorne {"ok": falso, "detalhe": "manifesto guardado " + nome + " listado no indice nao esta no disco", "ultimo_sha": anterior_sha, "arqs": ordem}
+    }
+    seja soma = dividir(executar_cmd(["sha256sum", "/opt/propria/dados/.sistema/manifestos/" + nome]), " ")[0]
+    se indice[nome] != soma {
+      retorne {"ok": falso, "detalhe": "manifesto guardado " + nome + " ADULTERADO (o sha256 nao confere com o indice)", "ultimo_sha": anterior_sha, "arqs": ordem}
+    }
+    se anterior_sha != "" {
+      seja m = de_json(carregar("dados/.sistema/manifestos/" + nome))
+      se nao tem_chave(m, "anterior") {
+        retorne {"ok": falso, "detalhe": "manifesto guardado " + nome + " sem campo anterior", "ultimo_sha": anterior_sha, "arqs": ordem}
+      }
+      se m["anterior"] != anterior_sha {
+        retorne {"ok": falso, "detalhe": "elo quebrado no manifesto guardado " + nome, "ultimo_sha": anterior_sha, "arqs": ordem}
+      }
+    }
+    anterior_sha = soma
+    i = i + 1
+  }
+  retorne {"ok": verdadeiro, "detalhe": "", "ultimo_sha": anterior_sha, "arqs": ordem}
+}
+
+funcao mostrar_historico() {
+  seja conf = conferir_guardados()
+  seja arqs = conf["arqs"]
+  se tamanho(arqs) == 0 {
+    mostre "Historico de atualizacoes: nenhum manifesto guardado ainda."
+    mostre "O primeiro manifesto aceito ancora a corrente local."
+    retorne 0
+  }
+  mostre "Historico de atualizacoes (manifestos guardados):"
+  seja i = 0
+  enquanto i < tamanho(arqs) {
+    seja m = de_json(carregar("dados/.sistema/manifestos/" + arqs[i]))
+    seja resumo = ""
+    seja nomes_c = chaves(m["componentes"])
+    seja j = 0
+    enquanto j < tamanho(nomes_c) {
+      se j > 0 {
+        resumo = resumo + ", "
+      }
+      resumo = resumo + nomes_c[j] + " " + m["componentes"][nomes_c[j]]["versao"]
+      j = j + 1
+    }
+    mostre "  manifesto " + texto(m["versao"]) + ": " + resumo
+    i = i + 1
+  }
+  se conf["ok"] {
+    mostre "corrente integra (OK) - " + texto(tamanho(arqs)) + " manifesto(s) encadeados por sha256"
+  } senao {
+    mostre "CORRENTE QUEBRADA: " + conf["detalhe"]
+  }
+  # build133/F5 (shell 9.5.12): se um autorreparo ja regravou
+  # o indice, o indice envenenado anterior fica guardado ao
+  # lado como evidencia - aponta ele aqui (so leitura).
+  seja lst_pre = executar_cmd(["ls", "/opt/propria/dados/.sistema/manifestos/indice.txt.pre-reparo"])
+  se lst_pre != "" {
+    mostre "Ha um indice anterior ao ultimo autorreparo guardado em manifestos/indice.txt.pre-reparo (evidencia)."
+  }
+  retorne 0
+}
+
+funcao vigilancia() {
+  # Etapa 6 (C): compara pacotes instalados com o secdb do Alpine.
+  # SO AVISA - nenhum caminho aqui instala coisa alguma.
+  mostre "--- Vigilancia de seguranca (secdb do Alpine) ---"
+  tentar {
+    seja seg = executar_cmd(["python3", "/opt/propria/sistema/seguranca.py"])
+    para l em dividir(seg, "\n") {
+      seja linha = aparar(l)
+      se comeca_com(linha, "AVISO ") {
+        mostre "AVISO DE SEGURANCA: " + resto_depois(linha, 6)
+      }
+      se comeca_com(linha, "SECDB-FONTE") {
+        mostre "Fonte do secdb: " + resto_depois(linha, 12)
+      }
+      se linha == "NENHUM-AVISO" {
+        mostre "nenhum aviso de seguranca"
+      }
+      se comeca_com(linha, "AVISOS ") {
+        mostre "Total: " + resto_depois(linha, 7) + " aviso(s) de seguranca - SO AVISO: nada sera instalado sozinho."
+      }
+      se linha == "SECDB-INDISPONIVEL" {
+        mostre "vigilancia indisponivel: sem rede e sem cache do secdb"
+      }
+    }
+  } erro {
+    mostre "vigilancia indisponivel neste boot (componente ainda nao aplicado?)"
+  }
+  retorne 0
+}
+
+# build107/M1: em abort durante os downloads, remove de
+# pendentes/ SOMENTE os tarballs que ESTA execucao copiou para
+# la (pendentes de uma execucao anterior bem-sucedida, que o
+# pendentes.json referencia, nao sao tocados).
+funcao limpar_pendentes_parciais(lista) {
+  seja i = 0
+  enquanto i < tamanho(lista) {
+    executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/pendentes/" + lista[i]])
+    i = i + 1
+  }
+  retorne 0
+}
+
+# ---------------------------------------------------------------
+# build116 (shell 9.5.10): CAMINHADA DE CADEIA. Quando o
+# manifesto-alvo NAO encadeia direto no ultimo guardado (a
+# maquina pulou uma ou mais versoes publicadas), busca no MESMO
+# repo os manifestos intermediarios manifesto-<v>.json (+ .sig)
+# e confere CADA elo: assinatura Ed25519 valida (o mesmo
+# openssl da verificacao principal), campo anterior == sha256
+# do elo anterior (o primeiro elo == ultimo_sha guardado) e,
+# no fim, sha256 do ultimo elo == campo anterior do alvo. A
+# versao do ultimo guardado sai do campo "versao" do proprio
+# manifesto guardado. Retorna {"ok":bool, "elos":
+# [{"versao":v, "sha":s}, ...]}; os elos baixados ficam em
+# tmp-ota e NADA fora de tmp-ota e tocado aqui - quem chama
+# decide se ancora (atualizar) ou se so confere (verificar).
+# Se qualquer elo faltar ou nao conferir: ok=falso.
+# build126 (shell 9.5.11): os passos da caminhada aceitam
+# versoes FRACIONADAS (v+0.5, o vN.5 do fluxo novo) - ver o
+# comentario dentro da funcao.
+# ---------------------------------------------------------------
+
+funcao caminhar_cadeia(repo, local, tmp, conf_cadeia, man_alvo) {
+  seja elos = []
+  seja arqs = conf_cadeia["arqs"]
+  seja ultimo_arq = arqs[tamanho(arqs) - 1]
+  seja m_ult = {}
+  tentar {
+    m_ult = de_json(carregar("dados/.sistema/manifestos/" + ultimo_arq))
+  } erro {
+    retorne {"ok": falso, "elos": elos}
+  }
+  se nao tem_chave(m_ult, "versao") ou nao tem_chave(man_alvo, "versao") ou nao tem_chave(man_alvo, "anterior") {
+    retorne {"ok": falso, "elos": elos}
+  }
+  seja esperado = conf_cadeia["ultimo_sha"]
+  # build126 (shell 9.5.11): a caminhada aceita versoes
+  # FRACIONADAS (25.5) - o fluxo novo do dono publica a
+  # correcao de uma rodada como vN.5, e uma maquina que pular
+  # a fracao precisa atravessa-la. A cada passo, tenta os
+  # candidatos v+0.5 e v+1 (o menor primeiro); um candidato so
+  # vira elo se TUDO conferir (assinatura valida, campo
+  # versao == o candidato - comparado como TEXTO, porque o
+  # JSON traz 26 como inteiro e o candidato 26.0 como decimal,
+  # e texto() dos dois e "26" - e campo anterior == o sha
+  # esperado). Candidato que nao confere NAO aborta a
+  # caminhada: tenta-se o outro; so aborta quando nenhum dos
+  # dois confere. O teto de 40 passos protege de um repo
+  # patologico; o passo direto (ultimo -> alvo) nem entra
+  # aqui, como antes.
+  seja v = m_ult["versao"]
+  seja alvo = man_alvo["versao"]
+  seja passos = 0
+  # O laco anda enquanto o elo esperado nao for o anterior
+  # do alvo - e so tenta candidatos ESTRITAMENTE entre a
+  # versao guardada e a do alvo (o alvo nunca e consumido
+  # como elo: quem confere o alvo e o chamador).
+  enquanto esperado != man_alvo["anterior"] {
+    passos = passos + 1
+    se passos > 40 {
+      retorne {"ok": falso, "elos": elos}
+    }
+    seja candidatos = [v + 0.5, v + 1]
+    seja avancou = falso
+    seja ci = 0
+    enquanto ci < tamanho(candidatos) e nao avancou {
+      seja cv = candidatos[ci]
+      ci = ci + 1
+      se cv < alvo {
+        seja nome = "manifesto-" + texto(cv) + ".json"
+        # Elo so vale se baixado NESTA caminhada: apaga um
+        # eventual residuo de tmp-ota de uma tentativa
+        # anterior antes de baixar (o baixar_um confere o
+        # destino com ls - um arquivo velho nao pode passar
+        # por download novo).
+        executar_cmd(["rm", "-f", tmp + "/" + nome, tmp + "/" + nome + ".sig"])
+        se baixar_um(repo, local, nome, tmp + "/" + nome) e baixar_um(repo, local, nome + ".sig", tmp + "/" + nome + ".sig") {
+          seja ver = executar_cmd(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", "/opt/propria/sistema/chave-publica.pem", "-rawin", "-in", tmp + "/" + nome, "-sigfile", tmp + "/" + nome + ".sig"])
+          se contem_txt(ver, "Verified Successfully") {
+            seja m = {}
+            seja leu = verdadeiro
+            tentar {
+              m = de_json(carregar("dados/.sistema/tmp-ota/" + nome))
+            } erro {
+              leu = falso
+            }
+            se leu e tem_chave(m, "versao") e texto(m["versao"]) == texto(cv) e tem_chave(m, "anterior") e m["anterior"] == esperado {
+              seja soma = dividir(executar_cmd(["sha256sum", tmp + "/" + nome]), " ")[0]
+              adicionar(elos, {"versao": cv, "sha": soma})
+              esperado = soma
+              v = cv
+              avancou = verdadeiro
+            }
+          }
+        }
+      }
+    }
+    se nao avancou {
+      retorne {"ok": falso, "elos": elos}
+    }
+  }
+  se esperado != man_alvo["anterior"] {
+    retorne {"ok": falso, "elos": elos}
+  }
+  retorne {"ok": verdadeiro, "elos": elos}
+}
+
+# Ancora os elos de uma caminhada conferida no historico local
+# (manifestos/<v>.json + linha no indice.txt, no formato
+# existente). SO manifestos: os componentes intermediarios
+# NUNCA sao baixados nem aplicados - quem manda nos componentes
+# e o manifesto-alvo, que nomeia o conjunto completo e atual.
+funcao ancorar_elos(elos, tmp) {
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/manifestos"])
+  seja i = 0
+  enquanto i < tamanho(elos) {
+    seja elo = elos[i]
+    executar_cmd(["cp", tmp + "/manifesto-" + texto(elo["versao"]) + ".json", "/opt/propria/dados/.sistema/manifestos/" + texto(elo["versao"]) + ".json"])
+    seja ind = carregar("dados/.sistema/manifestos/indice.txt")
+    salvar("dados/.sistema/manifestos/indice.txt", ind + texto(elo["versao"]) + ".json=" + elo["sha"] + "\n")
+    i = i + 1
+  }
+  retorne 0
+}
+
+# ---------------------------------------------------------------
+# build133/F5 (shell 9.5.12): AUTORREPARO DO HISTORICO.
+# Chamado por comando_atualizar() e comando_verificar() quando
+# conferir_guardados() devolve ok=falso, NO LUGAR do aborto
+# seco: o estado envenenado (indice com a 25.5 duplicada nas
+# duas edicoes + salto 25.5->28.5 ancorado pelo app) era uma
+# falha PERMANENTE, porque nada mudava o estado local sozinho.
+# Principio: a verdade e a corrente SERVIDA E ASSINADA; o
+# indice local e um cache dela. O reparo anda a corrente
+# servida PARA TRAS a partir do manifesto-alvo (ja verificado
+# pelo chamador: assinatura Ed25519 + sha256), provando cada
+# elo por assinatura e pelo campo anterior - sem depender de
+# NADA do indice local, que e o artefato envenenado. (A
+# caminhar_cadeia() existente anda para a frente a partir do
+# ultimo sha LOCAL, que aqui nao e confiavel, e era
+# inalcancavel: os dois comandos abortavam antes dela.)
+# Correcoes do revisor da dupla incorporadas:
+#  C2 (ancora): o elo mais antigo da caminhada NAO precisa
+#     casar com nada local - manifesto SERVIDO com assinatura
+#     valida ancora a corrente por si so (o mesmo principio
+#     da primeira ancora da Etapa 6/D1). Sem isso, o caso do
+#     dono abortava: o anterior da 25.5 aponta para a v25,
+#     que nao esta no disco.
+#  C3 (versoes): menor/maior versao local saem dos ARQUIVOS
+#     EM DISCO (arquivos_manifestos()), nunca do indice. E o
+#     rabo "local a frente do repo" (maior versao em disco
+#     MAIOR que o alvo servido) ABORTA o reparo: nao da para
+#     validar esse rabo com a corrente servida.
+#  C4 (log): cada manifesto local substituido e registrado
+#     com o sha local e o sha servido - as duas edicoes da
+#     25.5 diferem de verdade (desktop 9.4.15 x 9.4.16);
+#     trocar o manifesto muda o HISTORICO, nao o aplicado.
+# Salvaguardas: todo o trabalho acontece em tmp-ota; o disco
+# so e tocado depois que a corrente inteira confere. Qualquer
+# elo faltando, assinatura invalida ou sha divergente = aborta
+# SEM TOCAR em nada (indice byte-identico, nenhum arquivo
+# novo). Nunca apaga componente, nunca mexe em componentes/,
+# pendentes/ ou na versao aplicada, e nunca ancora versao
+# acima da maior ja ancorada em disco (reparo nao e
+# atualizacao disfarcada). Antes de regravar, guarda o indice
+# envenenado em indice.txt.pre-reparo; a regravacao e atomica
+# (indice.txt.tmp + mv), uma linha por versao, na ordem da
+# corrente, com o hash SERVIDO vencendo a duplicidade. Quem
+# chama roda conferir_guardados() de novo no fim: reparo que
+# nao cura = o erro de sempre, com o motivo original.
+# Retorna {"ok":bool, "detalhe":str, "n":int}.
+# ---------------------------------------------------------------
+
+funcao reparar_historico(repo, local, tmp, man_alvo, soma_alvo) {
+  se nao tem_chave(man_alvo, "versao") ou nao tem_chave(man_alvo, "anterior") {
+    retorne {"ok": falso, "detalhe": "manifesto servido sem versao/anterior - reparo impossivel", "n": 0}
+  }
+  # C3: menor/maior versao local derivadas dos ARQUIVOS em
+  # disco (nome <v>.json), nunca do indice envenenado.
+  seja arqs_disco = arquivos_manifestos()
+  se tamanho(arqs_disco) == 0 {
+    retorne {"ok": falso, "detalhe": "nenhum manifesto guardado para reparar", "n": 0}
+  }
+  seja menor_local = 0
+  seja maior_local = 0
+  seja tem_versao = falso
+  seja di = 0
+  enquanto di < tamanho(arqs_disco) {
+    seja vtxt = substituir(arqs_disco[di], ".json", "")
+    seja vok = verdadeiro
+    seja vv = 0
+    tentar {
+      vv = numero(vtxt)
+    } erro {
+      vok = falso
+    }
+    se vok {
+      se nao tem_versao ou vv < menor_local {
+        menor_local = vv
+      }
+      se nao tem_versao ou vv > maior_local {
+        maior_local = vv
+      }
+      tem_versao = verdadeiro
+    }
+    di = di + 1
+  }
+  se nao tem_versao {
+    retorne {"ok": falso, "detalhe": "nenhum manifesto guardado com versao reconhecivel", "n": 0}
+  }
+  seja alvo_v = man_alvo["versao"]
+  # C3 (rabo): maquina a frente do repositorio - a corrente
+  # servida nao alcanca o rabo local; aborta sem tocar em nada.
+  se maior_local > alvo_v {
+    retorne {"ok": falso, "detalhe": "versao local " + texto(maior_local) + " esta a frente do manifesto servido " + texto(alvo_v) + " - reparo recusado", "n": 0}
+  }
+  # Caminhada para tras: elos coletados do alvo ate a menor
+  # versao local, tudo em tmp-ota, cada elo provado por
+  # assinatura Ed25519 + campo versao + sha256 == anterior
+  # esperado. O alvo entra como primeiro elo (origem:
+  # manifesto.json, ja verificado pelo chamador).
+  seja elos = [{"versao": alvo_v, "sha": soma_alvo, "origem": "manifesto.json", "anterior": man_alvo["anterior"]}]
+  seja esperado = man_alvo["anterior"]
+  seja v = alvo_v
+  seja passos = 0
+  enquanto v > menor_local {
+    passos = passos + 1
+    se passos > 40 {
+      retorne {"ok": falso, "detalhe": "reparo abortado: teto de 40 passos na corrente servida", "n": 0}
+    }
+    seja candidatos = [v - 0.5, v - 1]
+    seja avancou = falso
+    seja ci = 0
+    enquanto ci < tamanho(candidatos) e nao avancou {
+      seja cv = candidatos[ci]
+      ci = ci + 1
+      se cv >= menor_local {
+        seja nome = "manifesto-" + texto(cv) + ".json"
+        executar_cmd(["rm", "-f", tmp + "/" + nome, tmp + "/" + nome + ".sig"])
+        se baixar_um(repo, local, nome, tmp + "/" + nome) e baixar_um(repo, local, nome + ".sig", tmp + "/" + nome + ".sig") {
+          seja ver = executar_cmd(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", "/opt/propria/sistema/chave-publica.pem", "-rawin", "-in", tmp + "/" + nome, "-sigfile", tmp + "/" + nome + ".sig"])
+          se contem_txt(ver, "Verified Successfully") {
+            seja m = {}
+            seja leu = verdadeiro
+            tentar {
+              m = de_json(carregar("dados/.sistema/tmp-ota/" + nome))
+            } erro {
+              leu = falso
+            }
+            se leu e tem_chave(m, "versao") e texto(m["versao"]) == texto(cv) e tem_chave(m, "anterior") {
+              seja soma = dividir(executar_cmd(["sha256sum", tmp + "/" + nome]), " ")[0]
+              se soma == esperado {
+                adicionar(elos, {"versao": cv, "sha": soma, "origem": nome, "anterior": m["anterior"]})
+                esperado = m["anterior"]
+                v = cv
+                avancou = verdadeiro
+              }
+            }
+          }
+        }
+      }
+    }
+    se nao avancou {
+      retorne {"ok": falso, "detalhe": "reparo abortado: corrente servida nao confere abaixo da versao " + texto(v) + " (elo faltando, assinatura invalida ou sha divergente) - historico nao foi tocado", "n": 0}
+    }
+  }
+  se v != menor_local {
+    retorne {"ok": falso, "detalhe": "reparo abortado: corrente servida nao alcanca a menor versao local " + texto(menor_local) + " - historico nao foi tocado", "n": 0}
+  }
+  # Corrente servida inteira conferida. C2: o elo mais antigo
+  # (a menor versao local, baixado e assinado nesta caminhada)
+  # ancora a corrente por si so - o anterior dele pode apontar
+  # para uma versao que nao esta no disco, e isso NAO aborta.
+  # Aplicacao (so manifestos/, teto = maior versao em disco):
+  seja ordem_elos = inverter(elos)
+  seja substituidos = ""
+  seja n_rep = 0
+  seja ei = 0
+  enquanto ei < tamanho(ordem_elos) {
+    seja elo = ordem_elos[ei]
+    se elo["versao"] <= maior_local {
+      seja destino = "/opt/propria/dados/.sistema/manifestos/" + texto(elo["versao"]) + ".json"
+      seja lst_d = executar_cmd(["ls", destino])
+      se lst_d != "" {
+        seja soma_local = dividir(executar_cmd(["sha256sum", destino]), " ")[0]
+        se soma_local != elo["sha"] {
+          # C4: nomeia o sha substituido no registro do reparo.
+          se substituidos != "" {
+            substituidos = substituidos + "; "
+          }
+          substituidos = substituidos + texto(elo["versao"]) + ".json local " + soma_local + " substituido pelo servido " + elo["sha"]
+        }
+      }
+      executar_cmd(["cp", tmp + "/" + elo["origem"], destino])
+      n_rep = n_rep + 1
+    }
+    ei = ei + 1
+  }
+  # Backup do indice envenenado ANTES de regravar (evidencia
+  # e volta manual), depois regravacao ATOMICA do zero: uma
+  # linha por versao, na ordem da corrente, hash servido.
+  seja lst_ind = executar_cmd(["ls", "/opt/propria/dados/.sistema/manifestos/indice.txt"])
+  se lst_ind != "" {
+    executar_cmd(["cp", "/opt/propria/dados/.sistema/manifestos/indice.txt", "/opt/propria/dados/.sistema/manifestos/indice.txt.pre-reparo"])
+  }
+  seja novo_indice = ""
+  ei = 0
+  enquanto ei < tamanho(ordem_elos) {
+    seja elo2 = ordem_elos[ei]
+    se elo2["versao"] <= maior_local {
+      novo_indice = novo_indice + texto(elo2["versao"]) + ".json=" + elo2["sha"] + "\n"
+    }
+    ei = ei + 1
+  }
+  salvar("dados/.sistema/manifestos/indice.txt.tmp", novo_indice)
+  executar_cmd(["mv", "/opt/propria/dados/.sistema/manifestos/indice.txt.tmp", "/opt/propria/dados/.sistema/manifestos/indice.txt"])
+  seja msg_rep = texto(n_rep) + " manifesto(s) reancorado(s) pela corrente assinada do repositorio; reancorado a partir da v" + texto(menor_local) + " servida e assinada - historico anterior a ela nao reconstruido"
+  se substituidos != "" {
+    msg_rep = msg_rep + "; substituicoes: " + substituidos
+  }
+  registrar("sistema", "atualizar", "reparo", msg_rep)
+  mostre "Historico de atualizacoes reparado: " + msg_rep + "."
+  retorne {"ok": verdadeiro, "detalhe": "", "n": n_rep}
+}
+
+funcao comando_atualizar() {
+  mostre "Verificando atualizacoes..."
+  seja conf = carregar("dados/.config/atualizar.conf")
+  seja repo = ""
+  seja linhas = dividir(conf, "\n")
+  seja i = 0
+  enquanto i < tamanho(linhas) {
+    seja l = aparar(linhas[i])
+    se comeca_com(l, "repositorio=") {
+      repo = aparar(resto_depois(l, 12))
+    }
+    i = i + 1
+  }
+  se repo == "" {
+    mostre "Nenhum repositorio configurado: crie dados/.config/atualizar.conf com a linha repositorio=<url ou caminho local>."
+    retorne 0
+  }
+  seja local = falso
+  se comeca_com(repo, "/") {
+    local = verdadeiro
+  }
+  se comeca_com(repo, "file://") {
+    repo = resto_depois(repo, 7)
+    local = verdadeiro
+  }
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/tmp-ota"])
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/pendentes"])
+  seja tmp = "/opt/propria/dados/.sistema/tmp-ota"
+  # build126: progresso de uma tentativa anterior nao pode
+  # ser lido como o desta - a janela recomeca do rotulo.
+  executar_cmd(["rm", "-f", tmp + "/progresso.txt"])
+  se nao baixar_um(repo, local, "manifesto.json", tmp + "/manifesto.json") {
+    mostre "Erro: nao consegui baixar o manifesto de " + repo
+    retorne 0
+  }
+  se nao baixar_um(repo, local, "manifesto.json.sig", tmp + "/manifesto.json.sig") {
+    mostre "Erro: nao consegui baixar a assinatura do manifesto."
+    retorne 0
+  }
+  seja ver = executar_cmd(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", "/opt/propria/sistema/chave-publica.pem", "-rawin", "-in", tmp + "/manifesto.json", "-sigfile", tmp + "/manifesto.json.sig"])
+  se nao contem_txt(ver, "Verified Successfully") {
+    mostre "ERRO: assinatura do manifesto INVALIDA - atualizacao abortada, nada foi gravado."
+    registrar("seguranca", "atualizar", "erro", "assinatura do manifesto invalida")
+    retorne 0
+  }
+  mostre "Assinatura do manifesto verificada."
+  seja man = de_json(carregar("dados/.sistema/tmp-ota/manifesto.json"))
+  # Etapa 6 (D1): confere a corrente de manifestos ANTES de baixar
+  # ou gravar qualquer coisa. Corrente quebrada = aborta em voz alta.
+  seja soma_novo = dividir(executar_cmd(["sha256sum", tmp + "/manifesto.json"]), " ")[0]
+  seja conf_cadeia = conferir_guardados()
+  se nao conf_cadeia["ok"] {
+    # build133/F5 (shell 9.5.12): antes do aborto seco, tenta
+    # o AUTORREPARO pela corrente servida e assinada. Se o
+    # reparo nao curar (corrente servida tambem quebrada,
+    # rabo local a frente, elo faltando), vale o erro de
+    # sempre, com o motivo original - e o indice nao foi
+    # tocado (o reparo so escreve depois de tudo conferir).
+    seja motivo_orig = conf_cadeia["detalhe"]
+    seja rep = reparar_historico(repo, local, tmp, man, soma_novo)
+    se rep["ok"] {
+      conf_cadeia = conferir_guardados()
+    }
+    se nao conf_cadeia["ok"] {
+      mostre "ERRO: historico de atualizacoes NAO confere - nada foi aplicado"
+      mostre "Motivo: " + motivo_orig
+      retorne 0
+    }
+  }
+  seja ja_guardado = conf_cadeia["ultimo_sha"] == soma_novo
+  se nao ja_guardado {
+    se tamanho(conf_cadeia["arqs"]) > 0 {
+      se nao tem_chave(man, "anterior") {
+        mostre "ERRO: historico de atualizacoes NAO confere - nada foi aplicado"
+        mostre "Motivo: manifesto novo sem o campo anterior, mas ja ha historico guardado."
+        retorne 0
+      }
+      se man["anterior"] != conf_cadeia["ultimo_sha"] {
+        # build116: SALTO DE CADEIA - a maquina pulou versoes
+        # publicadas. Antes de abortar, tenta a caminhada pelos
+        # manifestos intermediarios do mesmo repo; conferindo
+        # todos os elos (assinatura + sha256), ancora os
+        # intermediarios e segue - os componentes continuam
+        # sendo os do manifesto-alvo. Qualquer elo falho =
+        # o aborto de sempre, sem tocar em nada.
+        seja caminhada = caminhar_cadeia(repo, local, tmp, conf_cadeia, man)
+        se nao caminhada["ok"] {
+          mostre "ERRO: historico de atualizacoes NAO confere - nada foi aplicado"
+          mostre "Motivo: o campo anterior do manifesto novo nao e o sha256 do ultimo manifesto guardado."
+          retorne 0
+        }
+        ancorar_elos(caminhada["elos"], tmp)
+        registrar("sistema", "atualizar", "caminhada", texto(tamanho(caminhada["elos"])) + " manifesto(s) intermediario(s) ancorado(s)")
+        mostre "Corrente de manifestos: salto de versoes - caminhada conferida, " + texto(tamanho(caminhada["elos"])) + " manifesto(s) intermediario(s) ancorado(s)."
+      }
+    }
+    # build107/M1: o manifesto NAO entra no historico aqui.
+    # Ate a 9.5.4 ele era copiado para manifestos/ e encadeado
+    # no indice.txt ANTES de baixar os pacotes: um download
+    # falho deixava o historico afirmando uma atualizacao que
+    # nunca foi aplicada. A gravacao acontece mais abaixo,
+    # depois que TODOS os componentes baixarem e os sha256
+    # conferirem.
+    se tamanho(conf_cadeia["arqs"]) == 0 {
+      mostre "Corrente de manifestos: este manifesto ancora o historico local."
+    } senao {
+      mostre "Corrente de manifestos: encadeamento conferido."
+    }
+  }
+  seja comps = man["componentes"]
+  seja plano = {}
+  seja mudou = []
+  seja baixados = []
+  seja nomes = chaves(comps)
+  # build126 (shell 9.5.11, Frente 2): PROGRESSO REAL do
+  # download. O manifesto novo traz "tamanho" (bytes) por
+  # componente; a soma dos que vao mudar e o denominador da
+  # fracao que a janela de progresso do desktop mostra - o
+  # dono: a barra "fica indo e voltando, nao mostra o
+  # progresso, so e um enfeite". Quem baixa e o ajudante
+  # ota_baixar.py, em pedacos, regravando
+  # dados/.sistema/tmp-ota/progresso.txt a cada pedaco
+  # (fase/componente/baixados/total); o desktop le o arquivo
+  # no tique dele e desenha a fracao de verdade. Manifesto
+  # sem "tamanho" (os antigos) segue pelo baixar_um de
+  # sempre e SEM arquivo de progresso: a janela mostra so a
+  # fase em texto, sem fingir %.
+  seja fila = []
+  seja total_bytes = 0
+  seja tem_tamanhos = verdadeiro
+  i = 0
+  enquanto i < tamanho(nomes) {
+    seja nome_f = nomes[i]
+    seja info_f = comps[nome_f]
+    se info_f["versao"] != versao_instalada(nome_f) {
+      adicionar(fila, {"nome": nome_f, "info": info_f})
+      se tem_chave(info_f, "tamanho") {
+        total_bytes = total_bytes + info_f["tamanho"]
+      } senao {
+        tem_tamanhos = falso
+      }
+    }
+    i = i + 1
+  }
+  se nao tem_tamanhos {
+    total_bytes = 0
+  }
+  seja modo_dl = "remoto"
+  se local {
+    modo_dl = "local"
+  }
+  seja base_bytes = 0
+  i = 0
+  enquanto i < tamanho(fila) {
+    seja nome = fila[i]["nome"]
+    seja info = fila[i]["info"]
+    seja inst = versao_instalada(nome)
+    mostre "Componente " + nome + ": " + inst + " -> " + info["versao"] + " (baixando)"
+    seja ok_baixar = falso
+    se total_bytes > 0 {
+      executar_cmd(["python3", "/opt/propria/sistema/ota_baixar.py", repo + "/" + info["arquivo"], tmp + "/" + info["arquivo"], texto(base_bytes), texto(total_bytes), nome, modo_dl])
+      seja lst_h = executar_cmd(["ls", tmp + "/" + info["arquivo"]])
+      ok_baixar = lst_h != ""
+    } senao {
+      ok_baixar = baixar_um(repo, local, info["arquivo"], tmp + "/" + info["arquivo"])
+    }
+    se nao ok_baixar {
+      mostre "Erro ao baixar " + info["arquivo"] + " - atualizacao abortada."
+      mostre "Nada foi gravado no historico; parciais removidos de pendentes/."
+      marcar_progresso("erro")
+      limpar_pendentes_parciais(baixados)
+      retorne 0
+    }
+    seja soma = dividir(executar_cmd(["sha256sum", tmp + "/" + info["arquivo"]]), " ")[0]
+    se soma != info["sha256"] {
+      mostre "ERRO: sha256 de " + info["arquivo"] + " nao confere - atualizacao abortada."
+      mostre "Nada foi gravado no historico; parciais removidos de pendentes/."
+      registrar("seguranca", "atualizar", "erro", "sha256 nao confere: " + info["arquivo"])
+      marcar_progresso("erro")
+      limpar_pendentes_parciais(baixados)
+      retorne 0
+    }
+    se tem_chave(info, "tamanho") {
+      base_bytes = base_bytes + info["tamanho"]
+    }
+    executar_cmd(["cp", tmp + "/" + info["arquivo"], "/opt/propria/dados/.sistema/pendentes/" + info["arquivo"]])
+    adicionar(baixados, info["arquivo"])
+    plano[nome] = {"arquivo": info["arquivo"], "versao": info["versao"]}
+    adicionar(mudou, nome + " " + info["versao"])
+    i = i + 1
+  }
+  se total_bytes > 0 {
+    salvar("dados/.sistema/tmp-ota/progresso.txt", "fase=pronto\ncomponente=\nbaixados=" + texto(total_bytes) + "\ntotal=" + texto(total_bytes) + "\n")
+  }
+  # build107/M1: TODOS os componentes baixados e com o sha256
+  # conferido - SO AGORA o manifesto entra no historico
+  # (manifestos/<v>.json + elo no indice.txt).
+  se nao ja_guardado {
+    executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/manifestos"])
+    executar_cmd(["cp", tmp + "/manifesto.json", "/opt/propria/dados/.sistema/manifestos/" + texto(man["versao"]) + ".json"])
+    seja ind = carregar("dados/.sistema/manifestos/indice.txt")
+    salvar("dados/.sistema/manifestos/indice.txt", ind + texto(man["versao"]) + ".json=" + soma_novo + "\n")
+  }
+  se tem_chave(man, "drivers") {
+    seja ids = executar_cmd(["lspci", "-nn"]) + "\n" + executar_cmd(["lsusb"])
+    seja entradas = man["drivers"]
+    i = 0
+    enquanto i < tamanho(entradas) {
+      seja entrada = entradas[i]
+      seja casou = falso
+      seja lista_ids = []
+      se tem_chave(entrada, "pci") {
+        seja a = 0
+        enquanto a < tamanho(entrada["pci"]) {
+          adicionar(lista_ids, entrada["pci"][a])
+          a = a + 1
+        }
+      }
+      se tem_chave(entrada, "usb") {
+        seja b = 0
+        enquanto b < tamanho(entrada["usb"]) {
+          adicionar(lista_ids, entrada["usb"][b])
+          b = b + 1
+        }
+      }
+      seja c = 0
+      enquanto c < tamanho(lista_ids) {
+        se contem_txt(ids, lista_ids[c]) {
+          casou = verdadeiro
+        }
+        c = c + 1
+      }
+      se casou {
+        seja args = ["apk", "add"]
+        seja d = 0
+        enquanto d < tamanho(entrada["pacotes"]) {
+          adicionar(args, entrada["pacotes"][d])
+          d = d + 1
+        }
+        mostre "Driver compativel detectado; instalando pacotes: " + texto(entrada["pacotes"])
+        mostre executar_cmd(args)
+      }
+      i = i + 1
+    }
+  }
+  se tamanho(mudou) == 0 {
+    mostre "Sistema atualizado: nenhum componente novo no repositorio."
+    vigilancia()
+  } senao {
+    salvar("dados/.sistema/pendentes/pendentes.json", para_json({"componentes": plano}))
+    tentar {
+      executar_cmd(["python3", "/opt/propria/sistema/evento.py", "registrar", "atualizacao-baixada: " + texto(mudou)])
+    } erro {
+    }
+    registrar("sistema", "atualizar", "baixada", texto(mudou))
+    mostre "Atualizacao baixada; sera aplicada no proximo boot:"
+    seja j = 0
+    enquanto j < tamanho(mudou) {
+      mostre "  - " + mudou[j]
+      j = j + 1
+    }
+    vigilancia()
+  }
+  retorne 0
+}
+
+# ---------------------------------------------------------------
+# build106: 'atualizar verificar' - o ajudante do pop-up grafico.
+# SO CONFERE: baixa manifesto + assinatura, verifica a assinatura
+# Ed25519 e a corrente guardada (somente leitura), compara as
+# versoes dos componentes e anota o resultado em
+# dados/.sistema/atualizacao-disponivel.txt:
+#   versao=<versao do manifesto>     (vazio = nada de novo)
+#   componentes=<nome>: <de> -> <para>; ...
+#   em=<data hora da verificacao>
+#   erro=<motivo>                    (so quando a checagem falha)
+# NAO baixa pacotes, NAO grava manifesto na corrente, NAO aplica
+# nada - quem baixa e aplica continua sendo o 'atualizar', pelo
+# mesmo caminho assinado. A sessao grafica le esse arquivo e, se
+# versao vier preenchida, mostra o pop-up "Atualizacao
+# disponivel" com os botoes Sim/Nao. No boot, o proprio shell
+# dispara esta verificacao em segundo plano (ver o fim do
+# arquivo), sem travar o console.
+# ---------------------------------------------------------------
+
+funcao gravar_estado_atualizacao(versao, componentes, motivo) {
+  seja linhas = "versao=" + versao + "\n"
+  linhas = linhas + "componentes=" + componentes + "\n"
+  linhas = linhas + "em=" + agora() + "\n"
+  se motivo != "" {
+    linhas = linhas + "erro=" + motivo + "\n"
+  }
+  salvar("dados/.sistema/atualizacao-disponivel.txt", linhas)
+}
+
+funcao comando_verificar() {
+  seja conf = carregar("dados/.config/atualizar.conf")
+  seja repo = ""
+  seja linhas = dividir(conf, "\n")
+  seja i = 0
+  enquanto i < tamanho(linhas) {
+    seja l = aparar(linhas[i])
+    se comeca_com(l, "repositorio=") {
+      repo = aparar(resto_depois(l, 12))
+    }
+    i = i + 1
+  }
+  se repo == "" {
+    gravar_estado_atualizacao("", "", "sem repositorio configurado")
+    retorne 0
+  }
+  seja local = falso
+  se comeca_com(repo, "/") {
+    local = verdadeiro
+  }
+  se comeca_com(repo, "file://") {
+    repo = resto_depois(repo, 7)
+    local = verdadeiro
+  }
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema/tmp-ota"])
+  seja tmp = "/opt/propria/dados/.sistema/tmp-ota"
+  se nao baixar_um(repo, local, "manifesto.json", tmp + "/manifesto.json") {
+    gravar_estado_atualizacao("", "", "nao consegui baixar o manifesto")
+    retorne 0
+  }
+  se nao baixar_um(repo, local, "manifesto.json.sig", tmp + "/manifesto.json.sig") {
+    gravar_estado_atualizacao("", "", "nao consegui baixar a assinatura")
+    retorne 0
+  }
+  seja ver = executar_cmd(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", "/opt/propria/sistema/chave-publica.pem", "-rawin", "-in", tmp + "/manifesto.json", "-sigfile", tmp + "/manifesto.json.sig"])
+  se nao contem_txt(ver, "Verified Successfully") {
+    gravar_estado_atualizacao("", "", "assinatura do manifesto invalida")
+    registrar("seguranca", "atualizar", "verificar", "assinatura do manifesto invalida")
+    retorne 0
+  }
+  seja man = de_json(carregar("dados/.sistema/tmp-ota/manifesto.json"))
+  seja soma_novo = dividir(executar_cmd(["sha256sum", tmp + "/manifesto.json"]), " ")[0]
+  seja conf_cadeia = conferir_guardados()
+  se nao conf_cadeia["ok"] {
+    # build133/F5 (shell 9.5.12): AUTORREPARO antes de gravar
+    # o erro - o verificar e o caminho do boot (pop-up), e era
+    # ele que condenava o estado envenenado para sempre. Se o
+    # reparo curar, o fluxo segue NORMAL neste mesmo ciclo (o
+    # pop-up volta sem esperar outro boot); se nao curar, o
+    # erro gravado e o de sempre e o indice nao foi tocado.
+    # (Diferente da regra "verificar nao grava na corrente":
+    # o reparo so reconstrói manifestos ja ancorados e o
+    # indice-cache deles - nao ancora versao nova nenhuma.)
+    seja rep_v = reparar_historico(repo, local, tmp, man, soma_novo)
+    se rep_v["ok"] {
+      conf_cadeia = conferir_guardados()
+    }
+    se nao conf_cadeia["ok"] {
+      gravar_estado_atualizacao("", "", "historico de atualizacoes nao confere")
+      retorne 0
+    }
+  }
+  # Encadeamento do manifesto remoto com a corrente local: mesma
+  # regra do 'atualizar', mas aqui NADA e gravado na corrente
+  # (soma_novo ja calculado acima, para o autorreparo).
+  se soma_novo == conf_cadeia["ultimo_sha"] {
+    # o manifesto remoto e o ultimo ja aceito: nada de novo
+    gravar_estado_atualizacao("", "", "")
+    mostre "Verificacao: sistema atualizado, nada de novo."
+    retorne 0
+  }
+  se tamanho(conf_cadeia["arqs"]) > 0 {
+    se nao tem_chave(man, "anterior") {
+      gravar_estado_atualizacao("", "", "manifesto novo nao encadeia no historico")
+      retorne 0
+    }
+    se man["anterior"] != conf_cadeia["ultimo_sha"] {
+      # build116: SALTO DE CADEIA - tenta a caminhada pelos
+      # manifestos intermediarios (SO leitura: baixa e confere
+      # os elos em tmp-ota; NADA e gravado na corrente aqui,
+      # como manda o contrato do verificar). Caminhada inteira
+      # conferindo = segue para oferecer a atualizacao; qualquer
+      # elo falho = o erro de sempre, sem oferecer nada.
+      seja caminhada = caminhar_cadeia(repo, local, tmp, conf_cadeia, man)
+      se nao caminhada["ok"] {
+        gravar_estado_atualizacao("", "", "manifesto novo nao encadeia no historico")
+        retorne 0
+      }
+    }
+  }
+  seja comps = man["componentes"]
+  seja nomes = chaves(comps)
+  seja mudou = []
+  i = 0
+  enquanto i < tamanho(nomes) {
+    seja nome = nomes[i]
+    seja info = comps[nome]
+    seja inst = versao_instalada(nome)
+    se info["versao"] != inst {
+      adicionar(mudou, nome + ": " + inst + " -> " + info["versao"])
+    }
+    i = i + 1
+  }
+  se tamanho(mudou) == 0 {
+    gravar_estado_atualizacao("", "", "")
+    mostre "Verificacao: sistema atualizado, nada de novo."
+  } senao {
+    gravar_estado_atualizacao(texto(man["versao"]), juntar(mudou, "; "), "")
+    registrar("sistema", "atualizar", "verificar", "manifesto " + texto(man["versao"]) + " disponivel: " + juntar(mudou, "; "))
+    mostre "Atualizacao disponivel: manifesto " + texto(man["versao"]) + " (" + juntar(mudou, "; ") + ")"
+  }
+  retorne 0
+}
+
+# ---------------------------------------------------------------
+# wifi - estado, listagem e conexao de redes Wi-Fi, pelo shell.
+# Usa /opt/propria/sistema/rede.sh (mesma logica provada no
+# instalador 9.1.1): estado em /opt/propria/rede-estado.tmp
+# ("tipo|ssid|detalhe"), escanear lista os SSIDs, conectar recebe
+# um arquivo temporario 0600 com ssid=/senha= (apagado pelo
+# rede.sh). A senha NUNCA aparece em log nem na tela: e pedida com
+# o eco desligado (mesmo padrao de 'usuarios adicionar') e so
+# existe no rede.conf (0600) e no wpa_supplicant.conf gerado em
+# RAM a cada conexao.
+# ---------------------------------------------------------------
+
+funcao wifi_suporte() {
+  seja r = aparar(executar_cmd(["/bin/sh", "-c", "test -x /usr/sbin/wpa_supplicant && echo SIM || echo NAO"]))
+  retorne r == "SIM"
+}
+
+funcao wifi_status() {
+  se nao wifi_suporte() {
+    mostre "Wi-Fi indisponivel: o suporte de rede sem fio nao esta instalado."
+    mostre "Rode 'atualizar' para trazer o componente com o Wi-Fi."
+    retorne 0
+  }
+  seja est = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "estado"]))
+  seja partes = dividir(est, "|")
+  seja tipo = ""
+  seja ssid = ""
+  seja det = ""
+  se tamanho(partes) > 0 {
+    tipo = partes[0]
+  }
+  se tamanho(partes) > 1 {
+    ssid = partes[1]
+  }
+  se tamanho(partes) > 2 {
+    det = partes[2]
+  }
+  se tipo == "cabo" {
+    mostre "Rede: cabo (IP " + det + ")"
+  } senao {
+    se tipo == "wifi" {
+      mostre "Rede: Wi-Fi " + ssid + " (IP " + det + ")"
+    } senao {
+      mostre "Rede: sem conexao"
+      seja conf_rede = carregar("dados/.config/rede.conf")
+      se contem_txt(conf_rede, "wifi_ssid=") {
+        mostre "Ha uma rede salva; conectando em segundo plano - repita o comando em alguns segundos."
+      } senao {
+        mostre "Use 'wifi listar' para ver as redes e 'wifi conectar <rede>' para conectar."
+      }
+    }
+  }
+  retorne 0
+}
+
+funcao wifi_listar() {
+  se nao wifi_suporte() {
+    mostre "Wi-Fi indisponivel: o suporte de rede sem fio nao esta instalado."
+    retorne 0
+  }
+  mostre "Procurando redes Wi-Fi..."
+  seja saida = executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "escanear"])
+  se comeca_com(aparar(saida), "WIFIERR:") {
+    mostre "Erro: " + aparar(resto_depois(aparar(saida), 8))
+    retorne 0
+  }
+  seja redes = dividir(saida, "\n")
+  seja n = 0
+  seja i = 0
+  enquanto i < tamanho(redes) {
+    se aparar(redes[i]) != "" {
+      n = n + 1
+    }
+    i = i + 1
+  }
+  se n == 0 {
+    mostre "Nenhuma rede Wi-Fi visivel."
+    retorne 0
+  }
+  mostre "Redes Wi-Fi visiveis:"
+  i = 0
+  enquanto i < tamanho(redes) {
+    seja r = aparar(redes[i])
+    se r != "" {
+      mostre "  - " + r
+    }
+    i = i + 1
+  }
+  mostre "Para conectar: wifi conectar <rede>"
+  retorne 0
+}
+
+funcao wifi_conectar(ssid) {
+  se nao wifi_suporte() {
+    mostre "Wi-Fi indisponivel: o suporte de rede sem fio nao esta instalado."
+    retorne 0
+  }
+  se ssid == "" {
+    mostre "Uso: wifi conectar <rede>"
+    retorne 0
+  }
+  mostre "Conectando na rede '" + ssid + "'..."
+  executar_cmd(["stty", "-echo"])
+  seja senha = leia("  Senha da rede (Enter para rede aberta): ")
+  executar_cmd(["stty", "echo"])
+  mostre ""
+  seja tmp = "/opt/propria/dados/.sistema/.wifi-conectar.tmp"
+  # build108/I (segunda revisao): o arquivo nasce 0600 ANTES
+  # de receber a senha - mesmo padrao do build107 no
+  # configuracoes.propria. O salvar() do motor trunca o
+  # inode existente (fopen "wb") mantendo as permissoes;
+  # sem pre-criar, o arquivo nascia 0644 (umask) e a senha
+  # ficava legivel por qualquer usuario local ate o chmod
+  # do comando seguinte (janela TOCTOU).
+  executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+  executar_cmd(["install", "-m", "600", "/dev/null", tmp])
+  salvar("dados/.sistema/.wifi-conectar.tmp", "ssid=" + ssid + "\nsenha=" + senha + "\n")
+  executar_cmd(["chmod", "600", tmp])
+  seja saida = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/rede.sh", "conectar", tmp]))
+  executar_cmd(["rm", "-f", tmp])
+  se comeca_com(saida, "WIFIOK:") {
+    seja ip = resto_depois(saida, 7)
+    registrar("sistema", "rede", "wifi-conectado", ssid + " " + ip)
+    mostre "Conectado na rede '" + ssid + "' - IP " + ip
+    # build108/I: idem - o rede.conf persistente nasce 0600
+    # ANTES da senha (ver o comentario no .wifi-conectar.tmp).
+    executar_cmd(["mkdir", "-p", "/opt/propria/dados/.config"])
+    executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.config/rede.conf"])
+    salvar("dados/.config/rede.conf", "wifi_ssid=" + ssid + "\nwifi_senha=" + senha + "\n")
+    executar_cmd(["chmod", "600", "/opt/propria/dados/.config/rede.conf"])
+    mostre "Rede salva: o sistema reconecta sozinho no proximo boot."
+  } senao {
+    registrar("sistema", "rede", "wifi-erro", ssid)
+    se comeca_com(saida, "WIFIERR:") {
+      mostre "Nao conectou: " + resto_depois(saida, 8)
+    } senao {
+      mostre "Nao conectou (resposta inesperada do sistema de rede)."
+    }
+    mostre "A rede salva anterior (se havia) foi mantida."
+  }
+  retorne 0
+}
+
+# Wi-Fi no boot: a imagem 9.1 nao tem o starter de rede
+# (04-rede.start so existe na 9.1.1); se ha uma rede salva em
+# dados/.config/rede.conf, o shell aplica a rede em segundo plano,
+# uma vez por boot (trava em /tmp). Com cabo ligado, o rede.sh
+# prefere o cabo. Na 9.1.1 o starter ja faz isso e o shell nao
+# repete.
+funcao aplicar_rede_boot() {
+  seja tem_starter = aparar(executar_cmd(["/bin/sh", "-c", "test -f /etc/local.d/04-rede.start && echo SIM || echo NAO"]))
+  se tem_starter == "SIM" {
+    retorne 0
+  }
+  seja conf_rede = carregar("dados/.config/rede.conf")
+  se nao contem_txt(conf_rede, "wifi_ssid=") {
+    retorne 0
+  }
+  executar_cmd(["/bin/sh", "-c", "mkdir /tmp/rede-boot.lock 2>/dev/null && nohup /bin/sh /opt/propria/sistema/rede.sh aplicar > /opt/propria/dados/.sistema/rede-boot.log 2>&1 &"])
+  retorne 0
+}
+
+# ---------------------------------------------------------------
+# auditoria - acesso de auditoria da Muse a ESTA maquina.
+# Pedido e aprovado pelo dono: a Muse entra para analisar e
+# auditar o sistema - so pela rede privada Tailscale dele, so
+# com a chave dela (conta 'muse', sem senha), e so enquanto
+# ele deixar ligado. Padrao: DESLIGADO. A logica pesada fica
+# em /opt/propria/sistema/auditoria.sh (usuario, chave, portao
+# do firewall, Tailscale, eventos); aqui so chamamos e
+# formatamos a saida CHAVE=valor dele.
+# ---------------------------------------------------------------
+
+funcao auditoria_ler(saida) {
+  seja d = {}
+  seja linhas = dividir(saida, "\n")
+  seja i = 0
+  enquanto i < tamanho(linhas) {
+    seja p = dividir(aparar(linhas[i]), "=")
+    se tamanho(p) == 2 {
+      d[aparar(p[0])] = aparar(p[1])
+    }
+    i = i + 1
+  }
+  retorne d
+}
+
+funcao auditoria_estado() {
+  seja d = auditoria_ler(executar_cmd(["/bin/sh", "/opt/propria/sistema/auditoria.sh", "estado"]))
+  se nao tem_chave(d, "ESTADO") {
+    mostre "Auditoria indisponivel neste sistema (componente nao aplicado?)."
+    mostre "Rode 'atualizar' e reinicie para trazer o comando."
+    retorne 0
+  }
+  se d["ESTADO"] == "ligado" {
+    mostre "Auditoria da Muse: LIGADA"
+    mostre "  A Muse pode entrar pela sua rede Tailscale, so com a"
+    mostre "  chave dela, na conta 'muse' (sem senha)."
+  } senao {
+    mostre "Auditoria da Muse: DESLIGADA (padrao)"
+    mostre "  Ninguem entra pela rede privada: chave removida e"
+    mostre "  TODAS as portas de servico fechadas para a rede"
+    mostre "  Tailscale (SSH, sessao remota, paineis, arquivos,"
+    mostre "  midia, torrent). Na rede local nada muda."
+  }
+  se d["TS"] == "conectado" {
+    mostre "  Tailscale: conectado - endereco desta maquina na rede"
+    mostre "  privada: " + d["TS_IP"]
+  } senao {
+    se d["TS"] == "aguardando-login" {
+      mostre "  Tailscale: aguardando o SEU login - abra o arquivo"
+      mostre "  tailscale-login.txt (pelo painel web ou FTP) e autorize"
+      mostre "  este aparelho na sua conta Tailscale."
+    } senao {
+      mostre "  Tailscale: parado (o servico da VPN nao respondeu)."
+    }
+  }
+  se d["CHAVE"] == "instalada" {
+    mostre "  Chave da Muse: instalada (conta 'muse')."
+  } senao {
+    mostre "  Chave da Muse: nao instalada."
+  }
+  se d["TESTE"] == "existe" {
+    mostre "  Usuario de teste p/ sessao remota: muse-teste (pronto)."
+  } senao {
+    mostre "  Para a verificacao como Terminal, crie um usuario de"
+    mostre "  teste com senha sua: usuarios adicionar muse-teste"
+  }
+  se d["RDP"] == "ouvindo" {
+    mostre "  Sessao remota (RDP 3389): ouvindo."
+  } senao {
+    mostre "  Sessao remota (RDP 3389): indisponivel neste aparelho."
+  }
+  mostre "Comandos: 'auditoria ligar' / 'auditoria desligar'."
+  mostre "Ligar, desligar e cada login SSH ficam em 'eventos'."
+  retorne 0
+}
+
+funcao auditoria_ligar() {
+  mostre "Ligando a auditoria..."
+  seja d = auditoria_ler(executar_cmd(["/bin/sh", "/opt/propria/sistema/auditoria.sh", "ligar"]))
+  se tem_chave(d, "ERRO") {
+    mostre "Erro: " + d["ERRO"]
+    retorne 0
+  }
+  se nao tem_chave(d, "ESTADO") {
+    mostre "Erro inesperado ao ligar a auditoria."
+    retorne 0
+  }
+  mostre "Auditoria LIGADA nesta maquina: conta 'muse' criada (sem"
+  mostre "senha), chave da Muse instalada e portao do Tailscale aberto"
+  mostre "(acesso remoto liberado: SSH, sessao remota e os servicos"
+  mostre "do NAS pela sua rede privada)."
+  se d["TS"] == "conectado" {
+    mostre "Tailscale conectado: endereco desta maquina na sua rede"
+    mostre "privada: " + d["TS_IP"]
+    mostre "A Muse ja pode entrar para auditar."
+  } senao {
+    mostre "Falta so o Tailscale: abra o arquivo tailscale-login.txt"
+    mostre "(pelo painel web ou FTP) e autorize este aparelho na sua"
+    mostre "conta. Sem esse login, ninguem de fora alcanca a maquina."
+  }
+  mostre "Para encerrar: 'auditoria desligar' (fica registrado)."
+  retorne 0
+}
+
+funcao auditoria_desligar() {
+  executar_cmd(["/bin/sh", "/opt/propria/sistema/auditoria.sh", "desligar"])
+  mostre "Auditoria DESLIGADA: chave removida e portao do Tailscale"
+  mostre "fechado - TODOS os servicos (SSH, sessao remota, paineis,"
+  mostre "arquivos, midia, torrent) estao bloqueados pela rede"
+  mostre "privada, inclusive para sessoes abertas."
+  mostre "Na rede local nada mudou. O desligamento ficou em 'eventos'."
+  retorne 0
+}
+
+funcao processar(linha) {
+  seja tratado = falso
+  se linha == "" {
+    tratado = verdadeiro
+  }
+  se nao tratado {
+    se linha == "ajuda" {
+      mostrar_ajuda()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "versao" {
+      mostre "Propria OS 9.1.3 - motor Propria 9.13 (nativo em C) sobre kernel Linux"
+      mostre "Ambiente: Propria UX"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "agora" {
+      mostre agora()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ola" {
+      mostre executar_cmd(["./propria-c", "exemplos/ola.propria"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "webui" {
+      mostre "Painel web do NAS: http://IP-DESTA-MAQUINA:8082 (usuario: admin)"
+      mostre rede_enderecos()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "torrents" {
+      mostre executar_cmd(["./propria-c", "apps/torrent.propria"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sistema" {
+      mostre executar_cmd(["./propria-c", "apps/gerenciador.propria"])
+      mostre carregar("dados/relatorio.txt")
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "servicos" {
+      mostre servicos_lista()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "apps" {
+      mostre "Apps do NAS ouvindo nas portas:"
+      mostre apps_status()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "discos" {
+      # OTA 9.0.2: migrado - le /proc/partitions via executar_cmd
+      # e filtra ram/loop em Propria; SMART por dispositivo existente.
+      seja partes = dividir(executar_cmd(["cat", "/proc/partitions"]), "\n")
+      seja pi = 0
+      enquanto pi < tamanho(partes) {
+        seja pl = partes[pi]
+        se nao contem_txt(pl, "ram") {
+          se nao contem_txt(pl, "loop") {
+            mostre pl
+          }
+        }
+        pi = pi + 1
+      }
+      seja devs = ["/dev/sda", "/dev/sdb", "/dev/sdc", "/dev/nvme0n1"]
+      seja nomes_dev = ["sda", "sdb", "sdc", "nvme0n1"]
+      seja lista_dev = executar_cmd(["ls", "/dev"])
+      seja di = 0
+      enquanto di < tamanho(devs) {
+        se contem_txt(lista_dev, nomes_dev[di]) {
+          seja saude = dividir(executar_cmd(["smartctl", "-H", devs[di]]), "\n")
+          seja si = 0
+          enquanto si < tamanho(saude) {
+            se contem_txt(saude[si], "health") {
+              mostre saude[si]
+            }
+            se contem_txt(saude[si], "Health") {
+              mostre saude[si]
+            }
+            si = si + 1
+          }
+        }
+        di = di + 1
+      }
+      mostre "--- Saude dos discos (uma linha de SMART por disco) ---"
+      seja saude_txt = executar_cmd(["python3", "/opt/propria/sistema/saude.py", "texto"])
+      se aparar(saude_txt) == "" {
+        mostre "saude indisponivel (saude.py nao encontrado)"
+      } senao {
+        mostre saude_txt
+      }
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "backup agora" {
+      # Etapa 6 (A): ciclo manual na hora, para o disco
+      # PROPRIA_BACKUP. Sem o disco, degrada para o tar antigo da
+      # configuracao dentro do proprio disco de dados.
+      seja saida_bk = executar_cmd(["python3", "/opt/propria/sistema/backup.py", "ciclo", "--forcar"])
+      mostre saida_bk
+      se contem_txt(saida_bk, "SEMDISCO") {
+        mostre "Sem disco PROPRIA_BACKUP: fazendo o backup simples da configuracao no disco de dados."
+        seja hoje_b = dividir(agora(), " ")[0]
+        seja destino_b = "/opt/propria/dados/backup-" + hoje_b + ".tar.gz"
+        executar_cmd(["tar", "-czf", destino_b, "-C", "/opt/propria/dados", ".config"])
+        mostre "Backup da configuracao salvo no disco de dados (backup-AAAA-MM-DD.tar.gz)."
+      }
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "backup" {
+      # Etapa 6 (A): status do backup automatico, lido do arquivo
+      # de estado gravado pelo servico (backup.py).
+      mostre "Backup automatico (destino: disco PROPRIA_BACKUP):"
+      seja est = carregar("dados/.sistema/backup-estado.txt")
+      se aparar(est) == "" {
+        mostre "  nenhum ciclo registrado ainda"
+      } senao {
+        para l em dividir(est, "\n") {
+          se aparar(l) != "" {
+            mostre "  " + aparar(l)
+          }
+        }
+      }
+      mostre "  Para rodar agora: backup agora"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "eventos" {
+      # Etapa 6 (D2): verifica a corrente de eventos e mostra os
+      # ultimos 10. Linha quebrada = aponta a seq exata.
+      seja v = aparar(executar_cmd(["python3", "/opt/propria/sistema/evento.py", "verificar"]))
+      se v == "" {
+        mostre "Eventos: indisponivel (evento.py nao encontrado)"
+      }
+      se comeca_com(v, "INTEGRA") {
+        mostre "Eventos: corrente integra (" + resto_depois(v, 8) + " eventos)"
+      } senao {
+        mostre "Eventos: CORRENTE QUEBRADA - " + v
+      }
+      mostre executar_cmd(["python3", "/opt/propria/sistema/evento.py", "ultimos", "10"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ia" {
+      mostre "Uso: ia <pergunta> | ia resumir | ia status | ia reindexar"
+      mostre "O Nucleo IA roda no aparelho (porta 8084); sem o modelo"
+      mostre "instalado, rode: sh /opt/propria/sistema/ia/instalar-modelo.sh"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ia status" {
+      mostre executar_cmd(["python3", "/opt/propria/sistema/ia/ia.py", "status"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ia reindexar" {
+      mostre executar_cmd(["python3", "/opt/propria/sistema/ia/ia.py", "indexar"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "ia resumir" {
+      # Etapa 11 (e): resumo em linguagem simples dos logs recentes
+      # (eventos + backup) pelo Nucleo IA; menciona os problemas.
+      mostre executar_cmd(["python3", "/opt/propria/sistema/ia/ia.py", "resumir"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "ia ") {
+      # Etapa 11 (b/c): pergunta ao modelo local COM RAG - a camada
+      # de consulta (ia.py) recupera os trechos, chama o modelo e
+      # imprime as fontes (citacao deterministica, nao do modelo).
+      seja perg = resto_depois(linha, 3)
+      seja resp_ia = executar_cmd(["python3", "/opt/propria/sistema/ia/ia.py", "perguntar", perg])
+      se aparar(resp_ia) == "" {
+        mostre "Nucleo IA indisponivel: o servico nao respondeu. Veja 'ia status'."
+      } senao {
+        mostre resp_ia
+      }
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "publicar verificar" {
+      # Etapa 7: recalcula sha256 de cada publicado, reconstroi a
+      # arvore de Merkle e confere a assinatura do aparelho.
+      mostre executar_cmd(["python3", "/opt/propria/sistema/publicar.py", "verificar"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "publicar" {
+      # Etapa 7: status do fluxo loja-NAS (publicar.py, servicos).
+      mostre executar_cmd(["python3", "/opt/propria/sistema/publicar.py", "status"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "usuarios" {
+      mostre executar_cmd(["python3", "/opt/propria/sistema/usuarios.py", "listar"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "usuarios adicionar ") {
+      seja nome_u = aparar(resto_depois(linha, 19))
+      se nome_u == "" {
+        mostre "Uso: usuarios adicionar <nome>"
+      } senao {
+        mostre "Criando o usuario '" + nome_u + "' (edicao Server)."
+        mostre "A senha que voce criar vale para: login do sistema,"
+        mostre "sessao remota (RDP), Samba e painel web (so a pasta dele)."
+        executar_cmd(["stty", "-echo"])
+        seja s1u = leia("  Nova senha para '" + nome_u + "': ")
+        seja s2u = leia("  Repita a senha: ")
+        executar_cmd(["stty", "echo"])
+        mostre ""
+        se s1u == "" {
+          mostre "Senha vazia - usuario NAO criado."
+        } senao {
+          se s1u != s2u {
+            mostre "As senhas nao conferem - usuario NAO criado."
+          } senao {
+            se contem_txt(s1u, ":") {
+              mostre "A senha nao pode conter ':' - usuario NAO criado."
+            } senao {
+              # build108/I: a senha do novo usuario tambem
+              # nasce em arquivo 0600 pre-criado (antes era
+              # salvar() direto: 0644 sem nenhum chmod depois).
+              executar_cmd(["mkdir", "-p", "/opt/propria/dados/.sistema"])
+              executar_cmd(["install", "-m", "600", "/dev/null", "/opt/propria/dados/.sistema/.senha-novo-usuario.tmp"])
+              salvar("dados/.sistema/.senha-novo-usuario.tmp", s1u + "\n")
+              mostre executar_cmd(["python3", "/opt/propria/sistema/usuarios.py", "criar", nome_u, "/opt/propria/dados/.sistema/.senha-novo-usuario.tmp"])
+              # build109/I: o usuarios.py apaga o tmp em
+              # finally (todos os caminhos dele, inclusive
+              # erro); este rm -f e a segunda camada para o
+              # caso de o usuarios.py nem chegar a rodar
+              # (falha ao lancar o python3): a senha nao pode
+              # ficar esquecida em dados/.sistema.
+              executar_cmd(["rm", "-f", "/opt/propria/dados/.sistema/.senha-novo-usuario.tmp"])
+            }
+          }
+        }
+      }
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "usuarios remover ") {
+      seja nome_r = aparar(resto_depois(linha, 17))
+      se nome_r == "" {
+        mostre "Uso: usuarios remover <nome>"
+      } senao {
+        mostre executar_cmd(["python3", "/opt/propria/sistema/usuarios.py", "remover", nome_r])
+      }
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "vpn" {
+      mostre executar_cmd(["tailscale", "status"])
+      mostre "Sem conexao? Use o comando 'conectar' para vincular a sua conta."
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "conectar" {
+      # tailscale up e interativo/longo: sobe destacado gravando a
+      # saida no arquivo de login (mesmo truque de destacamento que o
+      # desktop usa com executar_cmd).
+      executar_cmd(["/bin/sh", "-c", "nohup tailscale up > /opt/propria/dados/.config/tailscale-login.txt 2>&1 &"])
+      mostre "iniciado"
+      mostre "Abra o arquivo tailscale-login.txt (pelo painel web ou FTP):"
+      mostre "ele tem o link para entrar na sua conta Tailscale e autorizar este NAS."
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "rede" {
+      mostre rede_enderecos()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "wifi" {
+      wifi_status()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "wifi status" {
+      wifi_status()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "wifi listar" {
+      wifi_listar()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "wifi conectar" {
+      mostre "Uso: wifi conectar <rede>"
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "wifi conectar ") {
+      wifi_conectar(aparar(resto_depois(linha, 14)))
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "auditoria" {
+      auditoria_estado()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "auditoria estado" {
+      auditoria_estado()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "auditoria ligar" {
+      auditoria_ligar()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "auditoria desligar" {
+      auditoria_desligar()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "limpar" {
+      mostre executar_cmd(["clear"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se comeca_com(linha, "eco ") {
+      mostre resto_depois(linha, 4)
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "atualizar historico" {
+      mostrar_historico()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "atualizar verificar" {
+      comando_verificar()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "atualizar" {
+      comando_atualizar()
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "logs" {
+      # build111: o resumo mensal mais recente (a revisao do
+      # mes passado) - quem gera e a manutencao (logs.py).
+      mostre executar_cmd(["python3", "/opt/propria/sistema/logs.py", "resumo"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "logs hoje" {
+      mostre executar_cmd(["python3", "/opt/propria/sistema/logs.py", "hoje"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "logs seguranca" {
+      mostre executar_cmd(["python3", "/opt/propria/sistema/logs.py", "seguranca"])
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "sair" {
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "desligar" {
+      mostre "Desligando o Propria OS..."
+      executar_cmd(["poweroff"])
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    se linha == "reiniciar" {
+      mostre "Reiniciando o Propria OS..."
+      executar_cmd(["reboot"])
+      rodando = falso
+      tratado = verdadeiro
+    }
+  }
+  se nao tratado {
+    mostre "Comando desconhecido: " + linha + " (digite 'ajuda')"
+  }
+}
+
+seja rodando = verdadeiro
+# Wi-Fi no boot (imagem 9.1 sem starter de rede): se ha rede salva, o
+# shell aplica a rede em segundo plano, uma vez por boot. Na 9.1.1 o
+# starter 04-rede.start ja faz isso e o shell nao repete.
+tentar {
+  aplicar_rede_boot()
+} erro {
+}
+# build106: verificacao de atualizacao em segundo plano (check-only;
+# grava dados/.sistema/atualizacao-disponivel.txt para o pop-up da
+# sessao grafica). A instancia de verificacao nasce com
+# PROPRIA_VERIFICACAO=1 para nao disparar outra - e o 'atualizar'
+# que o botao Sim do pop-up dispara usa a mesma marca, pelo mesmo
+# motivo (quem aplica nao precisa verificar de novo).
+tentar {
+  se ambiente("PROPRIA_VERIFICACAO") == "" {
+    executar_cmd(["/bin/sh", "-c", "(sleep 25; printf 'atualizar verificar\\nsair\\n' | PROPRIA_VERIFICACAO=1 /opt/propria/propria-c /opt/propria/sistema/propria_os.propria >> /opt/propria/dados/.sistema/verificacao.log 2>&1) &"])
+  }
+} erro {
+}
+# build111 (SPEC-logs): o nome registravel de um comando e a
+# primeira palavra + o subcomando quando ele e um dos conhecidos.
+# O resto e argumento livre (a pergunta do 'ia', o texto do 'eco',
+# uma senha) = CONTEUDO, e conteudo nunca entra no log.
+funcao nome_comando(linha) {
+  seja partes = dividir(linha, " ")
+  seja nome = partes[0]
+  se tamanho(partes) > 1 {
+    seja sub = partes[1]
+    se sub == "adicionar" ou sub == "remover" ou sub == "conectar" ou sub == "listar" ou sub == "ligar" ou sub == "desligar" ou sub == "verificar" ou sub == "historico" ou sub == "resumir" ou sub == "status" ou sub == "reindexar" ou sub == "agora" ou sub == "hoje" ou sub == "seguranca" {
+      retorne nome + " " + sub
+    }
+  }
+  retorne nome
+}
+
+funcao resultado_comando(linha) {
+  seja conhecidos = ["ajuda", "versao", "agora", "ola", "webui", "torrents", "sistema", "servicos", "apps", "discos", "backup", "eventos", "logs", "ia", "publicar", "usuarios", "vpn", "conectar", "rede", "wifi", "auditoria", "limpar", "eco", "atualizar", "sair", "desligar", "reiniciar"]
+  seja nome = dividir(linha, " ")[0]
+  seja i = 0
+  enquanto i < tamanho(conhecidos) {
+    se conhecidos[i] == nome {
+      retorne "ok"
+    }
+    i = i + 1
+  }
+  retorne "desconhecido"
+}
+
+seja vazias_seguidas = 0
+enquanto rodando {
+  seja linha = aparar(leia("propria> "))
+  # build126 (shell 9.5.11, Frente 10): FREIO DE EOF. O
+  # leia() devolve "" quando a entrada fecha ou erra (EOF) -
+  # sem freio, o laco gira em velocidade total despejando
+  # prompts e queimando CPU em silencio: num console serial
+  # sem hardware atras (a ttyS0 de maquinas sem porta serial
+  # de verdade), e assim que uma instancia do shell pode
+  # passar o dia "viva" sem servir ninguem - e sem deixar
+  # NENHUM registro. A partir de 10 leituras vazias seguidas,
+  # cada nova leitura vazia espera 1 s (o giro cai para
+  # 1 prompt/s, CPU desprezivel); na 60a, o fato e REGISTRADO
+  # no log do dia uma unica vez. Para o usuario de verdade no
+  # teclado, 10 Enters seguidos so custam uma pausa de 1 s -
+  # e qualquer comando zera a contagem.
+  se linha == "" {
+    vazias_seguidas = vazias_seguidas + 1
+    se vazias_seguidas >= 10 {
+      executar_cmd(["sleep", "1"])
+      se vazias_seguidas == 60 {
+        tentar {
+          registrar("shell", "console", "eof", "leia sem dados em sequencia (EOF continuo) - freio de 1s aplicado")
+        } erro {
+        }
+      }
+    }
+  } senao {
+    vazias_seguidas = 0
+  }
+  # build111: cada comando vira UMA linha na categoria shell do
+  # log do dia (nome + ok/erro/desconhecido). As instancias
+  # internas de verificacao (PROPRIA_VERIFICACAO=1) nao registram.
+  seja logavel = ambiente("PROPRIA_VERIFICACAO") == "" e linha != ""
+  tentar {
+    processar(linha)
+    se logavel {
+      registrar("shell", "console", "comando", nome_comando(linha) + " (" + resultado_comando(linha) + ")")
+    }
+  } erro {
+    se logavel {
+      registrar("shell", "console", "comando", nome_comando(linha) + " (erro)")
+    }
+    mostre "Erro: " + mensagem_erro
+  }
+}
+mostre "Ate logo!"

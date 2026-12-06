@@ -1,0 +1,34 @@
+# ============================================================
+# brilho.propria - CLI do brilho da tela (build112).
+# A logica mora na biblioteca (modulos/brilho.propria); este
+# programa e so a linha de comando dela, com o MESMO contrato
+# do antigo brilho.sh:
+#   sem argumento   -> imprime o percentual atual
+#   "+" / "-"       -> um passo (10% do maximo) e imprime
+#   numero 0..100   -> define o percentual e imprime
+# Sem backlight (ou leitura impossivel), nao imprime nada -
+# a casca brilho.sh traduz a saida vazia para o exit 1.
+# ============================================================
+
+importar "../modulos/brilho.propria"
+
+seja args = argumentos()
+seja valor = -1
+tentar {
+  se tamanho(args) == 0 {
+    valor = brilho_percentual()
+  } senao {
+    se args[0] == "+" ou args[0] == "-" {
+      valor = brilho_passo(args[0])
+    } senao {
+      valor = brilho_definir(numero(args[0]))
+    }
+  }
+} erro {
+  # argumento invalido: o brilho.sh antigo imprimia o
+  # percentual atual; mantemos o gesto.
+  valor = brilho_percentual()
+}
+se valor >= 0 {
+  mostre valor
+}

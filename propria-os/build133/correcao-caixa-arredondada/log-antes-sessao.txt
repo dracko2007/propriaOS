@@ -1,0 +1,4 @@
+/bin/sh: 0: cannot open /opt/propria/sistema/drivers.sh: No such file
+/bin/sh: 0: cannot open /etc/propria/interface-aplicar.sh: No such file
+python3: can't open file '/opt/propria/sistema/logs.py': [Errno 2] No such file or directory
+python3: can't open file '/opt/propria/sistema/logs.py': [Errno 2] No such file or directory
