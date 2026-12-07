@@ -1,0 +1,112 @@
+TRECHOS PROPOSTOS para apps/desktop_sessao.propria (componente desktop)
+======================================================================
+Escopo minimo da F2: fechar a janela H1 (o die de um fechar()
+ANTES do agendar_energia) sem mudar nenhum outro comportamento.
+Duas pecas: (A) agendar ANTES de qualquer fechar() nos dois
+callbacks de energia, com o fechar() dentro de tentar/erro;
+(B) nas funcoes fechar_* do caminho da energia, zerar a flag
+ANTES do fechar() - o mesmo conserto que o DIAG da build137
+sugeriu para fechar_programas (secao 4), aplicado so as tres
+funcoes deste caminho: fechar_conf, fechar_energia,
+fechar_programas (fechar_menu as encadeia).
+
+----------------------------------------------------------------------
+(A1) ao_confirmar (DESK:1738-1762) - SUBSTITUIR o inicio:
+
+funcao ao_confirmar() {
+    seja acao = conf_acao
+    # build138 (F2): AGENDAR ANTES de fechar_conf(). A ordem
+    # antiga (fechar_conf primeiro) tinha o mesmo buraco da
+    # linha 2408: se a janela de confirmacao ja tiver sido
+    # destruida por fora (WM da sessao remota), fechar() da
+    # die, o longjmp aborta ESTE callback na rede do motor e
+    # o agendar_energia() nunca roda - o clique some sem
+    # deixar nem o Aviso util. Agendado primeiro, o tique
+    # consome o pedido aconteca o que acontecer com as
+    # janelas; e o fechar_conf fica dentro de tentar/erro
+    # pela mesma razao.
+    se acao == "desligar" {
+        encerrando = verdadeiro
+        executar_cmd(["touch", "/tmp/propria-sessao-fim"])
+        agendar_energia("desligar", "poweroff")
+    }
+    se acao == "reiniciar" {
+        encerrando = verdadeiro
+        executar_cmd(["touch", "/tmp/propria-sessao-fim"])
+        agendar_energia("reiniciar", "reboot")
+    }
+    tentar {
+        fechar_conf()
+    } erro {}
+    se acao == "desligar" {
+        mostrar_encerrando("Desligando…")
+    }
+    se acao == "reiniciar" {
+        mostrar_encerrando("Reiniciando…")
+    }
+}
+
+(Nota: mostrar_encerrando continua DEPOIS do agendar - e ele
+chama fechar_popups() (DESK:524), que encadeia
+fechar_menu->fechar_programas, o die conhecido da linha 2408.
+Com o agendar ja feito, esse die so custa a janelinha
+"Encerrando...": o tique do laco EXTERNO (mostrar(barra),
+DESK:3217) continua vivo e consome energia_pendente em <= 1 s.
+Sem a peca (B), porem, a janelinha nao aparece - as duas pecas
+se complementam.)
+
+----------------------------------------------------------------------
+(A2) ao_sair (DESK:1808-1822) - SUBSTITUIR o inicio: o
+fechar_menu() da primeira linha encadeia fechar_conf/
+fechar_energia/fechar_programas; um die ali abortava o
+callback ANTES do agendar (o "Sair" remoto morria igual):
+
+funcao ao_sair() {
+    # build138 (F2): idem ao_confirmar - agenda primeiro,
+    # fecha depois, fechar dentro de tentar/erro.
+    encerrando = verdadeiro
+    executar_cmd(["touch", "/tmp/propria-sessao-fim"])
+    agendar_energia("sair", "(sleep 1; killall Xorg; killall X; killall icewm; killall pcmanfm)")
+    tentar {
+        fechar_menu()
+    } erro {}
+    mostrar_encerrando("Encerrando a sessão…")
+    # (comentario original da build119 sobre o laco externo
+    # e a tela de login segue valendo, sem mudanca.)
+}
+
+----------------------------------------------------------------------
+(B) flag ANTES do fechar() - tres funcoes:
+
+funcao fechar_conf() {              # DESK:277-284
+    se conf_aberto {
+        registrar_log("popups", "fechar-confirmacao", causa_fecho)
+        causa_fecho = ""
+        conf_aberto = falso         # build138: antes do fechar()
+        fechar(janela_conf)
+    }
+}
+
+funcao fechar_energia() {           # DESK:2343-2350
+    se energia_aberto {
+        registrar_log("popups", "fechar-energia", causa_fecho)
+        causa_fecho = ""
+        energia_aberto = falso      # build138: antes do fechar()
+        fechar(janela_energia)
+    }
+}
+
+funcao fechar_programas() {         # DESK:2404-2411 (a da linha 2408)
+    se programas_aberto {
+        registrar_log("popups", "fechar-programas", causa_fecho)
+        causa_fecho = ""
+        programas_aberto = falso    # build138: antes do fechar()
+        fechar(janela_programas)
+    }
+}
+
+Com (B), mesmo que fechar() de die por janela ja destruida, a
+flag ja caiu: a proxima chamada e no-op em vez de repetir o
+die para sempre (o comportamento auto-perpetuante provado no
+DIAG secao 4). (B) nao dispensa (A): o die ainda aborta o
+callback em curso - so (A) tira o agendar do alcance dele.

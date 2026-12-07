@@ -1,0 +1,35 @@
+TRECHO PROPOSTO para etc/local.d/40-midia.start (componente servicos)
+====================================================================
+Inserir no FIM do arquivo, junto dos demais ganchos (depois do
+bloco do servidor.sh / ia.sh / drivers.sh). Motivo do anfitriao:
+o 40-midia.start e o starter que JA existe na imagem 9.1 e que
+lanca o servidor.sh (xrdp) nesta base - regra da build97,
+documentada no cabecalho do proprio 98-server.start ("starters
+NOVOS nunca entram na fila do servico 'local'"). O vigia NAO
+pode morar no 98-server.start pelo mesmo motivo, e NAO pode
+depender do desktop local (servidor headless nao tem sessao
+local aberta - e o caso do S2). O 40-midia ja exige o disco de
+dados montado (mountpoint -q ... || exit 1), que e a unica
+pre-condicao do vigia.
+
+--------------------------------------------------------------------
+# build138 (F2): o vigia ROOT dos pedidos de energia das sessoes
+# de usuario comum (sessao remota xrdp). O energia.sh de usuario
+# comum nao pode executar poweroff/reboot/suspender (exigem
+# root; nao ha doas/sudo na imagem) nem gravar a trilha
+# (dados/.sistema e de root): ele grava um pedido validavel em
+# dados/.sistema/energia-pedidos/ e este laco, como root, o
+# executa pela MESMA sequencia do energia.sh. Guarda por /proc
+# contra duplicidade, como os lacos do publicar/backup/logs.
+if [ -f /opt/propria/sistema/energia-vigia.sh ]; then
+  if ! grep -qs 'energia-vigia.sh' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh /opt/propria/sistema/energia-vigia.sh >/dev/null 2>&1 &
+    echo "energia: vigia de pedidos das sessoes iniciado (via 40-midia)"
+  fi
+fi
+--------------------------------------------------------------------
+
+Instalacao: sistema/energia-vigia.sh entra no componente
+servicos (opt/propria/sistema/energia-vigia.sh, 755, leitura
+para todos - a guarda do proprio 40-midia.start normaliza os
+modos a cada boot).

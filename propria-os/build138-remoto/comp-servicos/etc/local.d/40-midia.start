@@ -1,0 +1,170 @@
+#!/bin/sh
+# Propria OS: DLNA (minidlna) + midia: darkhttpd SO em 127.0.0.1:8081 e
+# HTTPS publico via stunnel na porta 8443 (OTA 9.0.1).
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+# build120 (servicos 9.4.14): guarda de permissoes de leitura.
+# O aceite desta rodada achou a classe inteira de defeito que
+# quebrava as sessoes dos usuarios do terminal (xrdp):
+#  (a) bibliotecas da IMAGEM em modo 750 (libXrandr, libXrender,
+#      libXft, libXi, libXinerama, libasound, libstunnel) - o
+#      waitforx do xrdp nao carregava como usuario comum e a
+#      sessao remota nem abria ("X server could not be
+#      started"); como root (console) nada disso aparece.
+#  (b) arquivos dos COMPONENTES OTA gravados sem leitura para
+#      todos (modulos/*.propria, sistema/*.sh/.py, docs) - o
+#      desktop remoto morria em "modulo nao encontrado:
+#      modulos/brilho.propria" e scripts como o rede.sh nao
+#      abriam para o usuario.
+# A guarda normaliza a leitura publica dos arquivos de sistema
+# e de programa a cada boot (dados/ fica FORA - e a area
+# privada dos usuarios, com modos proprios). Codigo e
+# configuracao do sistema nao guardam segredo fora de dados/.
+find /usr/lib /lib /usr/libexec -type f ! -perm -o=r 2>/dev/null | while read -r f; do chmod o+r "$f" 2>/dev/null; done
+find /opt/propria -path /opt/propria/dados -prune -o -type f ! -perm -o=r -print 2>/dev/null | while read -r f; do chmod o+r "$f" 2>/dev/null; done
+mkdir -p /opt/propria/dados/midia /opt/propria/dados/.minidlna
+minidlnad -f /etc/minidlna.conf 2>/dev/null
+darkhttpd /opt/propria/dados/midia --port 8081 --addr 127.0.0.1 >/var/log/darkhttpd.log 2>&1 &
+# Certificado TLS unico (o mesmo do FTPS); gera se faltar.
+CERT=/opt/propria/dados/.config/tls.pem
+mkdir -p /opt/propria/dados/.config
+if [ ! -f "$CERT" ]; then
+  openssl req -x509 -newkey rsa:2048 -keyout "$CERT" -out "$CERT" -days 3650 -nodes -subj "/CN=propriaos" >/dev/null 2>&1 && chmod 600 "$CERT"
+fi
+mkdir -p /var/run/stunnel
+stunnel /etc/stunnel/propria-midia.conf >/var/log/stunnel.log 2>&1 &
+echo "Propria OS: midia no ar - DLNA porta 8200, HTTPS porta 8443 (HTTP so em 127.0.0.1:8081)"
+# Etapa 7: lanca o vigia do fluxo publicar (dados/publicar -> midia).
+# POR QUE AQUI e nao so no 97-publicar.start: medido no aceite da
+# Etapa 7, o servico 'local' do OpenRC expande a lista de *.start
+# UMA vez, com os arquivos da IMAGEM 9.1 - starters substituidos
+# rodam com o conteudo novo (o caminho ja estava na lista), mas
+# starters NOVOS (95/96/97...) nunca entram na fila, e a raiz nao
+# persiste entre boots. Entao o laco e lancado deste starter da
+# imagem, substituido por este componente. O 97-publicar.start
+# continua no componente como ponto oficial para imagens futuras;
+# a guarda por /proc impede laco duplicado se os dois rodarem.
+if [ -f /opt/propria/sistema/publicar.py ]; then
+  mkdir -p /opt/propria/dados/publicar /opt/propria/dados/.sistema/torrents
+  if ! grep -qs 'publicar.py ciclo' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh -c 'while true; do python3 /opt/propria/sistema/publicar.py ciclo >> /opt/propria/dados/.sistema/publicar-loop.log 2>&1; sleep 30; done' >/dev/null 2>&1 &
+    echo "publicar: vigia de dados/publicar iniciado (ciclo de 30s)"
+  fi
+fi
+# Correcao estrutural (build97, servicos 9.2.2): o MESMO defeito da
+# Etapa 7 atingia a Etapa 6 - o laco do backup automatico
+# (95-backup.start) e o espelho do ota.log para a corrente de
+# eventos (96-eventos.start) sao starters NOVOS, fora da lista que
+# o 'local' expande a partir da imagem 9.1, e nunca rodavam no
+# boot (as provas da Etapa 6 foram por invocacao manual). Os dois
+# passam a ser lancados DESTE starter da imagem (posicao 40, bem
+# depois do aplicador 01 e do sombreamento 02, com o disco de
+# dados ja montado - pre-condicao que este starter ja exige).
+# Ordem intencional: primeiro o ESPELHO (one-shot, idempotente
+# pelo offset em .sistema/eventos-ota.offset - rodar de novo nao
+# duplica elos), para o evento 'atualizacao-aplicada' deste boot
+# entrar na corrente antes dos eventos do ciclo de backup; depois
+# o LACO DO BACKUP, com a mesma guarda anti-duplicidade por /proc
+# do vigia do publicar. Os arquivos 95-backup.start e
+# 96-eventos.start continuam no componente como documentacao e
+# ponto oficial para imagens futuras; NESTA base quem lanca e
+# este 40-midia.start. A invocacao manual segue intacta:
+# 'backup.py ciclo [--forcar]' e 'evento.py espelhar'.
+if [ -f /opt/propria/sistema/evento.py ]; then
+  python3 /opt/propria/sistema/evento.py espelhar >/dev/null 2>&1
+  echo "eventos: ota.log espelhado para a corrente de eventos (via 40-midia)"
+fi
+if [ -f /opt/propria/sistema/backup.py ]; then
+  if ! grep -qs 'backup.py ciclo' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh -c 'while true; do python3 /opt/propria/sistema/backup.py ciclo >> /opt/propria/dados/.sistema/backup-loop.log 2>&1; sleep 3600; done' >/dev/null 2>&1 &
+    echo "backup automatico: verificador iniciado (ciclo de 1h, via 40-midia)"
+  fi
+fi
+# build111 (SPEC-logs, servicos 9.4.7): manutencao do diretorio de
+# logs (dados/.sistema/logs) - pelo MESMO padrao dos lacos acima
+# (starter da imagem como anfitriao, regra da build97): uma passada
+# no boot (registra o boot, ancora os dias fechados na corrente de
+# eventos, espelha eventos/SSH/erros de apps) e um laco horario
+# leve com guarda por /proc (gzip >7 dias, retencao, resumo mensal
+# e a auto-exclusao dos diarios apos atualizacao aplicada com
+# sucesso). A logica vive em sistema/logs.py; falha aqui nunca
+# pode travar o boot nem os servicos.
+if [ -f /opt/propria/sistema/logs.py ]; then
+  python3 /opt/propria/sistema/logs.py manutencao --boot >/dev/null 2>&1
+  if ! grep -qs 'logs.py manutencao' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh -c 'while true; do sleep 3600; python3 /opt/propria/sistema/logs.py manutencao >> /opt/propria/dados/.sistema/logs-loop.log 2>&1; done' >/dev/null 2>&1 &
+    echo "logs: manutencao do diretorio de logs iniciada (boot + ciclo de 1h, via 40-midia)"
+  fi
+fi
+# Etapa 8 (edicao Server, servicos 9.3.0): os servicos do Server
+# (xrdp + Nextcloud) nascem DESTE starter da imagem, pelo mesmo
+# padrao das Etapas 6/7 - starters novos nunca entram na fila do
+# 'local' nesta base. A logica vive em sistema/server/servidor.sh
+# (instala os .apk do componente uma vez por boot, com guarda
+# 'apk info -e', e sobe xrdp/php-fpm/nginx com guardas por pgrep).
+# Roda em background para nao atrasar os demais servicos: a
+# instalacao dos pacotes pode levar dezenas de segundos.
+if [ -f /opt/propria/sistema/server/servidor.sh ]; then
+  if ! grep -qs 'sistema/server/servidor.sh' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh /opt/propria/sistema/server/servidor.sh >/dev/null 2>&1 &
+    echo "server: servicos da edicao Server iniciando em segundo plano (log: dados/.sistema/server.log)"
+  fi
+fi
+
+# Etapa 11 (Nucleo IA): o servico de modelo local nasce DESTE starter
+# da imagem, pelo mesmo padrao das Etapas 6/7/8. A logica vive em
+# sistema/ia/ia.sh. Em background.
+# build119: o ia.sh NAO sobe mais o llama-server - o Nucleo IA e
+# SOB DEMANDA (quem sobe e a primeira consulta, via ia.py); o
+# script so arma o reajuste mensal e registra o estado.
+if [ -f /opt/propria/sistema/ia/ia.sh ]; then
+  if ! grep -qs 'sistema/ia/ia.sh' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh /opt/propria/sistema/ia/ia.sh >/dev/null 2>&1 &
+    echo "ia: Nucleo IA sob demanda verificando em segundo plano (log: dados/.sistema/ia/ia.log)"
+  fi
+fi
+
+# build119 (secao Drivers das Configuracoes): os pacotes de
+# hardware (ALSA/bluez/acpid) viajam no componente e, SE o dono
+# os habilitou uma vez (marca em dados/.config), sao reinstalados
+# a cada boot pelo drivers.sh - pelo mesmo padrao dos servicos
+# da edicao Server (starters novos nao entram na fila do
+# 'local'; o gancho nasce deste starter da imagem). Sem a marca,
+# o drivers.sh sai em silencio e ninguem paga custo nenhum.
+if [ -f /opt/propria/sistema/drivers.sh ]; then
+  nohup /bin/sh /opt/propria/sistema/drivers.sh boot >/dev/null 2>&1 &
+  echo "drivers: verificacao em segundo plano (log: dados/.sistema/drivers.log)"
+fi
+
+# build120: ganchos da rodada do dono (entrega 2), no mesmo
+# padrao dos drivers da build119 - starter novo nao entra na
+# fila do 'local'; cada script sai em silencio quando nao ha
+# nada habilitado.
+# - Impressoras (CUPS): reinstala/restaura as filas e sobe o
+#   cupsd se o dono habilitou na secao Impressoras.
+if [ -f /opt/propria/sistema/impressoras.sh ]; then
+  nohup /bin/sh /opt/propria/sistema/impressoras.sh boot >/dev/null 2>&1 &
+fi
+# - Captura de tela: reinstala o ffmpeg da gravacao de video
+#   se o dono habilitou na ferramenta de captura.
+if [ -f /opt/propria/sistema/captura.sh ]; then
+  nohup /bin/sh /opt/propria/sistema/captura.sh boot >/dev/null 2>&1 &
+fi
+# - Tarefas de Matematica: servidor estatico local na 8085.
+if [ -f /opt/propria/sistema/tarefas.sh ]; then
+  nohup /bin/sh /opt/propria/sistema/tarefas.sh boot >/dev/null 2>&1 &
+fi
+
+# build138 (F2): o vigia ROOT dos pedidos de energia das sessoes
+# de usuario comum (sessao remota xrdp). O energia.sh de usuario
+# comum nao pode executar poweroff/reboot/suspender (exigem
+# root; nao ha doas/sudo na imagem) nem gravar a trilha
+# (dados/.sistema e de root): ele grava um pedido validavel em
+# dados/.sistema/energia-pedidos/ e este laco, como root, o
+# executa pela MESMA sequencia do energia.sh. Guarda por /proc
+# contra duplicidade, como os lacos do publicar/backup/logs.
+if [ -f /opt/propria/sistema/energia-vigia.sh ]; then
+  if ! grep -qs 'energia-vigia.sh' /proc/[0-9]*/cmdline 2>/dev/null; then
+    nohup /bin/sh /opt/propria/sistema/energia-vigia.sh >/dev/null 2>&1 &
+    echo "energia: vigia de pedidos das sessoes iniciado (via 40-midia)"
+  fi
+fi

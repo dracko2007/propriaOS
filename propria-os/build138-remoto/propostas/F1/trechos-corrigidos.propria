@@ -1,0 +1,197 @@
+# F1 (build138, PROPOSTA - nao aplicado): forma robusta de TODAS as
+# funcoes fechar_* irmas do desktop_sessao.propria 9.4.27 (DESK).
+#
+# Padrao aplicado (identico nas 15 funcoes):
+#   1. guardar o handle numa variavel local;
+#   2. zerar a flag/handle ANTES de fechar (a flag nunca fica presa);
+#   3. fechar(local) dentro de tentar/erro (o die do motor por
+#      "janela invalida ou ja fechada" e absorvido no ponto, nao
+#      aborta o callback chamador nem perde a acao seguinte).
+# O arquivo completo com estes trechos aplicados esta ao lado:
+# desktop_sessao.propria (copia do original 9.4.27, so leitura na
+# origem; diff = 93 linhas, so nestas 15 funcoes).
+
+funcao fechar_conf() {
+    se conf_aberto {
+        registrar_log("popups", "fechar-confirmacao", causa_fecho)
+        causa_fecho = ""
+        seja jan = janela_conf
+        conf_aberto = falso
+        janela_conf = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_menu() {
+    se menu_aberto {
+        registrar_log("popups", "fechar-menu", causa_fecho)
+        causa_fecho = ""
+        seja jan = janela_menu
+        menu_aberto = falso
+        janela_menu = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+    fechar_conf()
+    fechar_energia()
+    fechar_programas()
+}
+
+funcao fechar_bandeja() {
+    se pop_jan != 0 {
+        registrar_log("popups", "fechar-bandeja", causa_fecho)
+        causa_fecho = ""
+        seja jan = pop_jan
+        pop_jan = 0
+        pop_tipo = ""
+        rot_painel_som = 0
+        rot_painel_brilho = 0
+        barra_som = 0
+        barra_brilho = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_crash() {
+    se jan_crash != 0 {
+        seja jan = jan_crash
+        jan_crash = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_aviso_erro_atualizacao() {
+    se jan_atualiz_erro != 0 {
+        seja jan = jan_atualiz_erro
+        jan_atualiz_erro = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_atualiz_progresso() {
+    se jan_prog != 0 {
+        seja jan = jan_prog
+        jan_prog = 0
+        rot_prog_fase = 0
+        barra_prog = 0
+        rot_prog_pct = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_resultado() {
+    se jan_resultado != 0 {
+        seja jan = jan_resultado
+        jan_resultado = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_prompt() {
+    se prompt_aberto {
+        seja jan = jan_prompt
+        prompt_aberto = falso
+        jan_prompt = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao ao_fechar_aviso() {
+    se aviso_jan != 0 {
+        seja jan = aviso_jan
+        aviso_jan = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_janelas() {
+    se janelas_aberto {
+        registrar_log("popups", "fechar-janelas", causa_fecho)
+        causa_fecho = ""
+        seja jan = janela_janelas
+        janelas_aberto = falso
+        janela_janelas = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_energia() {
+    se energia_aberto {
+        registrar_log("popups", "fechar-energia", causa_fecho)
+        causa_fecho = ""
+        seja jan = janela_energia
+        energia_aberto = falso
+        janela_energia = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_programas() {
+    se programas_aberto {
+        registrar_log("popups", "fechar-programas", causa_fecho)
+        causa_fecho = ""
+        seja jan = janela_programas
+        programas_aberto = falso
+        janela_programas = 0
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+funcao fechar_datahora() {
+    se datahora_aberto {
+        seja jan = janela_datahora
+        janela_datahora = 0
+        datahora_aberto = falso
+        tentar {
+            fechar(jan)
+        } erro {}
+    }
+}
+
+# Nao sao fechar_* mas tem o MESMO padrao (fechar() cru antes de
+# zerar, sem tentar/erro) e a acao seguinte morria junto:
+funcao ao_atualiz_nao() {
+    registrar_log("atualizacao", "nao", "")
+    seja jan = jan_atualiz
+    atualiz_aberta = 0
+    tentar {
+        fechar(jan)
+    } erro {}
+    # nao insiste nesta sessao; na proxima, o pop-up volta
+}
+
+funcao ao_atualiz_sim() {
+    registrar_log("atualizacao", "sim", "")
+    seja jan = jan_atualiz
+    atualiz_aberta = 0
+    tentar {
+        fechar(jan)
+    } erro {}
+    atualiz_esperando = 1
+    executar_cmd(["/bin/sh", "-c", "mkdir -p /tmp/apps; printf 'atualizar\\nsair\\n' | PROPRIA_VERIFICACAO=1 /opt/propria/propria-c /opt/propria/sistema/propria_os.propria > /tmp/apps/atualizar.log 2>&1 &"])
+    mostre "atualizacao: download iniciado (log: /tmp/apps/atualizar.log)"
+    abrir_atualiz_progresso()
+}
