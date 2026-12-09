@@ -1,0 +1,51 @@
+=== restaura-139 2026-12-09 00:53:29 UTC ===
+etc/propria/xinitrc [desktop] /mnt/a132-raiz/etc/propria/xinitrc: restaurado -> sha 2413efa58dbf0d223a7a3059f95196b161f74d16cc9a27dceedc08769821c493 modo 750
+etc/propria/xinitrc [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/xinitrc: restaurado -> sha 2413efa58dbf0d223a7a3059f95196b161f74d16cc9a27dceedc08769821c493 modo 750
+etc/propria/interface-aplicar.sh [desktop] /mnt/a132-raiz/etc/propria/interface-aplicar.sh: restaurado -> sha d886f4d7c2d6b6d026d733b79be496083085b17cb43063b0e67af1c188baa915 modo 755
+etc/propria/interface-aplicar.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/interface-aplicar.sh: restaurado -> sha d886f4d7c2d6b6d026d733b79be496083085b17cb43063b0e67af1c188baa915 modo 755
+etc/propria/icewm-casca.sh [desktop] /mnt/a132-raiz/etc/propria/icewm-casca.sh: NOVO da staging, REMOVIDO
+etc/propria/icewm-casca.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/icewm-casca.sh: NOVO da staging, REMOVIDO
+etc/propria/barra_strut.py [desktop] /mnt/a132-raiz/etc/propria/barra_strut.py: restaurado -> sha 855b22c9e954237a0dd9ed6cca4b68fc90540bdd171ff7470e5ef64cfcd1d6b9 modo 644
+etc/propria/barra_strut.py [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/barra_strut.py: restaurado -> sha 855b22c9e954237a0dd9ed6cca4b68fc90540bdd171ff7470e5ef64cfcd1d6b9 modo 644
+etc/icewm/preferences [desktop] /mnt/a132-raiz/etc/icewm/preferences: restaurado -> sha 4eaa2193b3b2801e23485a4ec35311bcf69f62b43a57f2b1a6051f6d02af5da5 modo 644
+etc/icewm/preferences [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/icewm/preferences: restaurado -> sha 4eaa2193b3b2801e23485a4ec35311bcf69f62b43a57f2b1a6051f6d02af5da5 modo 640
+etc/icewm/winoptions [desktop] /mnt/a132-raiz/etc/icewm/winoptions: restaurado -> sha 2c32dcc4ff5d2bbb28d298993f8f0a8da09b4d29acfb47bd71d56da6195cab25 modo 644
+etc/icewm/winoptions [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/icewm/winoptions: restaurado -> sha 2c32dcc4ff5d2bbb28d298993f8f0a8da09b4d29acfb47bd71d56da6195cab25 modo 640
+opt/propria/apps/desktop_sessao.propria [desktop] /mnt/a132-raiz/opt/propria/apps/desktop_sessao.propria: restaurado -> sha 60886f3ce0a5a95173c5acc9d13af4adf614a61313f09b0d7728b68e0245e79f modo 644
+opt/propria/apps/desktop_sessao.propria [desktop] /mnt/a132-dados/.sistema/componentes/desktop/opt/propria/apps/desktop_sessao.propria: restaurado -> sha 60886f3ce0a5a95173c5acc9d13af4adf614a61313f09b0d7728b68e0245e79f modo 640
+etc/propria/popup_vigia.py [desktop] /mnt/a132-raiz/etc/propria/popup_vigia.py: restaurado -> sha 592b3d361ca66b69896c00c8e873ca9b030e2fc1cc0350e7ab3d33c02909ca3a modo 644
+etc/propria/popup_vigia.py [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/popup_vigia.py: restaurado -> sha 592b3d361ca66b69896c00c8e873ca9b030e2fc1cc0350e7ab3d33c02909ca3a modo 644
+etc/propria/sessao-loop.sh [desktop] /mnt/a132-raiz/etc/propria/sessao-loop.sh: restaurado -> sha 4b91fcb1fd6e911edc60cc3ead67f5a7afeec1d6ee38216b827e7bdb980dbd04 modo 750
+etc/propria/sessao-loop.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/sessao-loop.sh: restaurado -> sha 4b91fcb1fd6e911edc60cc3ead67f5a7afeec1d6ee38216b827e7bdb980dbd04 modo 750
+etc/local.d/40-midia.start [servicos] /mnt/a132-raiz/etc/local.d/40-midia.start: restaurado -> sha c1bdc69b70962bc664389b6b12aa3eea7156b77a35962ba12ba95e1733d0b30e modo 750
+etc/local.d/40-midia.start [servicos] /mnt/a132-dados/.sistema/componentes/servicos/etc/local.d/40-midia.start: restaurado -> sha c1bdc69b70962bc664389b6b12aa3eea7156b77a35962ba12ba95e1733d0b30e modo 750
+opt/propria/sistema/energia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/energia.sh: restaurado -> sha 743d67b0dc55703021ceccaaa5bcbfe40acb4707980c8bd1c152fd6af168a926 modo 755
+opt/propria/sistema/energia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/energia.sh: restaurado -> sha 743d67b0dc55703021ceccaaa5bcbfe40acb4707980c8bd1c152fd6af168a926 modo 755
+opt/propria/sistema/energia-vigia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/energia-vigia.sh: restaurado -> sha 6a14d91f43a2ab90a7a08da5aece73fc7a4c37b855576776f0668800b442ea61 modo 754
+opt/propria/sistema/energia-vigia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/energia-vigia.sh: restaurado -> sha 6a14d91f43a2ab90a7a08da5aece73fc7a4c37b855576776f0668800b442ea61 modo 750
+opt/propria/sistema/app-vigia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/app-vigia.sh: restaurado -> sha c5ad9d3c7c3f836fa0389866b801124b5eb4045b42da35dd1f9679c17ea58b1f modo 755
+opt/propria/sistema/app-vigia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/app-vigia.sh: restaurado -> sha c5ad9d3c7c3f836fa0389866b801124b5eb4045b42da35dd1f9679c17ea58b1f modo 755
+opt/propria/sistema/server/sessao-remota.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/server/sessao-remota.sh: restaurado -> sha 49ee18dfa2f2d72681f2a9158df4fdb75e5e241d61e694c477c5770d1fd9bf40 modo 754
+opt/propria/sistema/server/sessao-remota.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/server/sessao-remota.sh: restaurado -> sha 49ee18dfa2f2d72681f2a9158df4fdb75e5e241d61e694c477c5770d1fd9bf40 modo 750
+opt/propria/sistema/server/servidor.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/server/servidor.sh: restaurado -> sha c85a41935c9d01aadf58e02c96d2333e80faa2a9f84823b40adcd376be99e90b modo 754
+opt/propria/sistema/server/servidor.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/server/servidor.sh: restaurado -> sha c85a41935c9d01aadf58e02c96d2333e80faa2a9f84823b40adcd376be99e90b modo 750
+=== /etc/icewm apos restaurar ===
+total 32
+drwx--x--x  3 root root    4096 dez  9 09:53 .
+drwx--x--x 48 root nogroup 4096 dez  9 09:49 ..
+-rw-r--r--  1 root root     457 dez  6 00:44 keys
+-rw-r--r--  1 root root     217 dez  6 00:44 menu
+-rw-r--r--  1 root root     393 dez  6 00:44 preferences
+drwx--x--x  5 root nogroup 4096 dez  6 14:01 themes
+-rw-r--r--  1 root root      99 dez  6 00:44 toolbar
+-rw-r--r--  1 root root    1695 dez  6 00:44 winoptions
+=== icewm-casca.sh ainda existe? ===
+ls: não foi possível acessar '/mnt/a132-raiz/etc/propria/icewm-casca.sh': Arquivo ou diretório inexistente
+=== ux.conf ===
+tema=luna
+interface=luna
+formato_relogio=24h
+fluent=sim
+animacao=sim
+visual=fluente
+desempenho=normal

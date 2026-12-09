@@ -1,0 +1,59 @@
+=== instala-139 2026-12-09 00:38:45 UTC ===
+etc/propria/xinitrc [desktop] /mnt/a132-raiz/etc/propria/xinitrc: existia (modo 750, .bak-139 salvo) -> sha c213b04b5718d1cfb6941afc9110867832a5e8d44464a8e3db7310ad5e80823f
+etc/propria/xinitrc [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/xinitrc: existia (modo 750, .bak-139 salvo) -> sha c213b04b5718d1cfb6941afc9110867832a5e8d44464a8e3db7310ad5e80823f
+  staging sha: c213b04b5718d1cfb6941afc9110867832a5e8d44464a8e3db7310ad5e80823f
+etc/propria/interface-aplicar.sh [desktop] /mnt/a132-raiz/etc/propria/interface-aplicar.sh: existia (modo 755, .bak-139 salvo) -> sha 0e47fb769f2cfd640410071906afeb24c75e31811a83a3e3172e80ff12d5735e
+etc/propria/interface-aplicar.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/interface-aplicar.sh: existia (modo 755, .bak-139 salvo) -> sha 0e47fb769f2cfd640410071906afeb24c75e31811a83a3e3172e80ff12d5735e
+  staging sha: 0e47fb769f2cfd640410071906afeb24c75e31811a83a3e3172e80ff12d5735e
+etc/propria/icewm-casca.sh [desktop] /mnt/a132-raiz/etc/propria/icewm-casca.sh: NOVO (modo 644) -> sha f676e2b56da99e3176df3eb49dc19f288ecfe98e718408469e79727bdd3d53d5
+etc/propria/icewm-casca.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/icewm-casca.sh: NOVO (modo 644) -> sha f676e2b56da99e3176df3eb49dc19f288ecfe98e718408469e79727bdd3d53d5
+  staging sha: f676e2b56da99e3176df3eb49dc19f288ecfe98e718408469e79727bdd3d53d5
+etc/propria/barra_strut.py [desktop] /mnt/a132-raiz/etc/propria/barra_strut.py: existia (modo 644, .bak-139 salvo) -> sha 4310b4e6a78fe0c0ffc2e6f3505ab0299326bf73c8e859f1926ba451e1d40223
+etc/propria/barra_strut.py [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/barra_strut.py: existia (modo 644, .bak-139 salvo) -> sha 4310b4e6a78fe0c0ffc2e6f3505ab0299326bf73c8e859f1926ba451e1d40223
+  staging sha: 4310b4e6a78fe0c0ffc2e6f3505ab0299326bf73c8e859f1926ba451e1d40223
+etc/icewm/preferences [desktop] /mnt/a132-raiz/etc/icewm/preferences: existia (modo 640, .bak-139 salvo) -> sha 4eaa2193b3b2801e23485a4ec35311bcf69f62b43a57f2b1a6051f6d02af5da5
+etc/icewm/preferences [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/icewm/preferences: existia (modo 640, .bak-139 salvo) -> sha 4eaa2193b3b2801e23485a4ec35311bcf69f62b43a57f2b1a6051f6d02af5da5
+  staging sha: 4eaa2193b3b2801e23485a4ec35311bcf69f62b43a57f2b1a6051f6d02af5da5
+etc/icewm/winoptions [desktop] /mnt/a132-raiz/etc/icewm/winoptions: existia (modo 640, .bak-139 salvo) -> sha 2c32dcc4ff5d2bbb28d298993f8f0a8da09b4d29acfb47bd71d56da6195cab25
+etc/icewm/winoptions [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/icewm/winoptions: existia (modo 640, .bak-139 salvo) -> sha 2c32dcc4ff5d2bbb28d298993f8f0a8da09b4d29acfb47bd71d56da6195cab25
+  staging sha: 2c32dcc4ff5d2bbb28d298993f8f0a8da09b4d29acfb47bd71d56da6195cab25
+opt/propria/apps/desktop_sessao.propria [desktop] /mnt/a132-raiz/opt/propria/apps/desktop_sessao.propria: existia (modo 644, .bak-139 salvo) -> sha 60886f3ce0a5a95173c5acc9d13af4adf614a61313f09b0d7728b68e0245e79f
+opt/propria/apps/desktop_sessao.propria [desktop] /mnt/a132-dados/.sistema/componentes/desktop/opt/propria/apps/desktop_sessao.propria: existia (modo 640, .bak-139 salvo) -> sha 60886f3ce0a5a95173c5acc9d13af4adf614a61313f09b0d7728b68e0245e79f
+  staging sha: 60886f3ce0a5a95173c5acc9d13af4adf614a61313f09b0d7728b68e0245e79f
+etc/propria/popup_vigia.py [desktop] /mnt/a132-raiz/etc/propria/popup_vigia.py: existia (modo 644, .bak-139 salvo) -> sha 592b3d361ca66b69896c00c8e873ca9b030e2fc1cc0350e7ab3d33c02909ca3a
+etc/propria/popup_vigia.py [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/popup_vigia.py: existia (modo 644, .bak-139 salvo) -> sha 592b3d361ca66b69896c00c8e873ca9b030e2fc1cc0350e7ab3d33c02909ca3a
+  staging sha: 592b3d361ca66b69896c00c8e873ca9b030e2fc1cc0350e7ab3d33c02909ca3a
+etc/propria/sessao-loop.sh [desktop] /mnt/a132-raiz/etc/propria/sessao-loop.sh: existia (modo 750, .bak-139 salvo) -> sha 4b91fcb1fd6e911edc60cc3ead67f5a7afeec1d6ee38216b827e7bdb980dbd04
+etc/propria/sessao-loop.sh [desktop] /mnt/a132-dados/.sistema/componentes/desktop/etc/propria/sessao-loop.sh: existia (modo 750, .bak-139 salvo) -> sha 4b91fcb1fd6e911edc60cc3ead67f5a7afeec1d6ee38216b827e7bdb980dbd04
+  staging sha: 4b91fcb1fd6e911edc60cc3ead67f5a7afeec1d6ee38216b827e7bdb980dbd04
+etc/local.d/40-midia.start [servicos] /mnt/a132-raiz/etc/local.d/40-midia.start: existia (modo 750, .bak-139 salvo) -> sha 215d7b39cd1018c62e9163ab4f9f5e802f79ba043598e373ed26db6eff9d75eb
+etc/local.d/40-midia.start [servicos] /mnt/a132-dados/.sistema/componentes/servicos/etc/local.d/40-midia.start: existia (modo 750, .bak-139 salvo) -> sha 215d7b39cd1018c62e9163ab4f9f5e802f79ba043598e373ed26db6eff9d75eb
+  staging sha: 215d7b39cd1018c62e9163ab4f9f5e802f79ba043598e373ed26db6eff9d75eb
+opt/propria/sistema/energia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/energia.sh: existia (modo 755, .bak-139 salvo) -> sha 743d67b0dc55703021ceccaaa5bcbfe40acb4707980c8bd1c152fd6af168a926
+opt/propria/sistema/energia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/energia.sh: existia (modo 755, .bak-139 salvo) -> sha 743d67b0dc55703021ceccaaa5bcbfe40acb4707980c8bd1c152fd6af168a926
+  staging sha: 743d67b0dc55703021ceccaaa5bcbfe40acb4707980c8bd1c152fd6af168a926
+opt/propria/sistema/energia-vigia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/energia-vigia.sh: existia (modo 754, .bak-139 salvo) -> sha 6a14d91f43a2ab90a7a08da5aece73fc7a4c37b855576776f0668800b442ea61
+opt/propria/sistema/energia-vigia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/energia-vigia.sh: existia (modo 750, .bak-139 salvo) -> sha 6a14d91f43a2ab90a7a08da5aece73fc7a4c37b855576776f0668800b442ea61
+  staging sha: 6a14d91f43a2ab90a7a08da5aece73fc7a4c37b855576776f0668800b442ea61
+opt/propria/sistema/app-vigia.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/app-vigia.sh: existia (modo 755, .bak-139 salvo) -> sha c5ad9d3c7c3f836fa0389866b801124b5eb4045b42da35dd1f9679c17ea58b1f
+opt/propria/sistema/app-vigia.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/app-vigia.sh: existia (modo 755, .bak-139 salvo) -> sha c5ad9d3c7c3f836fa0389866b801124b5eb4045b42da35dd1f9679c17ea58b1f
+  staging sha: c5ad9d3c7c3f836fa0389866b801124b5eb4045b42da35dd1f9679c17ea58b1f
+opt/propria/sistema/server/sessao-remota.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/server/sessao-remota.sh: existia (modo 755, .bak-139 salvo) -> sha 49ee18dfa2f2d72681f2a9158df4fdb75e5e241d61e694c477c5770d1fd9bf40
+opt/propria/sistema/server/sessao-remota.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/server/sessao-remota.sh: existia (modo 750, .bak-139 salvo) -> sha 49ee18dfa2f2d72681f2a9158df4fdb75e5e241d61e694c477c5770d1fd9bf40
+  staging sha: 49ee18dfa2f2d72681f2a9158df4fdb75e5e241d61e694c477c5770d1fd9bf40
+opt/propria/sistema/server/servidor.sh [servicos] /mnt/a132-raiz/opt/propria/sistema/server/servidor.sh: existia (modo 754, .bak-139 salvo) -> sha c85a41935c9d01aadf58e02c96d2333e80faa2a9f84823b40adcd376be99e90b
+opt/propria/sistema/server/servidor.sh [servicos] /mnt/a132-dados/.sistema/componentes/servicos/opt/propria/sistema/server/servidor.sh: existia (modo 750, .bak-139 salvo) -> sha c85a41935c9d01aadf58e02c96d2333e80faa2a9f84823b40adcd376be99e90b
+  staging sha: c85a41935c9d01aadf58e02c96d2333e80faa2a9f84823b40adcd376be99e90b
+=== /etc/icewm apos instalar ===
+total 40
+drwx--x--x  3 root root    4096 dez  9 09:38 .
+drwx--x--x 48 root nogroup 4096 dez  9 09:29 ..
+-rw-r-----  1 root root     457 dez  6 00:44 keys
+-rw-r-----  1 root root     217 dez  6 00:44 menu
+-rw-r-----  1 root root     393 dez  9 09:38 preferences
+-rw-r-----  1 root root     391 dez  9 09:29 preferences.bak-139
+drwx--x--x  5 root nogroup 4096 dez  6 14:01 themes
+-rw-r-----  1 root root      99 dez  6 00:44 toolbar
+-rw-r-----  1 root root    1695 dez  9 09:38 winoptions
+-rw-r-----  1 root root    1695 dez  6 00:44 winoptions.bak-139
+=== sync ===
