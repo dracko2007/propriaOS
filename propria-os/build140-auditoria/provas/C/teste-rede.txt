@@ -1,0 +1,42 @@
+--- salvar-arquivo com 4 redes
+REDESOK:4
+exit=0
+--- rede.conf resultante:
+wifi_ssid=RedeUm
+wifi_senha=senhaum1
+wifi_ssid_2=RedeDois
+wifi_senha_2=senhadois2
+wifi_ssid_3=RedeTres
+wifi_senha_3=
+wifi_ssid_4=RedeQuatro
+wifi_senha_4=senhaquatro4
+modo do rede.conf: 600
+--- listar (deve reler as 4, na ordem, tem_senha 1/1/0/1):
+RedeUm
+1
+RedeDois
+1
+RedeTres
+0
+RedeQuatro
+1
+exit=0
+--- salvar-arquivo invalido (arquivo ausente):
+rede: salvar-arquivo sem arquivo
+exit=1 (esperado 1)
+--- aplicar: RedeUm falha na associacao, RedeDois conecta (ordem no log)
+rede: tentando a rede Wi-Fi salva 1: RedeUm
+nao associou (senha errada ou rede fora de alcance)
+rede: rede salva 1 (RedeUm) nao conectou; tentando a proxima
+rede: tentando a rede Wi-Fi salva 2: RedeDois
+rede: Wi-Fi (RedeDois): 192.168.1.50
+exit=0
+TENTOU RedeUm
+TENTOU RedeDois
+--- estado:
+wifi|RedeDois|192.168.1.50
+--- diretorio privado do wpa (3.7):
+drwx------ 2 root root 80 Dec 12 16:53 /tmp/rede-0
+600 /tmp/rede-0/rede-wpa.conf
+--- listar sem rede.conf:
+NENHUMA

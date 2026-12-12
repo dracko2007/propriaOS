@@ -1,0 +1,8 @@
+exit=0
+nameserver 10.0.2.3
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+segunda execucao (idempotencia):
+nameserver 10.0.2.3
+nameserver 1.1.1.1
+nameserver 8.8.8.8

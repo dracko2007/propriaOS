@@ -1,0 +1,14 @@
+== ia.py ==
+py_compile OK
+805:            proc = subprocess.Popen([IA_BIN, "-m", IA_MODELO, "--host", "127.0.0.1",
+12:#   OpenAI: POST /v1/chat/completions. URL por ambiente IA_URL
+34:IA_URL = os.environ.get("IA_URL", "http://127.0.0.1:8084")
+-- 8084 na propria.nft:
+1
+8084 so em comentario explicativo, fora da regra
+== default.script renew ==
+	if ! grep -q "^search $domain" "$RESOLV_CONF"; then
+		if ! grep -q "^nameserver $i" "$RESOLV_CONF"; then
+== LocalHostAuth ==
+10:  printf '[Preferences]\nDownloads\\SavePath=/opt/propria/dados/downloads/\nWebUI\\Port=8080\nWebUI\\Username=admin\nWebUI\\Password_PBKDF2=%s\nWebUI\\LocalHostAuth=true\n' "$HASH" > /opt/propria/dados/.qbit-profile/qBittorrent/config/qBittorrent.conf
+12:# build140 (auditoria 3.6): WebUI\LocalHostAuth=true, gravado

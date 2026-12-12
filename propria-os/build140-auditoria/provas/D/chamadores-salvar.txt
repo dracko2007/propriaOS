@@ -1,0 +1,124 @@
+Chamadores de salvar() que TESTAM o retorno booleano (varredura 2.17, build140)
+Data: 2026-12-13. Fontes: comp-apps/, comp-desktop/, comp-shell/ da build140 e ~/workspace/linguagem-propria/ inteira.
+
+== Quem testa o retorno ==
+1. comp-apps/opt/propria/apps/gerenciador.propria:24
+     se salvar("dados/relatorio.txt", texto_rel + "\n") { ... } senao { mostre "ERRO ao salvar o relatorio" }
+     JA esta dentro de tentar/erro. Com o die_fmt da 9.18, a falha (fora da base ou fopen falhou)
+     cai no bloco erro e imprime 'Falha inesperada: ...' em vez do ramo senao. Fluxo normal
+     (sucesso) inalterado: salvar() continua devolvendo verdadeiro quando grava.
+2. linguagem-propria/apps/gerenciador.propria:24 - copia do mesmo app, mesmo caso.
+3. linguagem-propria/apps/loja_v16.propria:27-33 (funcao guardar): seja ok = salvar(...); se ok {...} senao { mostre ERRO }; retorne ok
+     Sem tentar/erro em volta: numa falha real, a 9.18 levanta o erro com a causa em vez de
+     devolver falso para o ramo senao. Sucesso inalterado (devolve verdadeiro).
+4. linguagem-propria/apps/loja_persistente.propria:18 e exemplos/arquivos.propria:4
+     seja ok = salvar(...); so guardam/imprimem o valor (mostre "Salvou? " + ok). Nao ha
+     fluxo que dependa do falso: numa falha real o programa passa a parar com a causa.
+5. Manual-Propria.md:706 e :1174 (exemplos do proprio manual, nao codigo executado na suite)
+     se salvar(...) {...} senao {...} - o Manual foi atualizado nesta rodada para o novo contrato.
+
+== Quem NAO testa (a grande maioria; chamada como comando solto) ==
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/atualizador.propria:68:#    o salvar() do motor NAO escreve em /tmp no sistema real
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/atualizador.propria:325:    salvar(CONF_OTA, "repositorio=" + r + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/atualizador.propria:461:    salvar(WORKER_ARQ, codigo)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/bloco_de_notas.propria:4:# salvar() do motor. Diferenca do pacote: a abertura fica
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/bloco_de_notas.propria:36:        salvar(c, valor(campo_txt))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/cadeia.propria:80:        salvar(ARQUIVO, para_json(livro2))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/central.propria:78:        salvar("dados/.config/apps-central.txt", conteudo)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/configuracoes.propria:128:    salvar("dados/.config/ux.conf", novo)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/configuracoes.propria:472:    salvar("dados/.config/hora.conf", "fuso=" + fuso_escolhido + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/configuracoes.propria:587:    salvar("dados/.config/energia.conf", "tampa=" + en_tampa + "\nbotao=" + en_botao + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/configuracoes.propria:688:    salvar("dados/.sistema/.redes-tmp", bruto)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:610:        salvar(ARQ_HISTORICO, para_json(mensagens))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1552:    salvar(ARQ_BANDA, txt)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1689:        salvar(ARQ_BANDA, "limpar")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1723:            salvar(ARQ_BANDA, "limpar")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1893:    salvar(ARQ_PERGUNTA, q)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1916:        salvar(ARQ_RESUMO_ENTRADA, para_json(antigas))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:1985:        salvar(ARQ_HISTORICO, "[]")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2010:    salvar(ARQ_COPIA, txt)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2011:    salvar(destino_txt, txt)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2048:        salvar(ARQ_BANDA, "sair")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2381:    salvar(ARQ_COPIA, SUGESTOES[sug_sel]["url"])
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2438:    salvar(ARQ_IMP_CAMINHO, caminho)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2623:        salvar(ARQ_NOTA_ATUAL, res_nota_id)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2634:        salvar(ARQ_APLICAR, para_json({"nota": res_nota_id, "resumo": res_texto}))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2668:        salvar(ARQ_NOTA_ATUAL, id_sel)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2737:        salvar(ARQ_NOTA_NOVA, para_json({"titulo": titulo, "texto": ultima_resposta(), "links": guard_fontes}))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2756:        salvar(ARQ_PROVEDOR, "local")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2781:        salvar(ARQ_PROVEDOR, "nuvem")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2842:    salvar(ARQ_NUVEM_TMP, conteudo)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:2886:            salvar(ARQ_PROVEDOR, "local")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:3648:    salvar(ARQ_BANDA, "limpar")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/ia_conversa.propria:3660:    salvar(ARQ_BANDA, "sair")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:257:    # ANTES da senha - o salvar() trunca o inode mantendo as
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:261:    salvar("instalador-wifi-teste.tmp", "ssid=" + wifi_ssid + "\nsenha=" + wifi_senha_txt + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:314:    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:490:    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:492:    # do conteudo (antes: salvar() criava 0644 e o chmod so
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:496:    salvar("instalador-senha.tmp", s1 + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/instalador.propria:499:        salvar("instalador-wifi.tmp", wifi_senha_txt + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/usuarios_terminal.propria:129:    salvar(ARQ_ACESSOS, txt)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/usuarios_terminal.propria:206:    salvar("dados/.sistema/.tmp-senha-usuarios", senha)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-apps/opt/propria/apps/vpn.propria:63:        salvar("dados/.config/vpn-copia.txt", url_atual)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:225:        salvar("marcador-relogio.txt", agora_formatado())
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:251:        salvar("marcador-desktop.txt", nome_app)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:745:    # Sem pre-criar, o salvar() nascia 0644 (umask) e a
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:750:    salvar("dados/.sistema/.wifi-conectar.tmp", "ssid=" + wifi_alvo + "\nsenha=" + senha + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:759:        salvar("dados/.config/rede.conf", "wifi_ssid=" + wifi_alvo + "\nwifi_senha=" + senha + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:942:    salvar("dados/.config/ux.conf", novo)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:1811:        salvar("marcador-desktop.txt", "energia:" + nome)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:2644:        salvar("dados/.sistema/abrir-config.txt", "datahora")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:2692:    salvar("dados/.config/ux.conf", juntar(linhas_c, "\n") + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-desktop/opt/propria/apps/desktop_sessao.propria:2721:    salvar("dados/.sistema/abrir-config.txt", "datahora")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:248:  salvar("dados/.sistema/boots-falhos", "0")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:300:      salvar("dados/.sistema/tmp-ota/progresso.txt", "fase=" + fase + "\ncomponente=\nbaixados=0\ntotal=0\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:613:    salvar("dados/.sistema/manifestos/indice.txt", ind + texto(elo["versao"]) + ".json=" + elo["sha"] + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:808:  salvar("dados/.sistema/manifestos/indice.txt.tmp", novo_indice)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1011:    salvar("dados/.sistema/tmp-ota/progresso.txt", "fase=pronto\ncomponente=\nbaixados=" + texto(total_bytes) + "\ntotal=" + texto(total_bytes) + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1020:    salvar("dados/.sistema/manifestos/indice.txt", ind + texto(man["versao"]) + ".json=" + soma_novo + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1068:    salvar("dados/.sistema/pendentes/pendentes.json", para_json({"componentes": plano}))
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1111:  salvar("dados/.sistema/atualizacao-disponivel.txt", linhas)
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1337:  # configuracoes.propria. O salvar() do motor trunca o
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1344:  salvar("dados/.sistema/.wifi-conectar.tmp", "ssid=" + ssid + "\nsenha=" + senha + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1356:    salvar("dados/.config/rede.conf", "wifi_ssid=" + ssid + "\nwifi_senha=" + senha + "\n")
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1754:              # salvar() direto: 0644 sem nenhum chmod depois).
+  /home/hatch/workspace/propria-os/build140-auditoria/comp-shell/opt/propria/sistema/propria_os.propria:1757:              salvar("dados/.sistema/.senha-novo-usuario.tmp", s1u + "\n")
+  /home/hatch/workspace/linguagem-propria/exemplos/formulario-cadastro.propria:7:    salvar("cadastro.json", para_json(pessoa))
+  /home/hatch/workspace/linguagem-propria/exemplos/formulario.propria:20:salvar("cadastro.json", para_json(pessoa))
+  /home/hatch/workspace/linguagem-propria/exemplos/backend.propria:5:salvar("cadastro.json", para_json(pessoa))
+  /home/hatch/workspace/linguagem-propria/exemplos/formulario-2caixas.propria:9:    salvar("cadastro.json", para_json(pessoa))
+  /home/hatch/workspace/linguagem-propria/apps/loja_v16.propria:5:# 3. O retorno de salvar() e verificado: se nao ok, avisa o erro
+  /home/hatch/workspace/linguagem-propria/apps/painel_gui.propria:8:    salvar("marcador-gui.txt", "torrent ligado pelo painel")
+  /home/hatch/workspace/linguagem-propria/apps/formulario_gui.propria:18:    salvar("marcador-gui2.txt", item)
+  /home/hatch/workspace/linguagem-propria/apps/formulario_gui.propria:24:    salvar("marcador-tempo.txt", texto(contador))
+  /home/hatch/workspace/linguagem-propria/apps/desktop_gui.propria:40:        salvar("marcador-relogio.txt", txt)
+  /home/hatch/workspace/linguagem-propria/apps/desktop_gui.propria:46:        salvar("marcador-desktop.txt", nome_app)
+  /home/hatch/workspace/linguagem-propria/apps/instalador.propria:123:    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+  /home/hatch/workspace/linguagem-propria/apps/instalador.propria:190:    salvar("plano-instalador.ini", juntar(linhas, "\n") + "\n")
+  /home/hatch/workspace/linguagem-propria/apps/instalador.propria:191:    salvar("instalador-senha.tmp", s1 + "\n")
+  /home/hatch/workspace/linguagem-propria/apps/cadeia.propria:80:        salvar(ARQUIVO, para_json(livro2))
+  /home/hatch/workspace/linguagem-propria/apps/configuracoes.propria:88:    salvar(ARQ, txt)
+  /home/hatch/workspace/linguagem-propria/sistema/propria_os.propria:122:  salvar("dados/.sistema/boots-falhos", "0")
+  /home/hatch/workspace/linguagem-propria/sistema/propria_os.propria:355:    salvar("dados/.sistema/manifestos/indice.txt", ind + texto(man["versao"]) + ".json=" + soma_novo + "\n")
+  /home/hatch/workspace/linguagem-propria/sistema/propria_os.propria:434:    salvar("dados/.sistema/pendentes/pendentes.json", para_json({"componentes": plano}))
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/imagem_gui.propria:20:    salvar("marcador-erro4.txt", "SEM ERRO - FALHA")
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/imagem_gui.propria:22:    salvar("marcador-erro4.txt", "erro capturado")
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/imagem_gui.propria:26:    salvar("marcador-erro4b.txt", "SEM ERRO - FALHA")
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/imagem_gui.propria:28:    salvar("marcador-erro4b.txt", "erro capturado")
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/ux_gui.propria:9:salvar("marcador-tela.txt", texto(t["largura"]) + "x" + texto(t["altura"]))
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/arrasto_gui.propria:15:    salvar("marcador-arrasto.txt", eventos)
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/arrasto_gui.propria:28:salvar("marcador-medida.txt", texto(mi) + " " + texto(mw) + " " + texto(m0))
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/remontar_gui.propria:39:salvar("marcador-remontar.txt", "voltas=" + texto(voltas) + " fim=ok\n")
+  /home/hatch/workspace/linguagem-propria/testes/gui-v9/luna_gui.propria:25:    salvar("marcador-luna.txt", "luna=ok\n")
+
+== Conclusao ==
+NENHUM chamador depende do retorno falso para fluxo normal: o falso so nascia de erro real
+(caminho fora da base ou fopen falhou). Por isso a correcao segue o relatorio a risca: os dois
+return v_bool(0) do salvar() viram die_fmt com a causa, igual a carregar(). Quem ja envolvia
+em tentar/erro (gerenciador) captura normalmente; os demais passam a parar com a causa visivel
+em vez de perder o dado em silencio. Nenhum app foi editado por esta frente.
+
+Nota extra: linguagem-propria/motor.propria:852-853 e o motor em Propria repassando a chamada
+para o motor hospedeiro (retorne salvar(args[0], args[1])) - nao e chamador de app; com a 9.18,
+uma falha ali propaga como erro, o que e o comportamento novo esperado.

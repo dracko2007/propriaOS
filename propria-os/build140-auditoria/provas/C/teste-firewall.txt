@@ -1,0 +1,12 @@
+=== caso 1: propria.nft INVALIDO (nft -c falha)
+Propria OS: AVISO - propria.nft invalido, tabela vigente mantida
+--- chamadas nft registradas:
+nft -c -f /etc/nftables/propria.nft
+RESULTADO: OK (delete NAO chamado; tabela vigente mantida)
+=== caso 2: propria.nft VALIDO (nft -c ok)
+Propria OS: firewall aplicado (regras atuais, via local.d)
+--- chamadas nft registradas:
+nft -c -f /etc/nftables/propria.nft
+nft delete table inet propria
+nft -f /etc/nftables/propria.nft
+RESULTADO: OK (ordem: -c, delete, -f)

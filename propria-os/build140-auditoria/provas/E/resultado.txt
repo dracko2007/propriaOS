@@ -1,0 +1,93 @@
+=== PROVA 1: grep -c tentar nos 8 apps do item 2.21 (antes: 0 em todos) ===
+arquivos.propria: tentar = 1  erro{ } = 0  mensagem_erro = 1
+vpn.propria: tentar = 5  erro{ } = 0  mensagem_erro = 5
+compartilhar.propria: tentar = 2  erro{ } = 0  mensagem_erro = 2
+torrent.propria: tentar = 1  erro{ } = 0  mensagem_erro = 1
+cliente_torrent.propria: tentar = 1  erro{ } = 0  mensagem_erro = 1
+cadeia.propria: tentar = 1  erro{ } = 0  mensagem_erro = 1
+calculadora.propria: tentar = 6  erro{ } = 0  mensagem_erro = 6
+desligar.propria: tentar = 1  erro{ } = 0  mensagem_erro = 1
+
+=== PROVA 2: nome global de sessao sem sufixo (esperado: ZERO) ===
+desktop_sessao.propria: ocorrencias com sufixo (-<uid>/$(id -u)/marca_sessao_fim): 5
+xinitrc: ocorrencias com sufixo (-<uid>/$(id -u)/marca_sessao_fim): 1
+energia.sh: ocorrencias com sufixo (-<uid>/$(id -u)/marca_sessao_fim): 4
+app-vigia.sh: ocorrencias com sufixo (-<uid>/$(id -u)/marca_sessao_fim): 3
+desligar.propria: ocorrencias com sufixo (-<uid>/$(id -u)/marca_sessao_fim): 2
+desktop_sessao.propria: usos de marca_sessao_fim = 7
+TOTAL de ocorrencias do nome global sem sufixo: 0
+
+=== PROVA 3: slots +N (leitura automatizada do trecho real + simulacao) ===
+ramo do slot 4 com guarda de excedentes presente: True
+calculo de excedentes no trecho real: "+" + texto(tamanho(js) - 4)
+simulacao com 3 janelas: slots = ['Janela 1', 'Janela 2', 'Janela 3', '']
+simulacao com 4 janelas: slots = ['Janela 1', 'Janela 2', 'Janela 3', 'Janela 4']
+simulacao com 5 janelas: slots = ['Janela 1', 'Janela 2', 'Janela 3', '+1']
+simulacao com 6 janelas: slots = ['Janela 1', 'Janela 2', 'Janela 3', '+2']
+simulacao com 9 janelas: slots = ['Janela 1', 'Janela 2', 'Janela 3', '+5']
+simulacao OK: 6 janelas -> slot 4 = '+2'; 4 ou menos -> comportamento antigo
+LIMITE: a simulacao roda a logica transcrita do trecho; o trecho real foi
+conferido por leitura automatizada acima (guarda + calculo presentes).
+O desktop grafico em si nao foi executado: exige X e o motor grafico 9.17,
+e o binario estatico disponivel nesta VM e o motor de console (sem GUI).
+
+=== PROVA 4: vpn.propria (3.1) ===
+install.*-m.*600.*vpn-copia: ['install", "-m", "600", "/dev/null", "/opt/propria/dados/.config/vpn-copia']
+install.*-m.*600.*tailscale-login: ['install", "-m", "600", "/dev/null", "/opt/propria/dados/.config/tailscale-login']
+rm -f /opt/propria/dados/.config/vpn-copia\.txt: ['rm -f /opt/propria/dados/.config/vpn-copia.txt']
+ordem no codigo: install 0600 (pos 2785) < salvar (pos 2810) < rm apos o ajudante (pos 3159): True
+
+=== PROVA 5: balanceamento estrutural dos .propria editados ===
+desktop_sessao.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+central.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+arquivos.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+vpn.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+compartilhar.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+torrent.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+cliente_torrent.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+cadeia.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+calculadora.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+desligar.propria: chaves/parens/colchetes liquidos = {'{': 0, '(': 0, '[': 0} -> OK
+
+=== PROVA 6: execucao real com o motor estatico de console ===
+(binario: ~/workspace/linguagem-propria/motor-c/propria-c-static; apps de
+console rodam de verdade; os de GUI param em 'funcao nao definida: janela/
+tema', que e erro de RUNTIME do binario sem GUI, nao de sintaxe: a
+interpretacao atravessou todas as definicoes editadas antes disso.)
+--- torrent: rc=0
+    Meta de ratio: 2
+    Ratio atual: 1.6
+    Continuar semeando 24/7
+    Faltam GB ate a meta: 20
+--- cadeia: rc=0
+    Elos carregados: 0
+    Corrente INTEGRA: nenhum lancamento foi adulterado.
+--- cliente_torrent: rc=0
+    qBittorrent: http://localhost:8080
+    Meta de ratio: 2
+    Erro: linha 88: nao consegui conectar ao site
+--- cadeia (cria exemplo; este binario antigo nao tem sha256, o erro cai no tentar/erro e o app sai rc=0): rc=0
+    Criando a corrente de exemplo...
+    Erro: linha 25: funcao nao definida: sha256
+
+=== PROVA 7: Executar (4.2), som (4.4) e Central (4.5) por leitura ===
+desktop: abrir_executar presente: True; campo do dialogo: True
+desktop: lancamento em background: True
+desktop: item do menu aponta para 'executar': True; Terminal segue item proprio: True
+desktop: som sem hardware: aviso presente: True; area_clique do som dentro do ramo com som: 2
+central: frase de acao primeiro: True; log apontado: True; texto antigo (rede/repos?) restante: False
+
+=== PROVA 8: sintaxe sh dos scripts editados ===
+energia.sh: sh -n rc=0
+app-vigia.sh: sh -n rc=0
+xinitrc: sh -n rc=0
+
+=== Correcao da contagem erro { } da PROVA 1 (regex do script saiu escapado; contagem direta por grep) ===
+arquivos.propria: erro { = 1
+vpn.propria: erro { = 5
+compartilhar.propria: erro { = 2
+torrent.propria: erro { = 1
+cliente_torrent.propria: erro { = 1
+cadeia.propria: erro { = 1
+calculadora.propria: erro { = 6
+desligar.propria: erro { = 1

@@ -1,0 +1,73 @@
+FRENTE D (motor C + docs) - build140 - resultado das provas
+Data: 2026-12-13 (JST). Motor: 9.17 -> 9.18.
+
+== COMPILACAO ==
+Comando (mesmas flags do compilar.sh, saida em /tmp para nao sujar o componente):
+  gcc -O2 -std=gnu11 -Wall $(pkg-config --cflags xft fontconfig freetype2) \
+      -o /tmp/propria-c-918 propria.c \
+      -lm -lssl -lcrypto -lX11 -lXft -lXrender -lXext -lfontconfig -lpng -ljpeg
+Resultado: exit 0, NENHUM warning. X11/OpenSSL/libpng/libjpeg presentes nesta VM.
+  /tmp/propria-c-918 --versao  ->  Propria 9.18 (motor nativo em C)
+
+== SMOKE DO CONTRATO NOVO (binario 9.18, /tmp/smoke918) ==
+t1: erros_x() sem tela -> 0; salvar("dados/nota.txt") -> verdadeiro; carregar devolve o texto;
+    salvar("../fora.txt") dentro de tentar/erro -> capturado:
+    "linha 6: salvar(): caminho fora da pasta permitida: ../fora.txt"
+t2: salvar com fopen falho (componente de caminho e arquivo comum) dentro de tentar/erro ->
+    capturado: "salvar(): nao consegui abrir o arquivo para escrita: /tmp/smoke918/bloqueio/f.txt"
+t3: salvar fora da base SEM tentar/erro -> exit 1 com a causa no stderr.
+
+== SUITES EXISTENTES ==
+1) python3 ~/workspace/linguagem-propria/testar.py (interpretador Python intacto):
+   12/12 testes passaram (ola, pergunta, arquivos, erros, escopo, modulos, texto_listas,
+   loja, torrent, loja_persistente, loja_v16, sha256). Sem regressao.
+2) Mesma suite com o motor C 9.18 (replica do --motor=c do testar.py numa copia limpa da
+   arvore, com o binario 9.18 glibc no lugar do motor-c/propria-c da copia):
+   12/12 testes passaram (motor C 9.18).
+3) testar-compilado.py: 12/12 testes passaram (compilado, host/glibc). exit 0.
+4) testar-ponte.py: NAO roda nesta VM com o binario oficial da pasta, porque
+   linguagem-propria/motor-c/propria-c e ELF ligado a musl (/lib/ld-musl-x86_64.so.1)
+   e esta VM e glibc: FileNotFoundError do loader, preexistente e sem relacao com a rodada.
+   Rodados os 4 casos da ponte (testes/ponte/*.propria contra testes/esperados-ponte/)
+   com o binario 9.18 glibc, no mesmo desenho da suite: 4/4 passaram
+   (ponte_formatos, ponte_arquivos, ponte_erros, ponte_netlink).
+
+== GREP DE PROVA (fonte 9.18, comp-motor/propria.c) ==
+- GUI_MAX_ITENS: #define GUI_MAX_ITENS 10000 (linha 1527) e guarda com die em
+  gui_lista_add (linha 2275), que agora recebe a linha dos dois chamadores
+  (lista e adicionar_item).
+- erros_x registrado: bloco strcmp(nome, "erros_x") em chamar() (linha 3968),
+  devolvendo gui_erros_x; despejo no stderr ao fim do gui_laco (linha 2875)
+  quando a contagem e > 0.
+- salvar: NENHUM "return v_bool(0)" restante no bloco salvar (grep = 0);
+  os dois casos viraram die_fmt com a causa; sucesso segue return v_bool(1).
+- cartao (2.14): linhas 4495-4496 com valor_decref apos gui_cor, padrao do rotulo_cor.
+- temporizador (2.15): valor_decref do callback anterior (linha 4463) e
+  gui_destruir libera o callback dos timers cancelados (linha 2423, com NULL).
+- ativar_janela (2.18): if (!XSendEvent(...)) return v_bool(0); (linha 4146).
+- guarda 5.6: "Aviso: callback nao disparado: pilha de tratadores cheia (limite de 128)"
+  (linha 2774).
+- env_cb (5.5): nenhum uso restante; so mencoes em comentarios que documentam a remocao.
+
+== SINCRONIZACAO 5.1 ==
+md5(comp-motor/propria.c) == md5(linguagem-propria/motor-c/propria.c)
+  = 741c50a87243ae5cec723587d9dccaa4
+propria-9.14.c.bak intacto (md5 5ec48092c082d5adb651e883a6490530, 210305 bytes).
+O binario linguagem-propria/motor-c/propria-c (musl, 9.14) NAO foi substituido:
+a tarefa pedia a sincronizacao do FONTE; trocar o binario oficial e passo da
+rodada de publicacao/empacotamento, nao desta frente.
+
+== CONTAGEM DE BUILTINS (folha de referencia do Manual) ==
+Contados no fonte 9.18 (strcmp(nome, ...) em chamar()): 83 distintos
+(82 do 9.17 + erros_x). Grupos: 37 nucleo, 10 ponte com o kernel, 36 GUI.
+
+== MANUAL E PDF (4.6) ==
+Manual-Propria.md atualizado para 9.18 (capa, tabela de motores, secao 5,
+contrato novo do salvar, secao 5.9 grafica refeita com primitivas 9.14+,
+contencao 9.17, novidades 9.18, folha de referencia com 83 funcoes,
+apendices A e B). GUI.md: so cabecalho de cobertura atualizado.
+Manual-Propria.pdf REGENERADO do .md novo: python-markdown -> HTML ->
+WeasyPrint 70.0 (venv temporario; pandoc/wkhtmltopdf ausentes na VM e o
+Chromium headless e barrado pela politica da plataforma).
+pdfinfo: Producer WeasyPrint 70.0, 127411 bytes; pdftotext confirma
+"cobre a linguagem até o motor 9.18" e "83 funções embutidas".

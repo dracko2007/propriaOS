@@ -1,0 +1,56 @@
+=== prova_empacotador.py ===
+(b) reprodutibilidade OK: sha256 identico nas 2 rodadas: 8e348f8d7c0763ab02bbafb5575c6d3bbce32a37bcd4815de25669e71dea84d8
+    gzip header mtime = 0 OK
+(a) normalizacao OK: 4 membros, uid=gid=0, uname=gname=root, mtime=0; novo inserido apos o irmao
+    guarda pos-reconstrucao OK (sha/modo fora da tabela = base)
+(c) recusa OK sobre final ja publicado: RECUSA: /tmp/prova-f-empacotador/v32.5/manifesto.json ja existe (v32.5 ja montada/publicada); nada foi tocado.
+    caminho feliz OK: tmp criado e renomeado no fim
+PROVA EMPACOTADOR: TODAS PASSARAM
+rc=0
+
+=== empacotar-v32.5.py --check ===
+base v32 ok: manifesto sha256 e2ad06fad8824a766d339f0606daeae2475c750f136b23007cdf08ba038abee8
+PLANO v32.5 (anterior = sha256 do manifesto v32):
+ motor: 9.17 -> 9.18 (base motor-9.17.tar.gz)
+   MOD  ./versao.txt <- comp-motor/versao.txt (modo 0o640)
+ shell: 9.5.12 -> 9.5.13 (base shell-9.5.12.tar.gz)
+   MOD  ./versao.txt <- comp-shell/versao.txt (modo 0o660)
+ apps: 9.3.34 -> 9.3.35 (base apps-9.3.34.tar.gz)
+   MOD  ./versao.txt <- comp-apps/versao.txt (modo 0o640)
+ desktop: 9.4.29 -> 9.4.30 (base desktop-9.4.29.tar.gz)
+   MOD  ./versao.txt <- comp-desktop/versao.txt (modo 0o640)
+ servicos: 9.4.33 -> 9.4.34 (base servicos-9.4.33.tar.gz)
+   MOD  ./versao.txt <- comp-servicos/versao.txt (modo 0o640)
+ walk-link: manifesto-32.json/.sig byte-exatos da v32
+ staging: /home/hatch/workspace/propria-os/github-ota/v32.5.tmp -> renomeia para /home/hatch/workspace/propria-os/github-ota/v32.5 no fim
+ publicado hoje: False
+ normalizacao 5.7: uid=gid=0, uname=gname=root em todos
+ reprodutibilidade 5.8: gzip mtime=0, membros mtime=0
+--check: nada foi escrito.
+rc=0
+
+=== sh -n build_iso.sh ===
+sh -n OK
+dash -n OK
+
+=== build_iso.sh --dry-run (principal) ===
+# edicao=principal PROPRIA_RAIZ=/home/hatch/workspace/propria-os/build140-auditoria/.. XORRISO=/home/hatch/workspace/propria-os/build140-auditoria/../../tools/xorriso
+# ALPINE_ISO=/home/hatch/workspace/propria-os/build140-auditoria/../alpine-standard-3.21.9-x86_64.iso ISOTREE=/home/hatch/workspace/propria-os/build140-auditoria/../build-da-rodada/scratch/isotree ROTULO=alpine-std 3.21.9 x86_64
++ cp /tmp/apkovl-teste.tar.gz /home/hatch/workspace/propria-os/build140-auditoria/../build-da-rodada/scratch/isotree/propriaos.apkovl.tar.gz
++ /home/hatch/workspace/propria-os/build140-auditoria/../../tools/xorriso -as mkisofs -V alpine-std 3.21.9 x86_64 -o /tmp/propria.iso -isohybrid-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:/home/hatch/workspace/propria-os/build140-auditoria/../alpine-standard-3.21.9-x86_64.iso -partition_cyl_align on -partition_offset 0 -partition_hd_cyl 64 -partition_sec_hd 32 --mbr-force-bootable -iso_mbr_part_type 0x00 -c /boot/syslinux/boot.cat -b /boot/syslinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table -isohybrid-gpt-basdat -eltorito-alt-boot -e /boot/grub/efi.img -no-emul-boot -boot-load-size 2880 /home/hatch/workspace/propria-os/build140-auditoria/../build-da-rodada/scratch/isotree
++ rm -f /home/hatch/workspace/propria-os/build140-auditoria/../build-da-rodada/scratch/isotree/propriaos.apkovl.tar.gz
++ ls -l /tmp/propria.iso
+rc=0
+
+=== build_iso.sh --dry-run (terminal, env) ===
+# edicao=terminal PROPRIA_RAIZ=/caminho/relativo/propria-os XORRISO=/caminho/relativo/tools/xorriso
+# ALPINE_ISO=/caminho/relativo/propria-os/alpine-standard-3.21.9-x86_64.iso ISOTREE=/caminho/relativo/propria-os/build137-terminal/scratch/isotree ROTULO=alpine-std 3.21.9 x86_64
++ cp apkovl.tar.gz /caminho/relativo/propria-os/build137-terminal/scratch/isotree/propriaos.apkovl.tar.gz
++ /caminho/relativo/tools/xorriso -as mkisofs -V alpine-std 3.21.9 x86_64 -o saida.iso -isohybrid-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:/caminho/relativo/propria-os/alpine-standard-3.21.9-x86_64.iso -partition_cyl_align on -partition_offset 0 -partition_hd_cyl 64 -partition_sec_hd 32 --mbr-force-bootable -iso_mbr_part_type 0x00 -c /boot/syslinux/boot.cat -b /boot/syslinux/isolinux.bin -no-emul-boot -boot-load-size 4 -boot-info-table -isohybrid-gpt-basdat -eltorito-alt-boot -e /boot/grub/efi.img -no-emul-boot -boot-load-size 2880 /caminho/relativo/propria-os/build137-terminal/scratch/isotree
++ rm -f /caminho/relativo/propria-os/build137-terminal/scratch/isotree/propriaos.apkovl.tar.gz
++ ls -l saida.iso
+rc=0
+
+=== estado github-ota (v32 intocado, sem v32.5) ===
+v32
+e2ad06fad8824a766d339f0606daeae2475c750f136b23007cdf08ba038abee8  /home/hatch/workspace/propria-os/github-ota/v32/manifesto.json

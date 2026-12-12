@@ -1,0 +1,64 @@
+== sh -n ==
+OK sh -n comp-servicos/etc/local.d/00-dados.start
+OK sh -n comp-servicos/etc/local.d/03-expandir.start
+OK sh -n comp-servicos/etc/local.d/04-rede.start
+OK sh -n comp-servicos/etc/local.d/05-usuarios.start
+OK sh -n comp-servicos/etc/local.d/10-firewall.start
+OK sh -n comp-servicos/etc/local.d/15-dns.start
+OK sh -n comp-servicos/etc/local.d/20-torrent.start
+OK sh -n comp-servicos/etc/local.d/30-ftp.start
+OK sh -n comp-servicos/etc/local.d/40-midia.start
+OK sh -n comp-servicos/etc/local.d/50-webui.start
+OK sh -n comp-servicos/etc/local.d/60-samba.start
+OK sh -n comp-servicos/etc/local.d/70-vpn.start
+OK sh -n comp-servicos/etc/local.d/80-ssh.start
+OK sh -n comp-servicos/etc/local.d/90-desktop.start
+OK sh -n comp-servicos/etc/local.d/95-backup.start
+OK sh -n comp-servicos/etc/local.d/96-eventos.start
+OK sh -n comp-servicos/etc/local.d/97-publicar.start
+OK sh -n comp-servicos/etc/local.d/98-server.start
+OK sh -n comp-servicos/etc/local.d/99-ia.start
+OK sh -n comp-servicos/etc/local.d/05-usuarios.stop
+OK sh -n comp-servicos/etc/local.d/20-torrent.stop
+OK sh -n comp-servicos/etc/local.d/40-midia.stop
+OK sh -n comp-servicos/etc/local.d/50-webui.stop
+OK sh -n comp-servicos/etc/local.d/70-vpn.stop
+OK sh -n comp-servicos/etc/udhcpc/post-bound
+OK sh -n comp-shell/opt/propria/sistema/rede.sh
+OK sh -n comp-servicos/opt/propria/sistema/tarefas.sh
+OK sh -n comp-servicos/opt/propria/sistema/app-vigia.sh
+OK sh -n comp-servicos/usr/share/udhcpc/default.script
+falha=0
+== varredura final sh -n (arquivos alterados/criados) ==
+OK comp-servicos/etc/local.d/00-dados.start
+OK comp-servicos/etc/local.d/04-rede.start
+OK comp-servicos/etc/local.d/05-usuarios.start
+OK comp-servicos/etc/local.d/10-firewall.start
+OK comp-servicos/etc/local.d/20-torrent.start
+OK comp-servicos/etc/local.d/20-torrent.stop
+OK comp-servicos/etc/local.d/30-ftp.start
+OK comp-servicos/etc/local.d/40-midia.start
+OK comp-servicos/etc/local.d/40-midia.stop
+OK comp-servicos/etc/local.d/50-webui.start
+OK comp-servicos/etc/local.d/50-webui.stop
+OK comp-servicos/etc/local.d/60-samba.start
+OK comp-servicos/etc/local.d/70-vpn.start
+OK comp-servicos/etc/local.d/70-vpn.stop
+OK comp-servicos/etc/local.d/80-ssh.start
+OK comp-servicos/etc/local.d/90-desktop.start
+OK comp-servicos/etc/udhcpc/post-bound
+OK comp-servicos/usr/share/udhcpc/default.script
+OK comp-shell/opt/propria/sistema/rede.sh
+OK comp-servicos/opt/propria/sistema/tarefas.sh
+OK comp-servicos/opt/propria/sistema/app-vigia.sh
+== 8084 na propria.nft ==
+0
+0 ocorrencias
+
+== resumo das provas ==
+- sh -n: OK em todos os *.start/*.stop, rede.sh, tarefas.sh, app-vigia.sh, default.script e post-bound.
+- rede.sh (teste-rede.txt): salvar-arquivo gravou 4 redes (REDESOK:4, exit 0), rede.conf modo 600, listar releu as 4 na ordem com tem_senha 1/1/0/1, arquivo ausente sai 1, aplicar com wpa falso tentou RedeUm (falhou) e depois RedeDois (conectou), estado wifi|RedeDois|192.168.1.50, diretorio /tmp/rede-<uid> modo 700 e rede-wpa.conf 600, listar sem rede.conf imprime NENHUMA.
+- firewall (teste-firewall.txt): com nft falso falhando no -c, o delete NAO foi chamado e a tabela vigente foi mantida; com -c ok, a ordem foi -c, delete, -f. (O nft real nao roda nesta sandbox: "Unable to initialize Netlink socket: Operation not permitted" - validacao de sintaxe real do propria.nft fica para o aceite.)
+- post-bound (teste-postbound.txt): reaplicou 1.1.1.1 e 8.8.8.8 num resolv.conf so com o DNS do DHCP, idempotente na segunda execucao.
+- ia.py (provas-grep.txt): py_compile OK, --host 127.0.0.1, IA_URL padrao http://127.0.0.1:8084 (cliente interno e loopback), 8084 ausente da propria.nft.
+- default.script (provas-grep.txt): renew usa grep -q ... "$RESOLV_CONF" nas duas linhas.
