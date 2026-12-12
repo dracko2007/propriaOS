@@ -1,0 +1,32 @@
+#!/bin/sh
+# Propria OS (Etapa 6): verificador do backup automatico.
+# Lanca um laco leve em background: roda o ciclo de backup na
+# subida e depois a cada hora; o ciclo so copia quando o prazo
+# (dados/.config/backup.conf) venceu e ha disco PROPRIA_BACKUP.
+# Estado em dados/.sistema/backup-estado.txt, log em backup.log.
+#
+# NOTA (correcao build97, servicos 9.2.2): na imagem 9.1 este
+# starter NAO entra na fila do boot (o servico 'local' do OpenRC
+# expande a lista *.start UMA vez, com os arquivos da imagem,
+# antes do sombreamento de componentes - starter novo nunca e
+# chamado; provado nas Etapas 6/7). NESTA base, quem lanca o laco
+# e o 40-midia.start deste componente (starter da imagem,
+# substituido). Este arquivo fica como documentacao e ponto
+# oficial do laco para imagens futuras; a guarda por /proc
+# (acrescentada nesta correcao) impede laco duplicado quando os
+# dois caminhos existirem. A invocacao manual nao muda:
+# 'python3 /opt/propria/sistema/backup.py ciclo [--forcar]'.
+#
+# build107/M4 (auditoria externa): FORMALIZADO no servicos
+# 9.4.3 - este e o starter OFICIAL desta funcao. O cozimento
+# da ISO 9.1.3 deve embarcar este arquivo em /etc/local.d da
+# imagem, onde o servico 'local' do OpenRC o enumera no boot
+# (na 9.1.2 ele so existia no componente e nunca era chamado;
+# quem rodava a funcao eram os ganchos em 40-midia.start e
+# 10-firewall.start). Os ganchos podem ficar: as guardas por
+# /proc/idempotencia impedem execucao duplicada.
+[ -f /opt/propria/sistema/backup.py ] || exit 0
+if ! grep -qs 'backup.py ciclo' /proc/[0-9]*/cmdline 2>/dev/null; then
+  nohup /bin/sh -c 'while true; do python3 /opt/propria/sistema/backup.py ciclo >> /opt/propria/dados/.sistema/backup-loop.log 2>&1; sleep 3600; done' >/dev/null 2>&1 &
+  echo "backup automatico: verificador iniciado (ciclo de 1h)"
+fi

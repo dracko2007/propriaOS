@@ -1,0 +1,16 @@
+#!/bin/sh
+# Propria OS (build140, auditoria 2.11): reaplica os DNS de
+# reserva do 15-dns.start depois de cada bound/renew do udhcpc.
+#
+# O default.script executa /etc/udhcpc/post-$1 ao fim de bound e
+# renew (linhas 161-163 do default.script). Sem este gancho, o
+# resolvconf do udhcpc reescrevia o /etc/resolv.conf so com os
+# DNS do DHCP e apagava os resolvedores de reserva (1.1.1.1 e
+# 8.8.8.8) que o 15-dns.start acrescenta no boot - no Wi-Fi, que
+# conecta DEPOIS do boot, a perda era certa. O 15-dns continua
+# valendo para o cabo (DHCP antes do local); este gancho cobre
+# qualquer DHCP posterior.
+RESOLV=/etc/resolv.conf
+[ -f "$RESOLV" ] || : > "$RESOLV"
+grep -q "^nameserver 1\.1\.1\.1" "$RESOLV" || echo "nameserver 1.1.1.1" >> "$RESOLV"
+grep -q "^nameserver 8\.8\.8\.8" "$RESOLV" || echo "nameserver 8.8.8.8" >> "$RESOLV"
