@@ -1,0 +1,179 @@
+# Arquivos - navegador de pastas a partir de dados/ (motor v9.x).
+#
+# Lista a pasta atual (pastas primeiro, marcadas com [pasta]);
+# clicar numa pasta entra nela, o item ".." volta. Clicar num
+# arquivo abre o visualizador simples cabivel:
+#   .png/.jpg/.jpeg  -> janela com imagem()
+#   .txt/.md/.log/.propria/.json/.conf -> janela com as primeiras
+#      22 linhas em rotulos (linhas cortadas em 92 caracteres)
+#   o resto (ex.: .mp4) -> janela avisando "sem visualizacao"
+# Nao ha edicao nem exclusao nesta versao - e so navegacao/leitura.
+# A navegacao nunca sai de dados/: comeca em "dados" e o ".." some
+# na raiz. A janela e recriada a cada navegacao (fechar + mostrar
+# de novo), o mesmo truque simples dos outros apps da casa.
+
+funcao cortar(s, n) {
+    seja r = ""
+    seja i = 0
+    para c em s {
+        se i < n {
+            r = r + c
+        }
+        i = i + 1
+    }
+    retorne r
+}
+
+funcao eh_imagem(nome) {
+    seja n = minusculas(nome)
+    retorne termina_com(n, ".png") ou termina_com(n, ".jpg") ou termina_com(n, ".jpeg")
+}
+
+funcao eh_texto(nome) {
+    seja n = minusculas(nome)
+    retorne termina_com(n, ".txt") ou termina_com(n, ".md") ou termina_com(n, ".log") ou termina_com(n, ".propria") ou termina_com(n, ".json") ou termina_com(n, ".conf")
+}
+
+funcao ao_fechar_ver() {
+    fechar(janela_ver)
+}
+
+funcao ver_arquivo(caminho, nome) {
+    se eh_imagem(nome) {
+        janela_ver = janela("Imagem: " + nome, 720, 560)
+        imagem(janela_ver, caminho, 10, 10, 700, 500)
+        botao(janela_ver, "Fechar", 10, 518, ao_fechar_ver)
+    } senao {
+        se eh_texto(nome) {
+            janela_ver = janela("Texto: " + nome, 760, 560)
+            seja conteudo = carregar(caminho)
+            seja ls = dividir(conteudo, "\n")
+            seja i = 0
+            enquanto i < tamanho(ls) e i < 22 {
+                rotulo(janela_ver, cortar(ls[i], 92), 12, 12 + i * 22)
+                i = i + 1
+            }
+            se tamanho(ls) > 22 {
+                rotulo(janela_ver, "... (" + texto(tamanho(ls) - 22) + " linhas a mais - visualizacao parcial)", 12, 12 + 22 * 22)
+            }
+            botao(janela_ver, "Fechar", 10, 518, ao_fechar_ver)
+        } senao {
+            janela_ver = janela("Arquivo: " + nome, 460, 160)
+            rotulo(janela_ver, "Sem visualizacao para este tipo de arquivo", 20, 30)
+            rotulo(janela_ver, "nesta versao do app Arquivos.", 20, 54)
+            botao(janela_ver, "Fechar", 20, 100, ao_fechar_ver)
+        }
+    }
+}
+
+funcao pasta_mae(p) {
+    seja partes = dividir(p, "/")
+    seja r = ""
+    seja i = 0
+    enquanto i < tamanho(partes) - 1 {
+        se r != "" {
+            r = r + "/"
+        }
+        r = r + partes[i]
+        i = i + 1
+    }
+    retorne r
+}
+
+funcao ao_escolher(item) {
+  tentar {
+    seja i = 0
+    enquanto i < tamanho(exibidos) {
+        se exibidos[i] == item {
+            se item == ".." {
+                pasta_atual = pasta_mae(pasta_atual)
+                recriar = verdadeiro
+                fechar(tela)
+            } senao {
+                se eh_pasta[i] {
+                    pasta_atual = pasta_atual + "/" + nomes[i]
+                    recriar = verdadeiro
+                    fechar(tela)
+                } senao {
+                    ver_arquivo(pasta_atual + "/" + nomes[i], nomes[i])
+                }
+            }
+        }
+        i = i + 1
+    }
+  } erro {
+    # build140 (auditoria 2.21): erro visivel no proprio
+    # app, no rotulo de estado ao pe da janela.
+    se rot_estado != 0 {
+        mudar_texto(rot_estado, "Erro: " + mensagem_erro)
+    }
+  }
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao montar() {
+    exibidos = []
+    nomes = []
+    eh_pasta = []
+    se pasta_atual != "dados" {
+        adicionar(exibidos, "..")
+        adicionar(nomes, "..")
+        adicionar(eh_pasta, falso)
+    }
+    seja saida = executar_cmd(["ls", "-1p", pasta_atual])
+    seja pastas = []
+    seja arquivos = []
+    para bruto em dividir(saida, "\n") {
+        seja n = aparar(bruto)
+        se n != "" {
+            se termina_com(n, "/") {
+                adicionar(pastas, cortar(n, tamanho(n) - 1))
+            } senao {
+                adicionar(arquivos, n)
+            }
+        }
+    }
+    para n em pastas {
+        adicionar(exibidos, "[pasta] " + n)
+        adicionar(nomes, n)
+        adicionar(eh_pasta, verdadeiro)
+    }
+    para n em arquivos {
+        adicionar(exibidos, n)
+        adicionar(nomes, n)
+        adicionar(eh_pasta, falso)
+    }
+    tela = janela("Arquivos", 720, 540)
+    rotulo(tela, "Pasta: " + pasta_atual, 16, 12)
+    lista(tela, exibidos, 16, 40, 688, 430, ao_escolher)
+    botao(tela, "Fechar", 16, 492, ao_fechar)
+    rot_estado = rotulo(tela, "", 130, 496)
+}
+
+seja pasta_atual = "dados"
+seja exibidos = []
+seja nomes = []
+seja eh_pasta = []
+seja janela_ver = 0
+seja rot_estado = 0
+seja tela = 0
+seja sair = falso
+# build119 (apps 9.3.11): o MESMO bug do reabrir da Central
+# morava aqui (laco identico): fechar pelo X da decoracao
+# remontava a janela em vez de encerrar. Quem fecha para
+# NAVEGAR (ao_escolher) marca recriar; mostrar() voltando sem
+# a marca = o usuario fechou a janela: encerra.
+seja recriar = falso
+enquanto nao sair {
+    montar()
+    mostrar(tela)
+    se nao recriar {
+        sair = verdadeiro
+    }
+    recriar = falso
+}
+mostre "arquivos encerrado"

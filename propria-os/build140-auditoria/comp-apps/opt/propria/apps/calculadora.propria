@@ -1,0 +1,172 @@
+# Calculadora - estilo Windows XP (porte do pacote XP Luna
+# do dono, build129/apps 9.3.24, sobre a arvore atual).
+# Botoes com cor propria (botao_cor do motor 9.14) e visor
+# em caixa arredondada: o visual XP sem sair do motor atual.
+seja jan = 0
+seja visor = 0
+seja atual = ""
+seja anterior = ""
+seja pendente = ""
+seja novo_num = verdadeiro
+
+funcao mostrar_conta() {
+    se atual == "" {
+        mudar_texto(visor, "0")
+    } senao {
+        mudar_texto(visor, atual)
+    }
+}
+
+funcao aplicar_op() {
+  tentar {
+    se pendente == "" ou anterior == "" ou atual == "" {
+        retorne 0
+    }
+    seja a = numero(anterior)
+    seja b = numero(atual)
+    seja r = 0
+    se pendente == "+" { r = a + b }
+    se pendente == "-" { r = a - b }
+    se pendente == "*" { r = a * b }
+    se pendente == "/" {
+        se b == 0 {
+            mudar_texto(visor, "Erro: div/0")
+            atual = ""
+            anterior = ""
+            pendente = ""
+            novo_num = verdadeiro
+            retorne 0
+        }
+        r = a / b
+    }
+    atual = texto(r)
+    anterior = ""
+    pendente = ""
+    novo_num = verdadeiro
+    mostrar_conta()
+  } erro {
+    # build140 (auditoria 2.21): erro visivel no visor.
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+
+funcao digito(d) {
+  tentar {
+    se novo_num {
+        atual = ""
+        novo_num = falso
+    }
+    atual = atual + d
+    mostrar_conta()
+  } erro {
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+
+funcao b_1() { digito("1") }
+funcao b_2() { digito("2") }
+funcao b_3() { digito("3") }
+funcao b_4() { digito("4") }
+funcao b_5() { digito("5") }
+funcao b_6() { digito("6") }
+funcao b_7() { digito("7") }
+funcao b_8() { digito("8") }
+funcao b_9() { digito("9") }
+funcao b_0() { digito("0") }
+funcao b_ponto() {
+  tentar {
+    se novo_num {
+        atual = "0"
+        novo_num = falso
+    }
+    se nao contem(atual, ".") {
+        atual = atual + "."
+    }
+    mostrar_conta()
+  } erro {
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+funcao op(o) {
+  tentar {
+    # Porte build129: o pacote escrevia "se nao atual == \"\"";
+    # na gramatica do motor atual o "nao" liga mais forte que
+    # o "==" e a condicao nunca abria - forma equivalente aqui.
+    se atual != "" {
+        aplicar_op()
+    }
+    se atual != "" {
+        anterior = atual
+        pendente = o
+        novo_num = verdadeiro
+    }
+  } erro {
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+funcao b_soma() { op("+") }
+funcao b_sub() { op("-") }
+funcao b_mul() { op("*") }
+funcao b_div() { op("/") }
+funcao b_igual() {
+    aplicar_op()
+}
+funcao b_limpar() {
+  tentar {
+    atual = ""
+    anterior = ""
+    pendente = ""
+    novo_num = verdadeiro
+    mostrar_conta()
+  } erro {
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+funcao b_apagar() {
+  tentar {
+    se tamanho(atual) > 0 {
+        atual = trecho(atual, 0, tamanho(atual) - 1)
+    }
+    mostrar_conta()
+  } erro {
+    mudar_texto(visor, "Erro: " + mensagem_erro)
+  }
+}
+funcao b_fechar() {
+    fechar(jan)
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+jan = janela("Calculadora", 264, 342)
+posicao(jan, 551, 190)
+
+# build133 (apps 9.3.32): ordem da caixa_arredondada corrigida
+# p/ a documentada (raio como 6o argumento) - idem bloco de notas.
+caixa_arredondada(jan, 12, 12, 240, 46, 8, "#ffffff", "#245edb")
+visor = rotulo_cor(jan, "0", 20, 26, "#0b2a5b")
+
+botao_cor(jan, "C", 12, 70, 54, 40, "#d9534f", "#ffffff", b_limpar)
+botao_cor(jan, "<-", 72, 70, 54, 40, "#ece9d8", "#000000", b_apagar)
+botao_cor(jan, "/", 192, 70, 60, 40, "#ece9d8", "#000000", b_div)
+
+botao_cor(jan, "7", 12, 118, 54, 40, "#ffffff", "#000000", b_7)
+botao_cor(jan, "8", 72, 118, 54, 40, "#ffffff", "#000000", b_8)
+botao_cor(jan, "9", 132, 118, 54, 40, "#ffffff", "#000000", b_9)
+botao_cor(jan, "*", 192, 118, 60, 40, "#ece9d8", "#000000", b_mul)
+
+botao_cor(jan, "4", 12, 166, 54, 40, "#ffffff", "#000000", b_4)
+botao_cor(jan, "5", 72, 166, 54, 40, "#ffffff", "#000000", b_5)
+botao_cor(jan, "6", 132, 166, 54, 40, "#ffffff", "#000000", b_6)
+botao_cor(jan, "-", 192, 166, 60, 40, "#ece9d8", "#000000", b_sub)
+
+botao_cor(jan, "1", 12, 214, 54, 40, "#ffffff", "#000000", b_1)
+botao_cor(jan, "2", 72, 214, 54, 40, "#ffffff", "#000000", b_2)
+botao_cor(jan, "3", 132, 214, 54, 40, "#ffffff", "#000000", b_3)
+botao_cor(jan, "+", 192, 214, 60, 40, "#ece9d8", "#000000", b_soma)
+
+botao_cor(jan, "0", 12, 262, 114, 40, "#ffffff", "#000000", b_0)
+botao_cor(jan, ".", 132, 262, 54, 40, "#ffffff", "#000000", b_ponto)
+botao_cor(jan, "=", 192, 262, 60, 40, "#5cb85c", "#ffffff", b_igual)
+
+botao(jan, "Fechar", 12, 310, b_fechar)
+mostrar(jan)
