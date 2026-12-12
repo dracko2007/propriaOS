@@ -1,15 +1,18 @@
-# Propria — Interface gráfica (GUI v9.4)
+# Propria: Interface gráfica (GUI até o motor 9.18)
 
 Primitivas gráficas do **motor C** para escrever interfaces 100% em
 código `.propria`. O desenho é o do Python com Tk: a linguagem comanda
 (telas, menus, lógica), o motor desenha — por baixo, Xlib puro, sem
 nenhum toolkit externo.
 
-> **Divergência de versão (v9.3):** a GUI existe **só no motor C**
-> (`Propria 9.4`). Os motores em Python (VM e árvore) e o
-> `motor.propria` continuam na **v8.1** e não conhecem estas funções —
+> **Divergência de versão:** a GUI existe **só no motor C**
+> (`Propria 9.18`). Os motores em Python (VM e árvore) e o
+> `motor.propria` continuam na **v8.1** e não conhecem estas funções:
 > um programa com `janela()` rodado neles falha com "funcao nao
-> definida". A suíte `./testar` segue 11/11 em todos os motores.
+> definida". A cobertura completa e atualizada das primitivas
+> (9.14 em diante, contenção de erro em callback da 9.17 e as
+> novidades da 9.18, como `erros_x()` e o teto de 10000 itens
+> por lista) está na seção 5.9 do `Manual-Propria.md`.
 
 Histórico: **v9.0 (passo 1)** — janela, rótulo, botão, mostrar,
 fechar. **v9.1 (passo 2)** — campo de texto, lista, `mudar_texto`,
