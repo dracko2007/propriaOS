@@ -120,4 +120,22 @@ prova em provas/<frente>/resultado.txt.)
 
 ## Estado da publicacao
 
-(A preencher apos o publish: verificacao publica e fontes no GitHub.)
+- OTA PUBLICADA em 2026-12-13 na Release fixa `ota` (id
+  466430482), na ordem provada: sonda, walk-link
+  manifesto-32.json/.sig, motor/shell/apps/desktop, servicos
+  por ultimo entre os tarballs, manifesto.json/.sig por
+  ultimo. Verificacao publica sem credencial: o manifesto.json
+  servido tem sha256 e580d0c2..., byte a byte igual ao local.
+- Fontes no GitHub: 14 commits da rodada sobre a main
+  (ddf8f963 docs + lotes 1 a 10 + instalar.py, propria_os.propria
+  e ia.py individuais), 99 dos 102 arquivos. Ficam FORA por
+  limite de tamanho do conector (argumento unico de 128 KB),
+  staged em github-push/staging/ prontos para o mecanismo de
+  snapshot do agente principal: comp-desktop/.../desktop_sessao.propria
+  (128.835 B), comp-motor/propria.c (244.622 B) e
+  linguagem-propria/motor-c/propria.c (o mesmo arquivo).
+- Aceite em guest (rig): o notebook esta no Debian e o rig
+  responde, mas o aceite completo da cadeia no guest e a
+  rodada separada do RUNBOOK-140; pelo fluxo do dono, a
+  v32.5 publicada e atualizada por ele no hardware real e os
+  crashes viram log.
