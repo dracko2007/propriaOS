@@ -1,0 +1,39 @@
+=== PROVA 1: desktop - os quadradinhos dos slots Luna ===
+base build140: ocorrencias da linha do fundo: 1
+build141:      ocorrencias da linha do fundo: 0
+no laco de slots (build141): caixa_arredondada = 0 | rotulo do slot = 1 | area_clique do slot = 1
+atualizar_slots so muda texto (sem desenho de fundo): True
+diff base->build141: hunks = 1 ['@@ -3382,13 +3382,18 @@'] (um so, o dos slots)
+balanceamento desktop build141: {'{': 0, '(': 0, '[': 0}
+
+=== PROVA 2: sintaxe pelo motor (comparativo com a base) ===
+ia_conversa base:    (1, 'Erro: linha 2898: funcao nao definida: janela')
+ia_conversa build141: (1, 'Erro: linha 3047: funcao nao definida: janela')
+  -> os dois interpretam o arquivo inteiro (detectar() roda:
+     os 2 python3 do ler_* aparecem no stderr) e morrem no
+     primeiro builtin de GUI (janela, no cabecalho).
+
+=== PROVA 3: ia_conversa - greps estruturais dos caminhos ===
+ao_usar_sel: python sincrono 'usar' = False | ler_modelos() = False | fechar(jan) = False | disparar_usar = True
+disparar_usar: nohup = True | marca usar.fim = True | nome por arquivo = True | fase usando = True
+iniciar_download: IA_MODELO_BYTES no comando = True | volta modelos retorna antes do fechar = True
+excluir 1o toque: fechar(jan) = False | definir_mod_aviso = True | mudar_texto no rotulo = True | 2a parte invalida antes de reler = True
+ao_baixar_sel: aviso pre-download do mesmo registro = True antes do iniciar_download = True
+tique: ramo 'usando' vigia ARQ_USAR_FIM = True | progresso le linha 2 (nome) = True | progresso le linha 3 (total) = True
+detectar: restaura o total da linha 3 = True
+montar_modelos: rotulo 'Selecionado:' dos sugeridos = True | tique de 900 ms registrado = True | rotulo da confirmacao do Excluir = True
+montar_procurar: tique de 900 ms no ramo normal = True
+cache: ler_modelos guarda = True | ler_estado_nuvem guarda = True
+invalidacoes nos pontos de mudanca (usar-fim, download-fim,
+  importar-fim, excluir, salvar chave, apagar chave): 6
+balanceamento ia_conversa build141: {'{': 0, '(': 0, '[': 0}
+mudar_texto em botao (o motor recusaria): o app NAO chama - True
+
+=== PROVA 4: download-atual.txt com o script REAL ===
+sh -n instalar-modelo.sh: rc = 0
+com IA_MODELO_BYTES: rc = 0 | linha1 termina .tmp = True | linha2 (nome) = 'Teste (Q4)' | linha3 (total) = '1834426016'
+fim: download.fim = 'ok' | modelo na estante = True | download-atual.txt some = True
+sem IA_MODELO_BYTES: rc = 0 | linha3 vazia = ''
+
+=== PROVA 5: o parse do app (linhas 2 e 3) no motor ===
+saida do motor: ['nome=Teste (Q4)', 'total=1834426016'] rc = 0
