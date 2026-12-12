@@ -1,4 +1,4 @@
-// Propria v9.10 - motor nativo em C (interpretador de arvore).
+// Propria v9.18 - motor nativo em C (interpretador de arvore).
 // Implementa a mesma linguagem do motor Python (ESPECIFICACAO.md),
 // sem depender do Python. Memoria: contagem de referencias (v7.1);
 // limites conhecidos no ROADMAP. Primitivas graficas via Xlib, so
@@ -96,6 +96,108 @@
 // indice) restaura a selecao apos remontagens e rola ate o
 // item; a linha selecionada da lista ganha contorno de 2 px
 // na cor de destaque (#e95420) - selecionado VISIVEL.
+// v9.16 (build133, F4 pos-aceite - PLANO B do alfa, espec.
+// F4-revisao.md §4.2.3, decidido pela foto do aceite
+// consolidado f4-02): o degrau A do 9.15 (XRender/ARGB32)
+// foi REPROVADO no ambiente real - no IceWM NAO ha
+// compositor, e sem compositor nada mistura a janela ARGB
+// com o que esta atras dela: o RGB guardado do pixel
+// transparente e (0,0,0), e os cantos dos icones sairam
+// PRETOS sobre o gradiente Luna (o centro a=128 saiu azul
+// escuro = pre-multiplicado contra preto, nao contra o
+// gradiente). Sai o degrau A inteiro (visual ARGB, Picture,
+// PictOpOver) e entra o PLANO B: imagem com transparencia
+// (algum a<255 no buffer escalado) ganha janela-filha no
+// visual padrao RECORTADA por mascara XShape de 1 bit
+// (XShapeCombineMask, ShapeBounding; a>=128 dentro,
+// a<128 fora). Dentro da mascara desenha-se a cor CRUA
+// (sem mistura); fora dela a janela nao existe e aparece
+// o fundo real (o gradiente) - transparencia de verdade
+// sem compositor. Sem a extensao SHAPE no servidor, cai
+// no fallback de sempre (mistura contra gui_fundo_* +
+// XPutImage opaco). Imagem opaca (PNG sem alfa, JPEG) nao
+// muda em nada: mesmo XImage, mesmos pixels de sempre.
+// Nenhuma builtin nova (81 = 81 contra o 9.15).
+// v9.17 (build134, rodada do motor - defeitos do hardware real
+// + P1 da auditoria de 2026-12-06): (M1) FIM DO PISCAR -
+// gui_desenhar_rotulos/botao/campo/lista desenham num PIXMAP
+// (buffer duplo) e mostram o resultado pronto com UM
+// XCopyArea; area_clique sem cor_hover nao redesenha mais no
+// Enter/Leave (o estado hover continua registrado); mudar_
+// texto nao apaga mais direto na janela (o redesenho
+// bufferizado cobre o texto antigo) e mudar_progresso
+// redesenha pela via bufferizada. (M2) CURSOR DE MAO
+// (XC_hand2) em botao/botao_cor, lista, imagem clicavel e
+// area_clique, e cursor de texto (XC_xterm) no campo -
+// criados uma vez no gui_abrir e aplicados na criacao de
+// cada elemento. (M3) builtin nova dica(elemento, texto):
+// balao de legenda que aparece apos 600 ms de mouse parado
+// sobre o elemento (tipos com janela propria: 2, 3, 4, 5 e
+// 6; no rotulo, tipo 1, a dica fica guardada mas NAO dispara
+// - sem janela propria, o pai nao segue o ponteiro).
+// (M4) CONTENCAO (auditoria, itens 1-3): os callbacks de
+// evento (clique de botao/imagem/area, selecao da lista,
+// arrastar/soltar da area e o Enter do campo) passam pela
+// rede gui_chamar_seguro - erro no callback vira aviso no
+// stderr e NAO mata o app (a rede do temporizador ja
+// existia); a pilha de tratadores (128) ganha trava nos
+// DOIS pontos que empilham: no tentar/erro, o estouro vira
+// o erro TRATAVEL "tentar/erro aninhado demais (limite de
+// 128)"; no temporizador, avisa no stderr e nao dispara.
+// juntar() confere a aridade e o tipo do 1o argumento (com
+// texto era SIGSEGV incapturavel). UMA builtin nova
+// (82 = 81 + dica); nenhuma assinatura muda.
+// v9.18 (build140, auditoria de 2026-12-13, itens 2.14-2.18,
+// 5.5 e 5.6): cartao() decrefa as strings de cor de fmt();
+// temporizador() libera o callback anterior ao sobrescrever
+// e gui_destruir() libera os callbacks dos timers que cancela;
+// lista ganha o teto GUI_MAX_ITENS (10000) com die protetor;
+// salvar() levanta erro com a causa (die_fmt), igual a
+// carregar(), em vez de devolver falso em silencio (o sucesso
+// continua devolvendo verdadeiro); builtin nova erros_x()
+// expoe a contagem de erros X ignorados, despejada no stderr
+// ao fechar a ultima janela, e ativar_janela() devolve falso
+// se o XSendEvent falhar; o campo env_cb (morto, nunca lido)
+// sai de GuiWidget e GuiTimer e o parametro morto sai de
+// chamar() - os callbacks sempre resolveram pelo defenv da
+// funcao (ver chamar()); a mensagem do guarda de tratadores
+// cheio do gui_chamar_seguro diz a causa real. UMA builtin
+// nova (83 = 82 + erros_x).
+// v9.15 (build133, Frente F4): gui_desenhar_lista() passa a
+// TRUNCAR o texto DESENHADO de cada item para caber na faixa
+// util da lista (largura menos a faixa da barra de rolagem,
+// quando ela existe, menos as margens), cortando em fronteira
+// UTF-8 e acrescentando "..." (U+2026) quando corta. Ate a
+// 9.14 a faixa util (larg_util) so era respeitada pelo
+// preenchimento da linha selecionada: o texto era desenhado
+// integral a partir de x=6, atravessava a faixa da barra (que
+// e desenhada depois, por cima dele) e era cortado a seco na
+// borda fisica da janela-filha - o "atropelo" da tela Modelos
+// no hardware real. O item GUARDADO nao muda: valor() e o
+// callback de selecao continuam recebendo o texto integral.
+// Nenhuma builtin nova, nenhum contrato novo. (O pisca da
+// tela Modelos a cada selecao NAO e do motor: o clique e o
+// selecionar_lista() redesenham so a janela-filha da lista;
+// quem fecha e remonta a janela inteira e o callback do app -
+// ver build133/frentes/F4-diagnostico.md.)
+// v9.15 (build133, F4 fechamento - alfa, achado da F1, espec.
+// no F4-revisao.md §4.2; o 9.15 nunca saiu desta casa, por
+// isso o alfa entra no MESMO 9.15, sem virar 9.16): o PNG
+// deixa de ser misturado contra o fundo do tema na CARGA
+// (gui_png_decod devolve RGBA reto, 4 bytes/px; JPEG idem
+// com a=255). A escala carrega o 4o byte sem pre-multiplicar
+// o buffer guardado. A apresentacao tem dois degraus: (A)
+// XRender/ARGB32 - janela-filha em visual de 32 bits com
+// fundo transparente, Picture da imagem escalada com pixels
+// pre-multiplicados (PictStandardARGB32) e PictOpOver, o
+// servidor compoe contra o que esta de fato atras (o
+// gradiente Luna); (B) sem visual de 32 bits, o caminho de
+// hoje intacto (mistura contra gui_fundo_* na escala +
+// XPutImage opaco). Icone opaco e JPEG saem bit a bit
+// iguais aos de hoje (over com a=255 e identidade). O
+// degrau de mascara XShape (plano B do §4.2) NAO entra
+// nesta rodada: so e decidido se a foto do guest reprovar
+// o degrau A. Nenhuma builtin nova (81 = 81 contra o 9.14).
 // v9.14 (build129, rodada Luna): o visual XP Luna do pacote do
 // dono PORTADO para cima desta linha (regra Fluent: nunca uma
 // linha paralela). Entram rotulo_cor()/botao_cor() (cores por
@@ -144,7 +246,9 @@ struct ponte_nl_addr { unsigned short familia; unsigned short reserva; unsigned 
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <X11/cursorfont.h>
 #include <X11/Xft/Xft.h>
+#include <X11/extensions/shape.h>
 
 #include <png.h>
 #include <jpeglib.h>
@@ -1279,7 +1383,7 @@ static char *rodar_comando(const char *cmd, int linha) {
 // retornos de chamada sao o NOME da funcao: texto ("minha_funcao") ou
 // o identificador puro (minha_funcao), que o avaliador converte para
 // texto na chamada.
-static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linha);
+static Valor chamar(const char *nome, Valor *args, int nargs, int linha);
 
 #define GUI_MAX_JANELAS 32
 #define GUI_MAX_WIDGETS 128
@@ -1290,8 +1394,21 @@ typedef struct {
     int x, y, larg, alt;   // geometria; rotulo: posicao e tamanho do texto
     char *texto;           // rotulo/botao: texto; campo: conteudo (str_alloc)
     char *callback;        // botao: clique; campo: Enter (ao_enviar); lista: selecao (str_alloc) ou NULL
-    Env *env_cb;           // ambiente capturado no registro do elemento
+    // v9.18 (5.5): o campo env_cb saiu - era gravado no registro
+    // e NUNCA lido: chamar() constroi o ambiente da funcao a
+    // partir do defenv dela, nao do ambiente do registro. Quem
+    // um dia quiser closures de verdade marca o defenv, nao
+    // pendura o Env corrente do registro (que morre com a
+    // funcao registradora: use-after-free latente).
     XImage *ximg;          // imagem (tipo 5): pixels ja escalados; o XImage e dono do buffer (malloc de verdade, liberado por XDestroyImage)
+    // v9.16 (alfa, plano B): img_forma=1 -> a janela-filha da
+    // imagem foi RECORTADA pela mascara XShape (a>=128) e os
+    // pixels do ximg guardam a cor CRUA; img_forma=0 -> o
+    // caminho opaco de sempre via ximg (imagem sem alfa, ou
+    // fallback com mistura quando nao ha extensao SHAPE).
+    // A forma mora no servidor (copiada na chamada) e morre
+    // com a janela: nada a liberar no gui_destruir.
+    int img_forma;
     char **itens;          // lista: textos dos itens (str_alloc cada um)
     int n_itens, cap_itens;
     int selecionado;       // lista: indice selecionado ou -1
@@ -1309,10 +1426,20 @@ typedef struct {
     int bg_r, bg_g, bg_b, bg2_r, bg2_g, bg2_b;
     int raio, hover, pressionado;
     char hex_texto[32];
+    // v9.17 (build134, M3): texto da DICA (balao de legenda)
+    // do elemento, via builtin dica(elemento, texto);
+    // str_alloc ou NULL = sem dica. Texto vazio limpa.
+    char *dica;
 } GuiWidget;
 typedef struct {
     int ativa, mostrada, fechar_pedido;
     Window xwin;
+    // v9.17 (build134, M1): o fundo REAL da janela (o pixel
+    // com que janela() a criou) e o tamanho dela - o buffer
+    // de gui_desenhar_rotulos se pre-preenche com este fundo
+    // para a imagem final ser exatamente a de antes.
+    unsigned long fundo;
+    int larg, alt;
     char *titulo;          // str_alloc
     GuiWidget widgets[GUI_MAX_WIDGETS];
     int n_widgets;
@@ -1373,13 +1500,35 @@ static int gui_ultimo_x = 0, gui_ultimo_y = 0, gui_ultimo_tipo = 0;
 static int gui_arr_x = -9999, gui_arr_y = -9999;
 static int gui_prox_id = 1;              // proximo id global de elemento
 static GuiWidget *gui_foco = NULL;       // campo com o foco de teclado
+// v9.17 (build134, M2): cursores da sessao, criados UMA vez
+// no gui_abrir: mao (elementos clicaveis) e texto (campo).
+static Cursor gui_cursor_mao = None, gui_cursor_texto = None;
+// v9.17 (build134, M3): estado do BALAO DE LEGENDA (dica).
+// gui_dica_alvo = elemento sob o ponteiro que TEM dica;
+// gui_dica_desde = instante (gui_agora_ms) do Enter; o laco
+// mostra o balao 600 ms depois se o alvo continuar valido.
+// A janela do balao nasce preguicosamente e e reutilizada.
+static GuiWidget *gui_dica_alvo = NULL;
+static long gui_dica_desde = 0;
+static int gui_dica_x = 0, gui_dica_y = 0;   // ponteiro no Enter (raiz)
+static int gui_dica_visivel = 0;
+static Window gui_dica_win = None;
+static void gui_dica_esconder(void);
+static void gui_dica_mostrar(void);
+static void gui_dica_desenhar(void);
+// v9.17 (build134, M4): rede de seguranca dos callbacks de
+// evento (definida junto do gui_disparar_timer).
+static void gui_chamar_seguro(GuiWidget *w, Valor *arg, int linha);
 // Temporizadores do temporizador(): disparam dentro do laco do mostrar().
 #define GUI_MAX_TIMERS 8
+// v9.18 (2.16): teto de itens por lista, no mesmo espirito dos
+// demais guardas (janelas 32, widgets 128, timers 8, fds 64) -
+// era o unico recurso grafico que crescia sem limite.
+#define GUI_MAX_ITENS 10000
 typedef struct {
     int ativo;
     long intervalo, proximo;   // milissegundos (CLOCK_MONOTONIC)
     char *callback;            // nome da funcao (str_alloc)
-    Env *env_cb;
     int janela_idx;            // v9.6: indice da janela aberta na hora do
                                // registro (-1 = sem janela); fechar essa
                                // janela cancela o temporizador.
@@ -1476,6 +1625,10 @@ static void gui_abrir(int linha) {
     if (!gui_fonte) gui_fonte = XLoadQueryFont(gui_dpy, "9x15");
     if (!gui_fonte && !gui_xft_fonte) die(linha, "nenhuma fonte encontrada (Xft nem core fixed/9x15)");
     gui_gc = XCreateGC(gui_dpy, DefaultRootWindow(gui_dpy), 0, NULL);
+    // v9.17 (build134, M2): os cursores nascem UMA vez aqui;
+    // cada elemento clicavel recebe o seu na criacao.
+    gui_cursor_mao = XCreateFontCursor(gui_dpy, XC_hand2);
+    gui_cursor_texto = XCreateFontCursor(gui_dpy, XC_xterm);
     if (gui_fonte) XSetFont(gui_dpy, gui_gc, gui_fonte->fid);
     gui_wm_delete = XInternAtom(gui_dpy, "WM_DELETE_WINDOW", False);
     gui_at_clipboard = XInternAtom(gui_dpy, "CLIPBOARD", False);
@@ -1668,6 +1821,31 @@ static void gui_desenhar_barra(Drawable d, GuiWidget *w) {
     gui_draw_round_rect(d, w->x, w->y, w->larg, w->alt, 4);
 }
 static void gui_desenhar_rotulos(GuiJanela *j) {
+    // v9.17 (build134, M1): BUFFER DUPLO - a camada inteira
+    // (decoracoes 7-11, realce da area 6, rotulos 1) e
+    // renderizada num PIXMAP do tamanho da janela e mostrada
+    // com UM XCopyArea no fim. Antes cada pedaco ia direto
+    // para a janela e o usuario via os estados intermediarios
+    // (o PISCAR do relogio da barra a cada segundo e do hover
+    // sob carga de CPU). O pixmap nasce pre-preenchido com o
+    // FUNDO da janela (j->fundo, o pixel da criacao): a
+    // imagem final e exatamente a de antes, so que atomica.
+    // Se o pixmap falhar, desenha direto na janela (o caminho
+    // antigo) - degradado, nunca quebrado.
+    int larg = j->larg, alt = j->alt;
+    if (larg <= 0 || alt <= 0) {
+        Window raiz; int gx, gy; unsigned int gl = 0, ga = 0, gb, gp;
+        if (XGetGeometry(gui_dpy, j->xwin, &raiz, &gx, &gy, &gl, &ga, &gb, &gp) && gl && ga) { larg = (int)gl; alt = (int)ga; }
+    }
+    Pixmap pm = (larg > 0 && alt > 0)
+        ? XCreatePixmap(gui_dpy, j->xwin, (unsigned)larg, (unsigned)alt,
+                        (unsigned)DefaultDepth(gui_dpy, DefaultScreen(gui_dpy)))
+        : None;
+    Drawable alvo = pm ? (Drawable)pm : j->xwin;
+    if (pm) {
+        XSetForeground(gui_dpy, gui_gc, j->fundo);
+        XFillRectangle(gui_dpy, alvo, gui_gc, 0, 0, larg, alt);
+    }
     // 1) Fundos atras dos rotulos: cartoes (7) e barras (8) da
     // v9.8; caixa (9), gradiente (10), caixa_arredondada (11) e
     // o realce hover das areas de clique (6) da v9.14 (Luna).
@@ -1675,30 +1853,30 @@ static void gui_desenhar_rotulos(GuiJanela *j) {
         GuiWidget *w = &j->widgets[i];
         if (w->tipo == 7) {
             XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
-            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 8);
+            gui_fill_round_rect(alvo, w->x, w->y, w->larg, w->alt, 8);
             XSetForeground(gui_dpy, gui_gc, w->cor_borda);
-            gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 8);
+            gui_draw_round_rect(alvo, w->x, w->y, w->larg, w->alt, 8);
         } else if (w->tipo == 8) {
-            gui_desenhar_barra(j->xwin, w);
+            gui_desenhar_barra(alvo, w);
         } else if (w->tipo == 9) {
             XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
-            XFillRectangle(gui_dpy, j->xwin, gui_gc, w->x, w->y, w->larg, w->alt);
+            XFillRectangle(gui_dpy, alvo, gui_gc, w->x, w->y, w->larg, w->alt);
         } else if (w->tipo == 10) {
-            gui_desenhar_gradiente(j->xwin, w->x, w->y, w->larg, w->alt,
+            gui_desenhar_gradiente(alvo, w->x, w->y, w->larg, w->alt,
                                    w->bg_r, w->bg_g, w->bg_b,
                                    w->bg2_r, w->bg2_g, w->bg2_b, w->cor_fundo);
         } else if (w->tipo == 11) {
             XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
-            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, w->raio);
+            gui_fill_round_rect(alvo, w->x, w->y, w->larg, w->alt, w->raio);
             if (w->tem_cor_borda) {
                 XSetForeground(gui_dpy, gui_gc, w->cor_borda);
-                gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, w->raio);
+                gui_draw_round_rect(alvo, w->x, w->y, w->larg, w->alt, w->raio);
             }
         } else if (w->tipo == 6 && (w->hover || w->pressionado) && w->tem_cor_fundo) {
             XSetForeground(gui_dpy, gui_gc, w->cor_fundo);
-            gui_fill_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 6);
+            gui_fill_round_rect(alvo, w->x, w->y, w->larg, w->alt, 6);
             XSetForeground(gui_dpy, gui_gc, w->tem_cor_borda ? w->cor_borda : gui_cor_borda);
-            gui_draw_round_rect(j->xwin, w->x, w->y, w->larg, w->alt, 6);
+            gui_draw_round_rect(alvo, w->x, w->y, w->larg, w->alt, 6);
         }
     }
     // 2) Rotulos (tipo 1) - v9.14: rotulo_cor usa a cor propria.
@@ -1706,11 +1884,31 @@ static void gui_desenhar_rotulos(GuiJanela *j) {
         GuiWidget *w = &j->widgets[i];
         if (w->tipo != 1) continue;
         XSetForeground(gui_dpy, gui_gc, w->tem_cor_texto ? w->cor_texto : gui_cor_texto);
-        gui_texto_hex(j->xwin, w->x, w->y + gui_ascent(), w->texto,
+        gui_texto_hex(alvo, w->x, w->y + gui_ascent(), w->texto,
                       w->tem_cor_texto ? w->hex_texto : NULL);
     }
+
+    if (pm) {
+        XCopyArea(gui_dpy, pm, j->xwin, gui_gc, 0, 0, (unsigned)larg, (unsigned)alt, 0, 0);
+        XFreePixmap(gui_dpy, pm);
+    }
 }
+
 static void gui_desenhar_botao(GuiWidget *w) {
+    // v9.17 (build134, M1): BUFFER DUPLO - desenha num pixmap
+    // do tamanho do elemento e mostra com UM XCopyArea (sem
+    // o pisca de limpar-e-desenhar direto na janela). O Xft
+    // (gui_texto/gui_texto_hex) cria o XftDraw a partir do
+    // Drawable recebido e funciona igual sobre o pixmap.
+    Pixmap pm = (w->larg > 0 && w->alt > 0)
+        ? XCreatePixmap(gui_dpy, w->xwin, (unsigned)w->larg, (unsigned)w->alt,
+                        (unsigned)DefaultDepth(gui_dpy, DefaultScreen(gui_dpy)))
+        : None;
+    Drawable d = pm ? (Drawable)pm : w->xwin;
+    if (pm) {
+        XSetForeground(gui_dpy, gui_gc, w->tem_cor_fundo ? w->cor_fundo : gui_cor_botao);
+        XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
+    }
     if (w->tem_cor_fundo) {
         // v9.14 (Luna): botao_cor - degrade vertical a partir da
         // cor de fundo propria, brilho no hover, afundado quando
@@ -1723,7 +1921,7 @@ static void gui_desenhar_botao(GuiWidget *w) {
         int r_bot = w->bg_r + boost + (w->pressionado ? 14 : -18);
         int g_bot = w->bg_g + boost + (w->pressionado ? 14 : -18);
         int b_bot = w->bg_b + boost + (w->pressionado ? 14 : -18);
-        gui_desenhar_gradiente(w->xwin, 0, 0, w->larg, w->alt,
+        gui_desenhar_gradiente(d, 0, 0, w->larg, w->alt,
                                r_top, g_top, b_top, r_bot, g_bot, b_bot,
                                w->cor_fundo);
         if (vis->class == TrueColor) {
@@ -1731,47 +1929,129 @@ static void gui_desenhar_botao(GuiWidget *w) {
                 ? gui_pixel_rgb(vis, 248, 184, 78)
                 : gui_pixel_rgb(vis, gui_clamp255(w->bg_r - 35), gui_clamp255(w->bg_g - 35), gui_clamp255(w->bg_b - 35));
             XSetForeground(gui_dpy, gui_gc, borda);
-            gui_draw_round_rect(w->xwin, 0, 0, w->larg, w->alt, 5);
+            gui_draw_round_rect(d, 0, 0, w->larg, w->alt, 5);
             XSetForeground(gui_dpy, gui_gc, gui_pixel_rgb(vis, gui_clamp255(w->bg_r + 48), gui_clamp255(w->bg_g + 48), gui_clamp255(w->bg_b + 48)));
-            if (w->larg > 8) XDrawLine(gui_dpy, w->xwin, gui_gc, 4, 1, w->larg - 5, 1);
+            if (w->larg > 8) XDrawLine(gui_dpy, d, gui_gc, 4, 1, w->larg - 5, 1);
         } else {
             XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
-            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+            XDrawRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
         }
         int tw2 = gui_larg_texto(w->texto);
         int tx2 = (w->larg - tw2) / 2 + (w->pressionado ? 1 : 0); if (tx2 < 2) tx2 = 2;
         int ty2 = (w->alt - (gui_ascent() + gui_descent())) / 2 + gui_ascent() + (w->pressionado ? 1 : 0);
         XSetForeground(gui_dpy, gui_gc, w->tem_cor_texto ? w->cor_texto : gui_cor_texto);
-        gui_texto_hex(w->xwin, tx2, ty2, w->texto, w->tem_cor_texto ? w->hex_texto : NULL);
+        gui_texto_hex(d, tx2, ty2, w->texto, w->tem_cor_texto ? w->hex_texto : NULL);
+        if (pm) {
+            XCopyArea(gui_dpy, pm, w->xwin, gui_gc, 0, 0, (unsigned)w->larg, (unsigned)w->alt, 0, 0);
+            XFreePixmap(gui_dpy, pm);
+        }
         return;
     }
     XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
-    XFillRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg, w->alt);
+    XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
     XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
-    XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+    XDrawRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
     int tw = gui_larg_texto(w->texto);
     int tx = (w->larg - tw) / 2; if (tx < 2) tx = 2;
     int ty = (w->alt - (gui_ascent() + gui_descent())) / 2 + gui_ascent();
     XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
-    gui_texto(w->xwin, tx, ty, w->texto);
-}
-static int gui_linha_alt(void) { return gui_ascent() + gui_descent() + 6; }
-static void gui_desenhar_campo(GuiWidget *w) {
-    int focado = (gui_foco == w);
-    XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
-    XFillRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg, w->alt);
-    XSetForeground(gui_dpy, gui_gc, focado ? gui_cor_texto : gui_cor_borda);
-    XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
-    if (focado) XDrawRectangle(gui_dpy, w->xwin, gui_gc, 1, 1, w->larg - 3, w->alt - 3);
-    int ty = (w->alt - (gui_ascent() + gui_descent())) / 2 + gui_ascent();
-    XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
-    gui_texto(w->xwin, 6, ty, w->texto);
-    if (focado) {   // cursor de texto no fim do conteudo
-        int cx = 7 + gui_larg_texto(w->texto);
-        if (cx < w->larg - 3) XDrawLine(gui_dpy, w->xwin, gui_gc, cx, 5, cx, w->alt - 6);
+    gui_texto(d, tx, ty, w->texto);
+
+    if (pm) {
+        XCopyArea(gui_dpy, pm, w->xwin, gui_gc, 0, 0, (unsigned)w->larg, (unsigned)w->alt, 0, 0);
+        XFreePixmap(gui_dpy, pm);
     }
 }
+
+static int gui_linha_alt(void) { return gui_ascent() + gui_descent() + 6; }
+static void gui_desenhar_campo(GuiWidget *w) {
+    // v9.17 (build134, M1): BUFFER DUPLO - desenha num pixmap
+    // do tamanho do elemento e mostra com UM XCopyArea (sem
+    // o pisca de limpar-e-desenhar direto na janela). O Xft
+    // (gui_texto/gui_texto_hex) cria o XftDraw a partir do
+    // Drawable recebido e funciona igual sobre o pixmap.
+    Pixmap pm = (w->larg > 0 && w->alt > 0)
+        ? XCreatePixmap(gui_dpy, w->xwin, (unsigned)w->larg, (unsigned)w->alt,
+                        (unsigned)DefaultDepth(gui_dpy, DefaultScreen(gui_dpy)))
+        : None;
+    Drawable d = pm ? (Drawable)pm : w->xwin;
+    if (pm) {
+        XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
+        XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
+    }
+    int focado = (gui_foco == w);
+    XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
+    XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
+    XSetForeground(gui_dpy, gui_gc, focado ? gui_cor_texto : gui_cor_borda);
+    XDrawRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+    if (focado) XDrawRectangle(gui_dpy, d, gui_gc, 1, 1, w->larg - 3, w->alt - 3);
+    int ty = (w->alt - (gui_ascent() + gui_descent())) / 2 + gui_ascent();
+    XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
+    gui_texto(d, 6, ty, w->texto);
+    if (focado) {   // cursor de texto no fim do conteudo
+        int cx = 7 + gui_larg_texto(w->texto);
+        if (cx < w->larg - 3) XDrawLine(gui_dpy, d, gui_gc, cx, 5, cx, w->alt - 6);
+    }
+
+    if (pm) {
+        XCopyArea(gui_dpy, pm, w->xwin, gui_gc, 0, 0, (unsigned)w->larg, (unsigned)w->alt, 0, 0);
+        XFreePixmap(gui_dpy, pm);
+    }
+}
+
+// v9.15 (build133, F4): devolve uma copia (str_alloc) do texto
+// truncada para caber em larg_max px MEDIDOS (gui_larg_texto, a
+// mesma medicao do desenho), com reticencias no fim, ou NULL se
+// o texto ja cabe inteiro. O corte anda por codepoints UTF-8
+// inteiros - nunca parte uma sequencia no meio. Quem chama
+// libera a copia com valor_decref(v_str(...)).
+static char *gui_truncar_larg(const char *texto, int larg_max) {
+    if (!texto) return NULL;
+    if (gui_larg_texto(texto) <= larg_max) return NULL;
+    const char *el = "\xE2\x80\xA6";   // "..." U+2026
+    // v9.15 (fechamento, blindagem da ressalva latente do
+    // F4-revisao §1.6): NULL tem UM sentido so ("ja cabe").
+    // Se nao cabe e larg_max nao comporta nem as reticencias
+    // (inclui larg_max <= 0, hoje inalcancavel pela trava de
+    // 40 px de lista()), devolve copia VAZIA - o chamador
+    // desenha "" em vez do texto integral, que seria o
+    // contrario do pretendido.
+    if (larg_max < gui_larg_texto(el)) return str_alloc(0);
+    int alvo = larg_max - gui_larg_texto(el);
+    if (alvo < 0) alvo = 0;
+    int melhor = 0;
+    const unsigned char *p = (const unsigned char *)texto;
+    while (*p) {
+        int len = (*p < 0x80) ? 1 : ((*p & 0xE0) == 0xC0) ? 2 : ((*p & 0xF0) == 0xE0) ? 3 : ((*p & 0xF8) == 0xF0) ? 4 : 1;
+        int resta = (int)strlen(texto) - (int)(p - (const unsigned char *)texto);
+        if (len > resta) len = resta;   // sequencia truncada no fim do texto
+        char *trecho = xstrndup(texto, (size_t)((p - (const unsigned char *)texto) + len));
+        int cabe = gui_larg_texto(trecho) <= alvo;
+        valor_decref(v_str(trecho));
+        if (!cabe) break;
+        melhor = (int)((p - (const unsigned char *)texto) + len);
+        p += len;
+    }
+    char *out = str_alloc((size_t)melhor + 3);
+    memcpy(out, texto, (size_t)melhor);
+    memcpy(out + melhor, el, 3);
+    return out;
+}
 static void gui_desenhar_lista(GuiWidget *w) {
+    // v9.17 (build134, M1): BUFFER DUPLO - desenha num pixmap
+    // do tamanho do elemento e mostra com UM XCopyArea (sem
+    // o pisca de limpar-e-desenhar direto na janela). O Xft
+    // (gui_texto/gui_texto_hex) cria o XftDraw a partir do
+    // Drawable recebido e funciona igual sobre o pixmap.
+    Pixmap pm = (w->larg > 0 && w->alt > 0)
+        ? XCreatePixmap(gui_dpy, w->xwin, (unsigned)w->larg, (unsigned)w->alt,
+                        (unsigned)DefaultDepth(gui_dpy, DefaultScreen(gui_dpy)))
+        : None;
+    Drawable d = pm ? (Drawable)pm : w->xwin;
+    if (pm) {
+        XSetForeground(gui_dpy, gui_gc, gui_cor_fundo);
+        XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
+    }
     // v9.9 (build119, adendo do dono): ROLAGEM de verdade - a
     // lista mostra a janela [rolagem, rolagem+vis) dos itens e,
     // quando ha mais itens do que cabem, desenha a BARRA DE
@@ -1781,7 +2061,7 @@ static void gui_desenhar_lista(GuiWidget *w) {
     // selecionando pelo indice real (rolagem + linha).
     int fh = gui_linha_alt();
     XSetForeground(gui_dpy, gui_gc, gui_cor_fundo);
-    XFillRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg, w->alt);
+    XFillRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg, w->alt);
     int vis = w->alt / fh; if (vis < 1) vis = 1;
     int maxrol = w->n_itens - vis; if (maxrol < 0) maxrol = 0;
     if (w->rolagem > maxrol) w->rolagem = maxrol;
@@ -1793,35 +2073,53 @@ static void gui_desenhar_lista(GuiWidget *w) {
         if (idx >= w->n_itens) break;
         if (idx == w->selecionado) {
             XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
-            XFillRectangle(gui_dpy, w->xwin, gui_gc, 1, i * fh + 1, larg_util - 2, fh - 1);
+            XFillRectangle(gui_dpy, d, gui_gc, 1, i * fh + 1, larg_util - 2, fh - 1);
             // v9.13 (build126, Frente 9): o selecionado CIRCULADO
             // - o preenchimento sozinho era sutil demais e o
             // dono nao via o que estava escolhido; agora a
             // linha ganha um contorno de 2 px na cor de
             // destaque por cima do preenchimento.
             XSetForeground(gui_dpy, gui_gc, gui_cor_destaque);
-            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 1, i * fh + 1, larg_util - 3, fh - 2);
-            XDrawRectangle(gui_dpy, w->xwin, gui_gc, 2, i * fh + 2, larg_util - 5, fh - 4);
+            XDrawRectangle(gui_dpy, d, gui_gc, 1, i * fh + 1, larg_util - 3, fh - 2);
+            XDrawRectangle(gui_dpy, d, gui_gc, 2, i * fh + 2, larg_util - 5, fh - 4);
         }
         XSetForeground(gui_dpy, gui_gc, gui_cor_texto);
-        gui_texto(w->xwin, 6, i * fh + 3 + gui_ascent(), w->itens[idx]);
+        // v9.15 (F4): o texto DESENHADO respeita a faixa util
+        // (x=6 ate larg_util-6): item longo e truncado com
+        // reticencias em vez de atravessar a barra de rolagem
+        // e a borda. O item guardado (w->itens[idx]) nao muda.
+        {
+            char *vis = gui_truncar_larg(w->itens[idx], larg_util - 12);
+            gui_texto(d, 6, i * fh + 3 + gui_ascent(), vis ? vis : w->itens[idx]);
+            if (vis) valor_decref(v_str(vis));
+        }
     }
     if (tem_barra) {
         int bx = w->larg - 13;
         XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
-        XFillRectangle(gui_dpy, w->xwin, gui_gc, bx, 1, 11, w->alt - 2);
+        XFillRectangle(gui_dpy, d, gui_gc, bx, 1, 11, w->alt - 2);
         int polegar = (w->alt * vis) / w->n_itens; if (polegar < 18) polegar = 18;
         if (polegar > w->alt - 2) polegar = w->alt - 2;
         int py = 1;
         if (maxrol > 0) py = 1 + ((w->alt - 2 - polegar) * w->rolagem) / maxrol;
         XSetForeground(gui_dpy, gui_gc, gui_cor_botao);
-        XFillRectangle(gui_dpy, w->xwin, gui_gc, bx + 1, py, 9, polegar);
+        XFillRectangle(gui_dpy, d, gui_gc, bx + 1, py, 9, polegar);
     }
     XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
-    XDrawRectangle(gui_dpy, w->xwin, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+    XDrawRectangle(gui_dpy, d, gui_gc, 0, 0, w->larg - 1, w->alt - 1);
+
+    if (pm) {
+        XCopyArea(gui_dpy, pm, w->xwin, gui_gc, 0, 0, (unsigned)w->larg, (unsigned)w->alt, 0, 0);
+        XFreePixmap(gui_dpy, pm);
+    }
 }
 
-// ---------- imagem (v9.3): PNG/JPEG -> RGB -> XImage escalado ----------
+// ---------- imagem (v9.3): PNG/JPEG -> RGBA -> apresentacao ----------
+// v9.15 (alfa): os decodificadores devolvem RGBA RETO (nao
+// premultiplicado), 4 bytes por pixel; a composicao contra o
+// fundo real acontece so na apresentacao (ver imagem()).
+// v9.16: a apresentacao e a mascara XShape (plano B) ou o
+// XPutImage de sempre - ver o comentario na imagem().
 // Os buffers de pixels sao malloc/free DE VERDADE (nao sao textos da
 // Propria): o buffer decodificado e liberado logo apos a escala, e o
 // buffer escalado passa a ser do XImage (XDestroyImage o libera no
@@ -1852,26 +2150,22 @@ static int gui_png_decod(FILE *f, unsigned char **out, int *ow, int *oh) {
     png_set_expand(png);
     png_set_strip_16(png);
     // v9.8 (porte Fluent): mantem o canal alfa (preenche 0xff onde
-    // o PNG nao tem) e mistura cada pixel contra o RGB do fundo
-    // do tema - antes o alfa era descartado (strip_alpha) e um
-    // icone com transparencia nascia com o fundo cru do arquivo.
+    // o PNG nao tem). v9.15 (alfa, F4-revisao §4.2.1): NAO mistura
+    // mais nada aqui - o buffer de saida e RGBA cru, 4 bytes/px,
+    // com o alfa intacto; misturar na carga, contra o fundo solido
+    // do tema, era o defeito da F1 (quadrado solido atras do icone
+    // sobre qualquer fundo que nao fosse aquela cor exata).
     png_set_gray_to_rgb(png);
     png_set_add_alpha(png, 0xff, PNG_FILLER_AFTER);
     png_read_update_info(png, info);
     if (png_get_rowbytes(png, info) < w * 4) longjmp(png_jmpbuf(png), 1);
-    buf = malloc((size_t)w * h * 3);
+    buf = malloc((size_t)w * h * 4);
     linhas = malloc(sizeof(png_bytep) * h);
     if (!buf || !linhas) longjmp(png_jmpbuf(png), 1);
     for (png_uint_32 y = 0; y < h; y++) {
         png_bytep linha = png_malloc(png, png_get_rowbytes(png, info));
         png_read_row(png, linha, NULL);
-        for (png_uint_32 x = 0; x < w; x++) {
-            unsigned int a = linha[x * 4 + 3];
-            unsigned int inv = 255 - a;
-            buf[(size_t)y * w * 3 + x * 3 + 0] = (unsigned char)((linha[x * 4 + 0] * a + (unsigned int)gui_fundo_r * inv) / 255);
-            buf[(size_t)y * w * 3 + x * 3 + 1] = (unsigned char)((linha[x * 4 + 1] * a + (unsigned int)gui_fundo_g * inv) / 255);
-            buf[(size_t)y * w * 3 + x * 3 + 2] = (unsigned char)((linha[x * 4 + 2] * a + (unsigned int)gui_fundo_b * inv) / 255);
-        }
+        memcpy(buf + (size_t)y * w * 4, linha, (size_t)w * 4);
         png_free(png, linha);
     }
     free(linhas);
@@ -1898,18 +2192,35 @@ static int gui_jpeg_decod(FILE *f, unsigned char **out, int *ow, int *oh) {
     int w = (int)cinfo.output_width, h = (int)cinfo.output_height;
     if (w <= 0 || h <= 0 || w > 20000 || h > 20000 || cinfo.output_components != 3)
         longjmp(err.jb, 1);
-    buf = malloc((size_t)w * h * 3);
+    // v9.15 (alfa): mesmo formato de saida do PNG - RGBA com
+    // a=255 em todo pixel (JPEG nao tem alfa; opaco por
+    // definicao, sai bit a bit igual ao de hoje).
+    buf = malloc((size_t)w * h * 4);
     if (!buf) longjmp(err.jb, 1);
-    while (cinfo.output_scanline < cinfo.output_height) {
-        JSAMPROW linha = buf + (size_t)cinfo.output_scanline * w * 3;
-        jpeg_read_scanlines(&cinfo, &linha, 1);
+    {
+        unsigned char *linha_rgb = malloc((size_t)w * 3);
+        if (!linha_rgb) longjmp(err.jb, 1);
+        while (cinfo.output_scanline < cinfo.output_height) {
+            JSAMPROW linha = linha_rgb;
+            unsigned int y = cinfo.output_scanline;
+            jpeg_read_scanlines(&cinfo, &linha, 1);
+            for (int x = 0; x < w; x++) {
+                buf[((size_t)y * w + x) * 4 + 0] = linha_rgb[x * 3 + 0];
+                buf[((size_t)y * w + x) * 4 + 1] = linha_rgb[x * 3 + 1];
+                buf[((size_t)y * w + x) * 4 + 2] = linha_rgb[x * 3 + 2];
+                buf[((size_t)y * w + x) * 4 + 3] = 255;
+            }
+        }
+        free(linha_rgb);
     }
     jpeg_finish_decompress(&cinfo);
     jpeg_destroy_decompress(&cinfo);
     *out = buf; *ow = w; *oh = h;
     return 1;
 }
-// Le o arquivo (PNG ou JPEG, pela assinatura) e devolve RGB cru.
+// Le o arquivo (PNG ou JPEG, pela assinatura) e devolve RGBA
+// reto cru (4 bytes/px; o nome historico ficou - quem consome
+// e so a imagem(), que propaga o 4o byte na escala).
 static int gui_carregar_rgb(const char *caminho, unsigned char **out, int *ow, int *oh) {
     FILE *f = fopen(caminho, "rb");
     if (!f) return 0;
@@ -1937,13 +2248,31 @@ static unsigned long gui_pixel_rgb(Visual *vis, int r, int g, int b) {
     }
     return px;
 }
+// v9.16 (alfa, plano B): a extensao SHAPE esta disponivel
+// neste servidor? Consultado uma vez e guardado - o conjunto
+// de extensoes nao muda no meio da sessao.
+static int gui_shape_ok = -1;
+static int gui_shape_disponivel(void) {
+    if (gui_shape_ok < 0) {
+        int ev = 0, err = 0;
+        gui_shape_ok = XShapeQueryExtension(gui_dpy, &ev, &err) ? 1 : 0;
+    }
+    return gui_shape_ok;
+}
 static void gui_desenhar_imagem(GuiWidget *w) {
+    // Um desenho so para os dois caminhos do tipo 5: XPutImage
+    // do ximg ja escalado. No plano B (img_forma=1) os pixels
+    // guardam a cor CRUA e quem recorta os cantos transpa-
+    // rentes e a mascara XShape da janela-filha (aplicada na
+    // imagem()): fora da mascara a janela nao existe e
+    // aparece o que esta de fato atras - sem compositor.
     if (!w->ximg) return;
     XPutImage(gui_dpy, w->xwin, gui_gc, w->ximg, 0, 0, 0, 0, w->larg, w->alt);
 }
 
 // Acrescenta um item a lista; fica com a referencia de texto (str_alloc).
-static void gui_lista_add(GuiWidget *w, char *texto) {
+static void gui_lista_add(GuiWidget *w, char *texto, int linha) {
+    if (w->n_itens >= GUI_MAX_ITENS) { valor_decref(v_str(texto)); die(linha, "lista(): limite de itens atingido"); }
     if (w->n_itens == w->cap_itens) {
         w->cap_itens = w->cap_itens ? w->cap_itens * 2 : 8;
         w->itens = xrealloc(w->itens, sizeof(char *) * w->cap_itens);
@@ -2048,7 +2377,7 @@ static void gui_tecla(GuiWidget *w, XKeyEvent *ev, int linha) {
         return;
     }
     if (ks == XK_Return || ks == XK_KP_Enter) {
-        if (w->callback) chamar(w->callback, NULL, 0, w->env_cb, linha);
+        gui_chamar_seguro(w, NULL, linha);   // v9.17 (M4): Enter do campo com rede
         return;
     }
     if (ks == XK_BackSpace) {
@@ -2087,7 +2416,12 @@ static void gui_destruir(GuiJanela *j) {
     {
         int idx = (int)(j - gui_janelas);
         for (int i = 0; i < gui_n_timers; i++)
-            if (gui_timers[i].janela_idx == idx) gui_timers[i].ativo = 0;
+            if (gui_timers[i].janela_idx == idx) {
+                gui_timers[i].ativo = 0;
+                // v9.18 (2.15): cancelar tambem LIBERA o callback,
+                // como o destrutor ja fazia com os widgets abaixo.
+                if (gui_timers[i].callback) { valor_decref(v_str(gui_timers[i].callback)); gui_timers[i].callback = NULL; }
+            }
     }
     if (gui_foco) {
         for (int i = 0; i < j->n_widgets; i++)
@@ -2097,13 +2431,23 @@ static void gui_destruir(GuiJanela *j) {
         for (int i = 0; i < j->n_widgets; i++)
             if (&j->widgets[i] == gui_colar_alvo) { gui_colar_alvo = NULL; break; }
     }
+    // v9.17 (build134, M3): se o alvo da dica mora nesta
+    // janela, o balao some junto (nada de alvo pendurado).
+    if (gui_dica_alvo) {
+        for (int i = 0; i < j->n_widgets; i++)
+            if (&j->widgets[i] == gui_dica_alvo) { gui_dica_esconder(); break; }
+    }
     if (j->xwin) XDestroyWindow(gui_dpy, j->xwin);
     XFlush(gui_dpy);
     for (int i = 0; i < j->n_widgets; i++) {
         GuiWidget *w = &j->widgets[i];
         if (w->ximg) { XDestroyImage(w->ximg); w->ximg = NULL; }
+        // v9.16: a mascara XShape (img_forma) mora no servidor
+        // e morre com a janela-filha, destruida acima com a
+        // mae - nada a liberar aqui.
         if (w->texto) valor_decref(v_str(w->texto));
         if (w->callback) valor_decref(v_str(w->callback));
+        if (w->dica) valor_decref(v_str(w->dica));   // v9.17 (M3)
         for (int k = 0; k < w->n_itens; k++) valor_decref(v_str(w->itens[k]));
         free(w->itens);
     }
@@ -2152,7 +2496,67 @@ static void gui_processar_fechamentos(void) {
         }
     }
 }
+// ---------- v9.17 (build134, M3): o BALAO DE LEGENDA ----------
+// O balao e uma janela filha da RAIZ com override_redirect
+// (nenhum gerenciador a decora nem a move), fundo amarelo
+// claro classico (#ffffe1), borda de 1 px e texto escuro.
+// Ele nasce PRONTO: o conteudo e desenhado ANTES do
+// XMapRaised, ainda com a janela desmapeada - sem flicker.
+// Vale para os tipos com janela propria (2, 3, 4, 5, 6);
+// o rotulo (tipo 1) guarda a dica mas nao dispara o balao.
+static void gui_dica_esconder(void) {
+    if (gui_dica_visivel && gui_dica_win) XUnmapWindow(gui_dpy, gui_dica_win);
+    gui_dica_visivel = 0;
+    gui_dica_alvo = NULL;
+}
+static void gui_dica_desenhar(void) {
+    if (!gui_dica_win || !gui_dica_alvo || !gui_dica_alvo->dica) return;
+    int larg = gui_larg_texto(gui_dica_alvo->dica) + 12;
+    int alt = gui_ascent() + gui_descent() + 8;
+    XSetForeground(gui_dpy, gui_gc, gui_cor("#ffffe1", WhitePixel(gui_dpy, DefaultScreen(gui_dpy))));
+    XFillRectangle(gui_dpy, gui_dica_win, gui_gc, 0, 0, larg, alt);
+    XSetForeground(gui_dpy, gui_gc, gui_cor_borda);
+    XDrawRectangle(gui_dpy, gui_dica_win, gui_gc, 0, 0, larg - 1, alt - 1);
+    XSetForeground(gui_dpy, gui_gc, gui_cor("#202020", BlackPixel(gui_dpy, DefaultScreen(gui_dpy))));
+    gui_texto_hex(gui_dica_win, 6, 4 + gui_ascent(), gui_dica_alvo->dica, "#202020");
+}
+static void gui_dica_mostrar(void) {
+    if (!gui_dica_alvo || !gui_dica_alvo->dica) { gui_dica_alvo = NULL; return; }
+    int tela = DefaultScreen(gui_dpy);
+    int larg = gui_larg_texto(gui_dica_alvo->dica) + 12;
+    int alt = gui_ascent() + gui_descent() + 8;
+    int x = gui_dica_x + 12, y = gui_dica_y + 18;
+    // Aparado para caber na tela inteira.
+    if (x + larg > DisplayWidth(gui_dpy, tela)) x = DisplayWidth(gui_dpy, tela) - larg - 2;
+    if (y + alt > DisplayHeight(gui_dpy, tela)) y = DisplayHeight(gui_dpy, tela) - alt - 2;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (!gui_dica_win) {
+        XSetWindowAttributes at;
+        memset(&at, 0, sizeof at);
+        at.override_redirect = True;
+        at.background_pixel = gui_cor("#ffffe1", WhitePixel(gui_dpy, tela));
+        at.border_pixel = gui_cor_borda;
+        at.event_mask = ExposureMask;
+        gui_dica_win = XCreateWindow(gui_dpy, RootWindow(gui_dpy, tela), x, y,
+                                     (unsigned)larg, (unsigned)alt, 1,
+                                     CopyFromParent, InputOutput, CopyFromParent,
+                                     CWOverrideRedirect | CWBackPixel | CWBorderPixel | CWEventMask, &at);
+        if (!gui_dica_win) { gui_dica_alvo = NULL; return; }
+    } else {
+        XMoveResizeWindow(gui_dpy, gui_dica_win, x, y, (unsigned)larg, (unsigned)alt);
+    }
+    gui_dica_desenhar();          // desenha ANTES de mapear: nasce pronto
+    XMapRaised(gui_dpy, gui_dica_win);
+    gui_dica_visivel = 1;
+    XFlush(gui_dpy);
+}
+
 static void gui_despachar(XEvent *ev, int linha) {
+    if (ev->type == Expose && gui_dica_win && ev->xexpose.window == gui_dica_win) {
+        if (ev->xexpose.count == 0) gui_dica_desenhar();
+        return;
+    }
     if (ev->type == Expose && ev->xexpose.count == 0) {
         GuiJanela *j = gui_janela_de(ev->xexpose.window);
         if (j) { gui_desenhar_rotulos(j); return; }
@@ -2169,25 +2573,53 @@ static void gui_despachar(XEvent *ev, int linha) {
         // mouse (o contrato de clique segue pressionar/soltar/
         // arrastar, como a build128 provou).
         GuiWidget *w = gui_widget_por_xwin(ev->xcrossing.window);
-        if (w && (w->tipo == 2 || w->tipo == 6)) {
+        if (!w) return;
+        // v9.17 (build134, M3): a maquina da DICA - no Enter de
+        // elemento COM dica, registra alvo + instante +
+        // posicao do ponteiro (o laco mostra o balao 600 ms
+        // depois); no Leave do alvo, o balao some.
+        if (ev->type == EnterNotify) {
+            if (w->dica) {
+                if (gui_dica_alvo != w) {
+                    gui_dica_esconder();
+                    gui_dica_alvo = w;
+                    gui_dica_desde = gui_agora_ms();
+                    gui_dica_x = ev->xcrossing.x_root;
+                    gui_dica_y = ev->xcrossing.y_root;
+                }
+            } else if (gui_dica_alvo == w) {
+                gui_dica_esconder();
+            }
+        } else {
+            if (gui_dica_alvo == w) gui_dica_esconder();
+        }
+        if (w->tipo == 2 || w->tipo == 6) {
             int novo = (ev->type == EnterNotify) ? 1 : 0;
             if (w->hover != novo) {
                 w->hover = novo;
                 if (w->tipo == 2) {
                     if (w->tem_cor_fundo) { gui_desenhar_botao(w); XFlush(gui_dpy); }
-                } else {
+                } else if (w->tem_cor_fundo) {
+                    // v9.17 (build134, M1): area SEM cor_hover
+                    // NAO redesenha mais nada no Enter/Leave -
+                    // nada visual muda, e o redesenho total a
+                    // cada travessia do mouse era metade do
+                    // piscar. O estado hover segue registrado
+                    // (o cursor de mao ja foi definido na
+                    // criacao; o pressionado segue pelo clique).
                     GuiJanela *dono = gui_dono_por_xwin(ev->xcrossing.window);
                     if (dono) { gui_desenhar_rotulos(dono); XFlush(gui_dpy); }
                 }
             }
         }
     } else if (ev->type == ButtonPress) {
+        gui_dica_esconder();   // v9.17 (M3): clicou, o balao some
         gui_ultimo_botao = (int)ev->xbutton.button;  // v9.9: clique_botao()
         GuiWidget *w = gui_widget_por_xwin(ev->xbutton.window);
         if (!w) return;
         if (w->tipo == 2) {
             if (w->tem_cor_fundo) { w->pressionado = 1; gui_desenhar_botao(w); XFlush(gui_dpy); }
-            if (w->callback) chamar(w->callback, NULL, 0, w->env_cb, linha);
+            gui_chamar_seguro(w, NULL, linha);   // v9.17 (M4): erro no clique nao mata o app
         } else if (w->tipo == 3) {
             gui_focar(w);
             // v9.13: clique do MEIO num campo = colar a PRIMARY
@@ -2196,7 +2628,7 @@ static void gui_despachar(XEvent *ev, int linha) {
         } else if (w->tipo == 5) {
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
-                chamar(w->callback, &arg, 1, w->env_cb, linha);
+                gui_chamar_seguro(w, &arg, linha);   // v9.17 (M4)
                 valor_decref(arg);
             }
         } else if (w->tipo == 6) {
@@ -2218,7 +2650,7 @@ static void gui_despachar(XEvent *ev, int linha) {
             }
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
-                chamar(w->callback, &arg, 1, w->env_cb, linha);
+                gui_chamar_seguro(w, &arg, linha);   // v9.17 (M4)
                 valor_decref(arg);
             }
         } else if (w->tipo == 4) {
@@ -2245,7 +2677,7 @@ static void gui_despachar(XEvent *ev, int linha) {
                     XFlush(gui_dpy);
                     if (w->callback) {
                         Valor arg = v_str(xstrdup(w->itens[item]));
-                        chamar(w->callback, &arg, 1, w->env_cb, linha);
+                        gui_chamar_seguro(w, &arg, linha);   // v9.17 (M4)
                         valor_decref(arg);
                     }
                 }
@@ -2274,7 +2706,7 @@ static void gui_despachar(XEvent *ev, int linha) {
             gui_ultimo_tipo = 3;
             if (w->callback) {
                 Valor arg = v_str(xstrdup(w->texto));
-                chamar(w->callback, &arg, 1, w->env_cb, linha);
+                gui_chamar_seguro(w, &arg, linha);   // v9.17 (M4)
                 valor_decref(arg);
             }
         }
@@ -2298,12 +2730,13 @@ static void gui_despachar(XEvent *ev, int linha) {
                 gui_ultimo_tipo = 2;
                 if (w->callback) {
                     Valor arg = v_str(xstrdup(w->texto));
-                    chamar(w->callback, &arg, 1, w->env_cb, linha);
+                    gui_chamar_seguro(w, &arg, linha);   // v9.17 (M4)
                     valor_decref(arg);
                 }
             }
         }
     } else if (ev->type == KeyPress) {
+        gui_dica_esconder();   // v9.17 (M3): digitou, o balao some
         GuiWidget *w = gui_widget_por_xwin(ev->xkey.window);
         if (w && w->tipo == 3) gui_tecla(w, &ev->xkey, linha);
     } else if (ev->type == SelectionNotify) {
@@ -2325,11 +2758,47 @@ static void gui_despachar(XEvent *ev, int linha) {
 // temporizador e desativado. Antes, esse caminho era die() puro -
 // foi o que derrubou o instalador do Propria OS na transicao da
 // tela de Wi-Fi (build106, evidencia em analise-live-20261202).
-static void gui_disparar_timer(GuiTimer *t, int linha) {
+// v9.17 (build134, M4, auditoria item 2): a MESMA rede do
+// temporizador para os callbacks de EVENTO (clique, selecao,
+// arrastar, soltar, Enter do campo) - ate a 9.16 esses
+// chamar() iam NUS e qualquer erro da Propria num callback
+// de clique matava o processo do app. Diferenca deliberada
+// para o timer: aqui NADA e desativado (nao ha o que
+// desativar) - o erro vira aviso no stderr e a vida segue.
+// arg != NULL -> callback de 1 argumento (o texto guardado);
+// arg == NULL -> callback sem argumentos.
+static void gui_chamar_seguro(GuiWidget *w, Valor *arg, int linha) {
+    if (!w || !w->callback) return;
     int salvo = n_tratadores;
+    if (salvo >= 128) {   // v9.17 (M4): nunca escrever fora do array
+        fprintf(stderr, "Aviso: callback nao disparado: pilha de tratadores cheia (limite de 128)\n");
+        fflush(stderr);
+        return;
+    }
     n_tratadores++;
     if (setjmp(tratadores[salvo]) == 0) {
-        chamar(t->callback, NULL, 0, t->env_cb, linha);
+        chamar(w->callback, arg, arg ? 1 : 0, linha);
+        n_tratadores = salvo;
+    } else {
+        n_tratadores = salvo;
+        fprintf(stderr, "Aviso: erro no callback '%s': %s\n", w->callback, erro_msg);
+        fflush(stderr);
+    }
+}
+static void gui_disparar_timer(GuiTimer *t, int linha) {
+    int salvo = n_tratadores;
+    // v9.17 (build134, M4, auditoria item 1): TRAVA da pilha -
+    // com 128 tratadores ativos, avisa e NAO dispara (nunca
+    // escrever em tratadores[128], fora do array).
+    if (salvo >= 128) {
+        fprintf(stderr, "Aviso: temporizador '%s' nao disparado: pilha de tratadores cheia (limite de 128)\n",
+                t->callback);
+        fflush(stderr);
+        return;
+    }
+    n_tratadores++;
+    if (setjmp(tratadores[salvo]) == 0) {
+        chamar(t->callback, NULL, 0, linha);
         n_tratadores = salvo;
     } else {
         n_tratadores = salvo;
@@ -2358,6 +2827,14 @@ static void gui_laco(int linha) {
                     if (espera < 0 || d < espera) espera = d;
                 }
             }
+            // v9.17 (build134, M3): o prazo da DICA entra na
+            // conta da espera - o laco acorda aos 600 ms do
+            // Enter para mostrar o balao com o mouse parado.
+            if (gui_dica_alvo && !gui_dica_visivel) {
+                long agora_d = gui_agora_ms();
+                long d = gui_dica_desde + 600 - agora_d; if (d < 0) d = 0;
+                if (espera < 0 || d < espera) espera = d;
+            }
             int fd = XConnectionNumber(gui_dpy);
             fd_set rf; FD_ZERO(&rf); FD_SET(fd, &rf);
             struct timeval tv; struct timeval *ptv = NULL;
@@ -2385,7 +2862,19 @@ static void gui_laco(int linha) {
                 if (!gui_alguma_aberta()) break;
             }
         }
+        // v9.17 (build134, M3): passados os 600 ms com o alvo
+        // valido (o Leave/ clique/ tecla ja o teriam limpo),
+        // o balao aparece.
+        if (gui_dica_alvo && !gui_dica_visivel && gui_agora_ms() - gui_dica_desde >= 600)
+            gui_dica_mostrar();
         XFlush(gui_dpy);
+    }
+    // v9.18 (2.18): o laco so termina quando a ULTIMA janela
+    // fecha - se houve erro X ignorado na sessao, ele aparece
+    // aqui no stderr (a contagem tambem vive no erros_x()).
+    if (gui_erros_x > 0) {
+        fprintf(stderr, "Aviso: %d erro(s) X ignorado(s) nesta sessao grafica (veja erros_x())\n", gui_erros_x);
+        fflush(stderr);
     }
 }
 static void gui_exibir(GuiJanela *j) {
@@ -2540,7 +3029,11 @@ static unsigned long long ponte_ler_num(const unsigned char *src, int bytes, int
     return u;
 }
 
-static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linha) {
+static Valor chamar(const char *nome, Valor *args, int nargs, int linha) {
+    // v9.18 (5.5): o parametro Env *env saiu - ele so servia
+    // para ser guardado no env_cb dos widgets/timers, campo
+    // morto removido nesta versao. Funcao do usuario executa
+    // no ambiente de DEFINICAO dela (f->defenv, abaixo).
     // --- nativas ---
     if (strcmp(nome, "leia") == 0) {
         if (nargs > 0) { char *pr = fmt(args[0]); fputs(pr, stdout); fflush(stdout); valor_decref(v_str(pr)); }
@@ -2565,6 +3058,11 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         die(linha, "contem() com tipos incompativeis");
     }
     if (strcmp(nome, "juntar") == 0) {
+        // v9.17 (build134, M4, auditoria item 3): aridade e
+        // TIPO conferidos - com o 1o argumento nao-lista, o
+        // l.lista->n de antes era SIGSEGV incapturavel.
+        if (nargs != 2) die(linha, "juntar() espera 2 argumentos: lista, separador");
+        if (args[0].t != V_LIST) die(linha, "juntar(): o primeiro argumento precisa ser uma lista");
         Valor l = args[0]; char *sep = fmt(args[1]);
         SB sb; sb_init(&sb);
         for (int i = 0; i < l.lista->n; i++) { if (i) sb_add(&sb, sep); char *item = fmt(l.lista->itens[i]); sb_add(&sb, item); valor_decref(v_str(item)); }
@@ -2588,12 +3086,16 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
     if (strcmp(nome, "salvar") == 0) {
         char *ped = fmt(args[0]);
         char *caminho = caminho_permitido(ped);
+        // v9.18 (2.17): erro de salvar LEVANTA erro com a causa,
+        // igual a carregar() logo abaixo - nada de devolver
+        // falso em silencio e perder o dado de quem ignora o
+        // retorno. O sucesso continua devolvendo verdadeiro.
+        if (!caminho) die_fmt(linha, "salvar(): caminho fora da pasta permitida: %s", ped);
         valor_decref(v_str(ped));
-        if (!caminho) return v_bool(0);
         criar_pastas(caminho);
         FILE *f = fopen(caminho, "wb");
+        if (!f) die_fmt(linha, "salvar(): nao consegui abrir o arquivo para escrita: %s", caminho);
         valor_decref(v_str(caminho));
-        if (!f) return v_bool(0);
         char *conteudo = fmt(args[1]);
         fwrite(conteudo, 1, strlen(conteudo), f);
         valor_decref(v_str(conteudo));
@@ -3105,6 +3607,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         memset(j, 0, sizeof *j);
         int tela = DefaultScreen(gui_dpy);
         j->xwin = XCreateSimpleWindow(gui_dpy, RootWindow(gui_dpy, tela), 0, 0, larg, alt, 1, gui_cor_borda, gui_cor_fundo);
+        j->fundo = gui_cor_fundo; j->larg = larg; j->alt = alt;   // v9.17 (M1): p/ o buffer dos rotulos
         char *titulo_l1 = gui_latin1(titulo);
         XStoreName(gui_dpy, j->xwin, titulo_l1);
         valor_decref(v_str(titulo_l1));
@@ -3277,12 +3780,14 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->bg_r = br; w->bg_g = bg; w->bg_b = bb;
         snprintf(w->hex_texto, sizeof w->hex_texto, "%s", hex);
         w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, w->larg, w->alt, 1, gui_cor_borda, com_cor ? cor_f : gui_cor_botao);
-        XSelectInput(gui_dpy, w->xwin, com_cor
-            ? (ExposureMask | ButtonPressMask | ButtonReleaseMask | EnterWindowMask | LeaveWindowMask)
-            : (ExposureMask | ButtonPressMask));
+        // v9.17 (build134, M2+M3): Enter/Leave INCONDICIONAIS
+        // (antes o botao simples nao os recebia: sem hover e
+        // sem dica). O cursor de mao marca o botao clicavel.
+        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask | ButtonReleaseMask | EnterWindowMask | LeaveWindowMask);
+        (void)com_cor;
+        if (gui_cursor_mao) XDefineCursor(gui_dpy, w->xwin, gui_cursor_mao);
         w->texto = texto;
         w->callback = xstrdup(args[icb].s);
-        w->env_cb = env;
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
         return v_int(w->id);
@@ -3348,7 +3853,10 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         gui_abrir(linha);
         char *f0 = fmt(args[0]); char *b0 = fmt(args[1]); char *t0 = fmt(args[2]);
         gui_cor_fundo = gui_cor(f0, gui_cor_fundo);
-        // v9.8: o RGB do fundo alimenta a mistura do alfa dos PNG.
+        // v9.8: o RGB do fundo alimentava a mistura do alfa dos
+        // PNG; v9.15: so o fallback opaco o lia; v9.16: idem -
+        // so o fallback sem SHAPE mistura contra ele (o plano
+        // B desenha a cor crua e recorta pela mascara).
         if (f0[0] == '#' && strlen(f0) == 7) {
             unsigned int r = 0, g = 0, b = 0;
             if (sscanf(f0 + 1, "%02x%02x%02x", &r, &g, &b) == 3) {
@@ -3414,7 +3922,6 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->larg = larg; w->alt = alt;
         w->texto = fmt(args[6]);   // fica com a referencia: e o argumento do clique
         w->callback = xstrdup(args[5].s);
-        w->env_cb = env;
         if (nargs == 8) {
             // v9.14 (Luna): cor_hover opcional - a area ganha
             // realce arredondado no hover/pressionado (desenho
@@ -3435,10 +3942,13 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
             // o soltar cheguem a ESTA area mesmo se o ponteiro
             // sair dela no meio do gesto.
             at.event_mask = ButtonPressMask | ButtonReleaseMask | Button1MotionMask | EnterWindowMask | LeaveWindowMask;
+            // v9.17 (build134, M2): a area e clicavel - cursor
+            // de mao (a mascara CWCursor entra na criacao).
+            at.cursor = gui_cursor_mao;
             w->xwin = XCreateWindow(gui_dpy, j->xwin, w->x, w->y,
                                     (unsigned)larg, (unsigned)alt, 0, 0,
                                     InputOnly, CopyFromParent,
-                                    CWEventMask, &at);
+                                    CWEventMask | (gui_cursor_mao ? CWCursor : 0), &at);
         }
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
@@ -3451,6 +3961,14 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
     // diz QUAL botao gerou ESTE clique: o despacho grava o valor
     // antes de chamar o callback. Fora de um clique, devolve o
     // botao do clique mais recente (1 no inicio). ---
+    // --- GUI v9.18 (2.18): erros_x() devolve quantos erros X o
+    // handler proprio contou e ignorou desde a abertura da
+    // tela (v9.14: erro X nao mata mais o processo, mas a
+    // contagem vivia sem leitor). Sem tela aberta, devolve 0.
+    if (strcmp(nome, "erros_x") == 0) {
+        if (nargs != 0) die(linha, "erros_x() nao espera argumentos");
+        return v_int(gui_erros_x);
+    }
     if (strcmp(nome, "clique_botao") == 0) {
         if (nargs != 0) die(linha, "clique_botao() nao espera argumentos");
         return v_int(gui_ultimo_botao);
@@ -3605,7 +4123,8 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
     // --- GUI v9.5 (EWMH): ativar_janela(id) pede ao gerenciador
     // que traga a janela para a frente e a desminimize, com a
     // mensagem _NET_ACTIVE_WINDOW na raiz (fonte = aplicativo).
-    // Devolve verdadeiro; id desconhecido e ignorado pelo WM. ---
+    // Devolve verdadeiro se o envio foi aceito; id desconhecido
+    // e ignorado pelo WM. ---
     if (strcmp(nome, "ativar_janela") == 0) {
         if (nargs != 1) die(linha, "ativar_janela() espera 1 argumento: o id da janela");
         gui_abrir(linha);
@@ -3622,8 +4141,11 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         ev.xclient.data.l[0] = 1;   // origem: aplicativo
         ev.xclient.data.l[1] = CurrentTime;
         ev.xclient.data.l[2] = 0;   // janela ativa atual: nenhuma
-        XSendEvent(gui_dpy, raiz, False,
-                   SubstructureRedirectMask | SubstructureNotifyMask, &ev);
+        // v9.18 (2.18): o retorno do XSendEvent e conferido -
+        // antes ativar_janela() devolvia verdadeiro sempre.
+        if (!XSendEvent(gui_dpy, raiz, False,
+                        SubstructureRedirectMask | SubstructureNotifyMask, &ev))
+            return v_bool(0);
         XFlush(gui_dpy);
         return v_bool(1);
     }
@@ -3655,22 +4177,11 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         int ok = gui_carregar_rgb(caminho, &rgb, &iw, &ih);
         valor_decref(v_str(caminho));
         if (!ok) { free(rgb); die_fmt(linha, "imagem(): formato de imagem invalido ou nao suportado (use PNG ou JPEG): %s", pedido); }
-        int tela = DefaultScreen(gui_dpy);
-        Visual *vis = DefaultVisual(gui_dpy, tela);
-        int prof = DefaultDepth(gui_dpy, tela);
-        char *dados = malloc((size_t)larg * alt * 4);
-        if (!dados) { free(rgb); valor_decref(v_str(pedido)); die(linha, "imagem(): sem memoria"); }
-        XImage *ximg = XCreateImage(gui_dpy, vis, prof, ZPixmap, 0, dados, larg, alt, 32, larg * 4);
-        if (!ximg) { free(dados); free(rgb); valor_decref(v_str(pedido)); die(linha, "imagem(): nao consegui criar a imagem na tela"); }
-        for (int y = 0; y < alt; y++) {
-            int sy = (int)((long)y * ih / alt);
-            for (int x = 0; x < larg; x++) {
-                int sx = (int)((long)x * iw / larg);
-                unsigned char *px = rgb + ((size_t)sy * iw + sx) * 3;
-                XPutPixel(ximg, x, y, gui_pixel_rgb(vis, px[0], px[1], px[2]));
-            }
-        }
-        free(rgb);
+        // v9.15 (alfa, §4.2.2): a escala e vizinho-mais-proximo
+        // como sempre, sem mudar indices - so carrega o 4o byte
+        // junto. O buffer decodificado (RGBA reto) NAO e
+        // premultiplicado: quem trata o alfa e a apresentacao
+        // (v9.16: mascara XShape ou mistura do fallback).
         GuiWidget *w = &j->widgets[j->n_widgets];
         memset(w, 0, sizeof *w);
         w->tipo = 5;
@@ -3678,11 +4189,109 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->selecionado = -1;
         w->x = (int)como_float(args[2]); w->y = (int)como_float(args[3]);
         w->larg = larg; w->alt = alt;
-        w->ximg = ximg;
         w->texto = pedido;   // fica com a referencia: e o caminho (argumento do clique)
-        if (nargs == 7) { w->callback = xstrdup(args[6].s); w->env_cb = env; }
-        w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, larg, alt, 0, gui_cor_borda, gui_cor_fundo);
-        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask);
+        if (nargs == 7) w->callback = xstrdup(args[6].s);
+        int tela = DefaultScreen(gui_dpy);
+        // v9.16 (alfa, PLANO B - F4-revisao §4.2.3): a escala
+        // (vizinho-mais-proximo, mesmos indices de sempre)
+        // guarda o RGBA escalado num buffer proprio, porque o
+        // caminho de apresentacao so pode ser escolhido com o
+        // alfa inteiro na mao:
+        //  - NENHUM a<255 (PNG opaco, JPEG): o caminho opaco
+        //    de sempre, bit a bit - a mistura com a=255 e a
+        //    identidade, como era no degrau B;
+        //  - algum a<255 + extensao SHAPE: PLANO B - a
+        //    janela-filha e RECORTADA por mascara de 1 bit
+        //    (a>=128 dentro) e os pixels guardam a cor CRUA;
+        //    fora da mascara a janela nao existe e aparece o
+        //    fundo real (o gradiente), sem compositor;
+        //  - algum a<255 e SEM SHAPE: o fallback de sempre
+        //    (mistura contra gui_fundo_* + XPutImage opaco).
+        // (O degrau A/XRender do 9.15 saiu inteiro: sem
+        // compositor, a janela ARGB mostrava os cantos
+        // transparentes PRETOS - foto f4-02 do aceite.)
+        unsigned char *escalado = malloc((size_t)larg * alt * 4);
+        if (!escalado) { free(rgb); valor_decref(v_str(pedido)); die(linha, "imagem(): sem memoria"); }
+        int tem_alfa = 0;
+        for (int y = 0; y < alt; y++) {
+            int sy = (int)((long)y * ih / alt);
+            for (int x = 0; x < larg; x++) {
+                int sx = (int)((long)x * iw / larg);
+                unsigned char *de = rgb + ((size_t)sy * iw + sx) * 4;
+                unsigned char *para = escalado + ((size_t)y * larg + x) * 4;
+                para[0] = de[0]; para[1] = de[1]; para[2] = de[2]; para[3] = de[3];
+                if (de[3] < 255) tem_alfa = 1;
+            }
+        }
+        int usar_forma = tem_alfa && gui_shape_disponivel();
+        // XImage na profundidade padrao, como sempre: no
+        // plano B os pixels vao com a cor CRUA (a mascara e
+        // quem compoe com o fundo); nos demais casos, a
+        // mistura contra gui_fundo_* de sempre (identidade
+        // quando a=255, ou seja, imagem opaca bit a bit).
+        {
+            Visual *vis = DefaultVisual(gui_dpy, tela);
+            int prof = DefaultDepth(gui_dpy, tela);
+            char *dados = malloc((size_t)larg * alt * 4);
+            if (!dados) { free(escalado); free(rgb); valor_decref(v_str(pedido)); die(linha, "imagem(): sem memoria"); }
+            XImage *ximg = XCreateImage(gui_dpy, vis, prof, ZPixmap, 0, dados, (unsigned int)larg, (unsigned int)alt, 32, larg * 4);
+            if (!ximg) { free(dados); free(escalado); free(rgb); valor_decref(v_str(pedido)); die(linha, "imagem(): nao consegui criar a imagem na tela"); }
+            for (int y = 0; y < alt; y++) {
+                for (int x = 0; x < larg; x++) {
+                    unsigned char *px = escalado + ((size_t)y * larg + x) * 4;
+                    int r, g, b;
+                    if (usar_forma) {
+                        r = px[0]; g = px[1]; b = px[2];
+                    } else {
+                        unsigned int a = px[3], inv = 255 - a;
+                        r = (int)((px[0] * a + (unsigned int)gui_fundo_r * inv) / 255);
+                        g = (int)((px[1] * a + (unsigned int)gui_fundo_g * inv) / 255);
+                        b = (int)((px[2] * a + (unsigned int)gui_fundo_b * inv) / 255);
+                    }
+                    XPutPixel(ximg, x, y, gui_pixel_rgb(vis, r, g, b));
+                }
+            }
+            w->ximg = ximg;
+            w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, (unsigned int)larg, (unsigned int)alt, 0, gui_cor_borda, gui_cor_fundo);
+            if (usar_forma) {
+                // Mascara de 1 bit dos pixels visiveis
+                // (a>=128), montada por corridas horizontais
+                // num pixmap de profundidade 1. O servidor
+                // COPIA a forma na chamada (a janela fica
+                // dona dela): o pixmap pode ser liberado em
+                // seguida. Se a mascara falhar, a janela
+                // fica retangular com a cor crua - degradado,
+                // nunca preto.
+                Pixmap mascara = XCreatePixmap(gui_dpy, w->xwin, (unsigned int)larg, (unsigned int)alt, 1);
+                if (mascara) {
+                    GC gc_m = XCreateGC(gui_dpy, mascara, 0, NULL);
+                    XSetForeground(gui_dpy, gc_m, 0);
+                    XFillRectangle(gui_dpy, mascara, gc_m, 0, 0, (unsigned int)larg, (unsigned int)alt);
+                    XSetForeground(gui_dpy, gc_m, 1);
+                    for (int y = 0; y < alt; y++) {
+                        int x = 0;
+                        while (x < larg) {
+                            if (escalado[((size_t)y * larg + x) * 4 + 3] >= 128) {
+                                int ini = x;
+                                while (x < larg && escalado[((size_t)y * larg + x) * 4 + 3] >= 128) x++;
+                                XFillRectangle(gui_dpy, mascara, gc_m, ini, y, (unsigned int)(x - ini), 1);
+                            } else x++;
+                        }
+                    }
+                    XShapeCombineMask(gui_dpy, w->xwin, ShapeBounding, 0, 0, mascara, ShapeSet);
+                    XFreeGC(gui_dpy, gc_m);
+                    XFreePixmap(gui_dpy, mascara);
+                    w->img_forma = 1;
+                }
+            }
+        }
+        free(escalado);
+        free(rgb);
+        // v9.17 (build134, M2+M3): Enter/Leave entram (dica);
+        // o cursor e o de mao SO quando a imagem e clicavel
+        // (tem funcao de clique).
+        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask | EnterWindowMask | LeaveWindowMask);
+        if (w->callback && gui_cursor_mao) XDefineCursor(gui_dpy, w->xwin, gui_cursor_mao);
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
         return v_int(w->id);
@@ -3703,7 +4312,10 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->larg = (int)como_float(args[3]); if (w->larg < 40) w->larg = 40;
         w->alt = 28;
         w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, w->larg, w->alt, 1, gui_cor_borda, gui_cor_botao);
-        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask | KeyPressMask);
+        // v9.17 (build134, M2+M3): Enter/Leave entram (dica) e
+        // o cursor e o de TEXTO (convencao dos campos).
+        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask | KeyPressMask | EnterWindowMask | LeaveWindowMask);
+        if (gui_cursor_texto) XDefineCursor(gui_dpy, w->xwin, gui_cursor_texto);
         w->texto = xstrdup("");
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
@@ -3717,7 +4329,6 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         if (!achar_funcao(args[1].s)) die_fmt(linha, "ao_enviar(): funcao nao definida: %s", args[1].s);
         if (w->callback) valor_decref(v_str(w->callback));
         w->callback = xstrdup(args[1].s);
-        w->env_cb = env;
         return v_nulo();
     }
     if (strcmp(nome, "valor") == 0) {
@@ -3748,11 +4359,13 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->larg = (int)como_float(args[4]); if (w->larg < 40) w->larg = 40;
         w->alt = (int)como_float(args[5]); if (w->alt < 20) w->alt = 20;
         for (int i = 0; i < args[1].lista->n; i++)
-            gui_lista_add(w, fmt(args[1].lista->itens[i]));
+            gui_lista_add(w, fmt(args[1].lista->itens[i]), linha);
         w->xwin = XCreateSimpleWindow(gui_dpy, j->xwin, w->x, w->y, w->larg, w->alt, 1, gui_cor_borda, gui_cor_fundo);
-        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask);
+        // v9.17 (build134, M2+M3): Enter/Leave entram (dica) e
+        // o cursor e o de mao (item de lista e clicavel).
+        XSelectInput(gui_dpy, w->xwin, ExposureMask | ButtonPressMask | EnterWindowMask | LeaveWindowMask);
+        if (gui_cursor_mao) XDefineCursor(gui_dpy, w->xwin, gui_cursor_mao);
         w->callback = xstrdup(args[6].s);
-        w->env_cb = env;
         j->n_widgets++;
         if (j->mostrada) XMapWindow(gui_dpy, w->xwin);
         return v_int(w->id);
@@ -3762,7 +4375,7 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         GuiJanela *j = NULL;
         GuiWidget *w = gui_pegar_widget(args[0], linha, "adicionar_item", &j);
         if (w->tipo != 4) die(linha, "adicionar_item(): o elemento nao e uma lista");
-        gui_lista_add(w, fmt(args[1]));
+        gui_lista_add(w, fmt(args[1]), linha);
         if (j->mostrada) { gui_desenhar_lista(w); XFlush(gui_dpy); }
         return v_nulo();
     }
@@ -3799,11 +4412,12 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         if (w->tipo == 1) {
             char *novo = fmt(args[1]);
             int larg_novo = gui_larg_texto(novo);
-            if (j->mostrada) {   // apaga a area do texto antigo
-                int larg = w->larg > larg_novo ? w->larg : larg_novo;
-                XSetForeground(gui_dpy, gui_gc, gui_cor_fundo);
-                XFillRectangle(gui_dpy, j->xwin, gui_gc, w->x, w->y, larg, w->alt);
-            }
+            // v9.17 (build134, M1): o XFillRectangle que apagava
+            // o texto antigo DIRETO na janela saiu - era um dos
+            // gestos do piscar (o relogio da barra, a cada
+            // segundo). O redesenho bufferizado de
+            // gui_desenhar_rotulos repinta a janela inteira a
+            // partir do fundo, cobrindo a area do texto antigo.
             valor_decref(v_str(w->texto));
             w->texto = novo;
             w->larg = larg_novo;
@@ -3842,15 +4456,15 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
             if (gui_n_timers >= GUI_MAX_TIMERS) die(linha, "temporizador(): limite de temporizadores atingido");
             t = &gui_timers[gui_n_timers++];
         }
-        // (o callback antigo da vaga reaproveitada nao e
-        // liberado: as cadeias do motor sao do alocador
-        // proprio (str_alloc) e o registro original tambem
-        // nao liberava - vaza o mesmo tanto de antes.)
+        // v9.18 (2.15): a vaga reaproveitada pode ainda guardar
+        // o callback do registro anterior (timer desativado por
+        // erro, sem passar pelo gui_destruir) - libera ANTES de
+        // sobrescrever, como o ao_enviar ja fazia com o widget.
+        if (t->callback) valor_decref(v_str(t->callback));
         t->ativo = 1;
         t->intervalo = ms;
         t->proximo = gui_agora_ms() + ms;
         t->callback = xstrdup(args[1].s);
-        t->env_cb = env;
         // v9.6: o temporizador nasce vinculado a janela mais recente
         // ainda aberta (a tela que o registrou). Quando ela fechar,
         // gui_destruir() cancela o temporizador - nada de tique orfao
@@ -3875,8 +4489,11 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         w->selecionado = -1;
         w->x = (int)como_float(args[1]); w->y = (int)como_float(args[2]);
         w->larg = (int)como_float(args[3]); w->alt = (int)como_float(args[4]);
-        w->cor_fundo = gui_cor(fmt(args[5]), gui_cor_botao);
-        w->cor_borda = gui_cor(fmt(args[6]), gui_cor_borda);
+        // v9.18 (2.14): fmt() devolve string nova com posse do
+        // chamador e gui_cor() nao assume a posse - decrefar
+        // depois de usar, o padrao do rotulo_cor neste arquivo.
+        { char *cf = fmt(args[5]); w->cor_fundo = gui_cor(cf, gui_cor_botao); valor_decref(v_str(cf)); }
+        { char *cb = fmt(args[6]); w->cor_borda = gui_cor(cb, gui_cor_borda); valor_decref(v_str(cb)); }
         if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
         return v_int(w->id);
     }
@@ -3903,7 +4520,31 @@ static Valor chamar(const char *nome, Valor *args, int nargs, Env *env, int linh
         GuiWidget *w = gui_pegar_widget(args[0], linha, "mudar_progresso", &j);
         if (w->tipo != 8) die(linha, "mudar_progresso(): o elemento nao e uma barra_progresso");
         w->valor_pct = (int)como_float(args[1]);
-        if (j->mostrada) { gui_desenhar_barra(j->xwin, w); XFlush(gui_dpy); }
+        // v9.17 (build134, M1): redesenha pela via BUFFERIZADA
+        // (gui_desenhar_rotulos monta a camada no pixmap, a
+        // barra incluida) em vez de desenhar a barra direto
+        // na janela.
+        if (j->mostrada) { gui_desenhar_rotulos(j); XFlush(gui_dpy); }
+        return v_nulo();
+    }
+    // --- GUI v9.17 (build134, M3): dica(elemento, texto)
+    // guarda o texto do BALAO DE LEGENDA do elemento; com o
+    // mouse parado sobre ele por 600 ms, o balao aparece
+    // perto do ponteiro e some no Leave, no clique e na
+    // tecla. Texto vazio LIMPA a dica. Vale para os tipos
+    // com janela propria (2 botao, 3 campo, 4 lista, 5
+    // imagem, 6 area_clique). No ROTULO (tipo 1, sem janela
+    // propria) a dica e aceita e guardada, mas o balao NAO
+    // dispara: quem segue o ponteiro e a janela do elemento,
+    // e o rotulo nao tem uma - limitacao registrada.
+    if (strcmp(nome, "dica") == 0) {
+        if (nargs != 2) die(linha, "dica() espera 2 argumentos: elemento, texto");
+        GuiWidget *w = gui_pegar_widget(args[0], linha, "dica", NULL);
+        char *novo = fmt(args[1]);
+        if (w->dica) { valor_decref(v_str(w->dica)); w->dica = NULL; }
+        if (novo[0]) w->dica = novo;
+        else valor_decref(v_str(novo));
+        if (gui_dica_alvo == w && !w->dica) gui_dica_esconder();
         return v_nulo();
     }
     // --- funcao do usuario ---
@@ -3968,7 +4609,7 @@ static Valor avaliar(No *no, Env *env) {
                     args[i] = v_str(xstrdup(no->filhos[i]->s));
                 else args[i] = avaliar(no->filhos[i], env);
             }
-            Valor r = chamar(no->s, args, nargs, env, no->linha);
+            Valor r = chamar(no->s, args, nargs, no->linha);
             for (int i = 0; i < nargs; i++) valor_decref(args[i]);
             return r;
         }
@@ -4076,6 +4717,13 @@ static int executar(No *bloco, Env *env) {
             case N_RETORNE: retorno_valor = avaliar(s->filhos[0], env); return 1;
             case N_TENTAR: {
                 int salvo = n_tratadores;
+                // v9.17 (build134, M4, auditoria item 1): TRAVA
+                // da pilha de tratadores - aos 128 ativos, em
+                // vez de escrever FORA do array (o SIGSEGV da
+                // auditoria), o estouro vira um erro comum:
+                // o die() desvia para o tratador vigente, ou
+                // seja, o tentar/erro de fora CAPTURA.
+                if (salvo >= 128) die(s->linha, "tentar/erro aninhado demais (limite de 128)");
                 n_tratadores++;
                 if (setjmp(tratadores[salvo]) == 0) {
                     int st = executar(s->filhos[0], env);
@@ -4103,7 +4751,7 @@ static int executar(No *bloco, Env *env) {
 }
 
 int main(int argc, char **argv) {
-    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.14 (motor nativo em C)\n"); return 0; }
+    if (argc >= 2 && strcmp(argv[1], "--versao") == 0) { printf("Propria 9.18 (motor nativo em C)\n"); return 0; }
     if (argc < 2) { fprintf(stderr, "Uso: propria-c arquivo.propria [argumentos...]\n"); return 1; }
     const char *lim = getenv("PROPRIA_LIMITE_PASSOS");
     if (lim) limite_passos = strtoll(lim, NULL, 10);
