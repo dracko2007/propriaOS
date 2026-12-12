@@ -1,0 +1,47 @@
+PROVAS DA FRENTE A (instalador) - build140-auditoria
+Data: 2026-12-13. Log bruto completo: resultado_bruto.txt (mesma pasta).
+Scripts: teste_instalar.py (mock de run/subprocess/ler_gpt/blkid/sysfs),
+teste_identificar.sh + fakebin/blkid (fixture) e fakebin/mount.
+
+SINTAXE
+PASS py_compile instalar.py (python3 -m py_compile, sem erro)
+PASS sh -n identificar.sh
+PASS instalador.propria conferido por leitura/grep (nao ha compilador
+     isolado nesta frente): nenhuma forma 'erro <variavel>'; o unico
+     bloco tentar/erro do arquivo segue '} erro {}' (linha 614);
+     funcoes novas (firmware_live, t3_reinstalar) usam so construcoes
+     ja presentes no arquivo (seja/se/retorne/executar_cmd/adicionar).
+PASS nenhum travessao longo nos 3 arquivos editados (grep)
+
+TESTE PYTHON (teste_instalar.py) - TOTAL: 12 testes, 0 falhas, rc=0
+PASS a1 ESP novo: mkfs.vfat chamado no ESP criado (/dev/sdb1)
+PASS a2 ESP preexistente: mkfs.vfat NUNCA chamado nele; ESP reusado
+     e entregue ao GRUB (/dev/sdb1, firmware=efi)
+PASS a3 firmware=bios: ESP preexistente nem adotado (dev_esp=None)
+PASS b1 firmware=efi: grub-install i386-pc nunca chamado; ramo
+     x86_64-efi com --bootloader-id=PropriaOS chamado; NVRAM
+     verificado (verificar_entrada_uefi)
+PASS b2 firmware=bios: so i386-pc; ramo EFI/NVRAM nunca chamado
+PASS c UUID vazio persistente: aborta (rc=1) antes da copia
+PASS d alvo sda2 (partition existe no sysfs, mock): recusado, rc=1,
+     nenhum comando executado
+PASS e encolher mirando particao ntfs: recusado pela guarda 3.12,
+     rc=1, nenhuma operacao destrutiva
+PASS f permitir_disco_boot=sim nao destrava mais: disco de boot
+     recusado, rc=1
+PASS g (extra 2.5) setor logico 4096 (4Kn): recusado visivelmente
+PASS h (extra 2.1) reinstalar: mkfs.ext4 so na RAIZ (/dev/sdb1);
+     PROPRIA_DADOS reusada sem formatar; copia executada; rc=0
+PASS i (extra 2.3) mount dos dados falhando: finally desmonta a
+     raiz (umount MNT_RAIZ registrado)
+
+TESTE SHELL (teste_identificar.sh) - rc=0
+PASS identificar nvme0n1p1 listado
+PASS identificar nvme0n1p2 listado
+PASS identificar mmcblk0p1 listado
+PASS identificar mmcblk0p2 listado
+PASS identificar sda1 listado (regressao)
+PASS identificar sda2 listado (regressao)
+PASS identificar sem vazamento entre discos
+
+RESULTADO GERAL: PASS (19/19 verificacoes)

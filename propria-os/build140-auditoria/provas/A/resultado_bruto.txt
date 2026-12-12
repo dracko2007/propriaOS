@@ -1,0 +1,108 @@
+=== py_compile instalar.py ===
+PASS py_compile instalar.py
+
+=== sh -n identificar.sh ===
+PASS sh -n identificar.sh
+
+=== teste_instalar.py ===
+FASE: particionando sdb (modo livre)
+PROG:10|particionar concluido
+FASE: formatando (raiz 6144 MiB, dados 33598 MiB)
+PROG:25|formatar concluido
+FASE: copiando o sistema (pode demorar)
+PROG:80|copiar concluido
+FASE: preparando a particao de dados
+FASE: instalando o bootloader (GRUB)
+PROG:90|bootloader concluido
+FASE: aplicando a senha no sistema instalado
+
+PROG:100|senha concluido
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+PASS a1 ESP novo: mkfs.vfat chamado no ESP criado rc=0 mkfs_vfat=[['mkfs.vfat', '-F', '32', '-n', 'ESP', '/dev/sdb1']]
+FASE: particionando sdb (modo livre)
+PROG:10|particionar concluido
+FASE: formatando (raiz 6144 MiB, dados 33853 MiB)
+PROG:25|formatar concluido
+FASE: copiando o sistema (pode demorar)
+PROG:80|copiar concluido
+FASE: preparando a particao de dados
+FASE: instalando o bootloader (GRUB)
+PROG:90|bootloader concluido
+FASE: aplicando a senha no sistema instalado
+
+PROG:100|senha concluido
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+PASS a2 ESP preexistente: mkfs.vfat NUNCA chamado nele rc=0 mkfs_vfat=[] grub=('sdb', '/dev/sdb1', 'UUID-RAIZ-1234', 'efi')
+FASE: particionando sdb (modo livre)
+PROG:10|particionar concluido
+FASE: formatando (raiz 6144 MiB, dados 33853 MiB)
+PROG:25|formatar concluido
+FASE: copiando o sistema (pode demorar)
+PROG:80|copiar concluido
+FASE: preparando a particao de dados
+FASE: instalando o bootloader (GRUB)
+PROG:90|bootloader concluido
+FASE: aplicando a senha no sistema instalado
+
+PROG:100|senha concluido
+CONCLUIDO: Propria OS instalado em sdb - remova a midia de instalacao e reinicie pelo disco
+PASS a3 firmware=bios: ESP preexistente nem adotado rc=0 grub=('sdb', None, 'UUID-RAIZ-1234', 'bios')
+ 
+PASS b1 firmware=efi: grub-install i386-pc nunca chamado argv=[['modprobe', 'vfat'], ['mount', '-t', 'vfat', '/dev/sdb1', '/tmp/provaMNT-bvknvdze/esp'], ['/opt/propria/instalador/payload/grub/bin/grub-install', '--target=x86_64-efi', '--directory=/opt/propria/instalador/payload/grub/grub-lib/x86_64-efi', '--boot-directory=/tmp/provagrub-vhg8fpnu/boot', '--efi-directory=/tmp/provaMNT-bvknvdze/esp', '--bootloader-id=PropriaOS', '--recheck']]
+ 
+PASS b2 firmware=bios: ramo EFI/NVRAM nunca chamado argv=[['/opt/propria/instalador/payload/grub/bin/grub-install', '--target=i386-pc', '--directory=/opt/propria/instalador/payload/grub/grub-lib/i386-pc', '--boot-directory=/tmp/provagrub-jl_n5obw/boot', '--recheck', '/dev/sdb']] nvram=[]
+FASE: particionando sdb (modo livre)
+PROG:10|particionar concluido
+FASE: formatando (raiz 6144 MiB, dados 33854 MiB)
+PROG:25|formatar concluido
+ERRO: UUID da particao raiz nao identificado apos a formatacao - instalacao abortada antes da copia
+PASS c UUID vazio persistente: aborta antes da copia rc=1 copiou=False
+ERRO: sda2 e uma particao, nao um disco inteiro - recusado
+PASS d alvo sda2 (partition existe): recusado rc=1 run=[]
+FASE: particionando sdb (modo encolher)
+ERRO: /dev/sdb1 e uma particao ntfs - operacao destrutiva recusada (guarda do instalador)
+PASS e encolher mirando particao ntfs: recusado pela guarda rc=1 destrutivas=[]
+ERRO: sdb e o disco de boot/sistema - recusado
+PASS f permitir_disco_boot=sim nao destrava mais rc=1
+ERRO: sdb tem setor logico de 4096 bytes (4Kn) - este instalador so opera discos de setor 512; nada foi alterado
+PASS g setor logico 4096 (4Kn): recusado visivelmente rc=1
+FASE: reinstalando em sdb - procurando a instalacao
+PROG:10|particionar concluido
+FASE: recriando so a raiz /dev/sdb1 (dados /dev/sdb2 preservados sem formatar)
+PROG:25|formatar concluido
+FASE: copiando o sistema (pode demorar)
+PROG:80|copiar concluido
+FASE: instalando o bootloader (GRUB)
+PROG:90|bootloader concluido
+FASE: aplicando a senha no sistema instalado
+
+PROG:100|senha concluido
+CONCLUIDO: Propria OS reinstalado em sdb - a particao de dados foi preservada; remova a midia e reinicie
+PASS h reinstalar: recria so a RAIZ, DADOS sem formatar rc=0 mkfs=[['mkfs.ext4', '-q', '-F', '-L', 'PROPRIA_RAIZ', '/dev/sdb1']]
+FASE: particionando sdb (modo livre)
+PROG:10|particionar concluido
+FASE: formatando (raiz 6144 MiB, dados 33854 MiB)
+PROG:25|formatar concluido
+FASE: copiando o sistema (pode demorar)
+PASS i mount dos dados falha: raiz desmontada no finally desmontagens=[['umount', '/tmp/provaMNT-f78a7ab8/dados'], ['umount', '/tmp/provaMNT-f78a7ab8/raiz']]
+TOTAL: 12 testes, 0 falhas
+rc_python=0
+
+=== teste_identificar.sh ===
+--- nvme0n1 ---
+nvme0n1p1|0|vfat|ESP|-|
+nvme0n1p2|0|ext4|DEBIAN|-|
+PASS identificar nvme0n1p1 listado
+PASS identificar nvme0n1p2 listado
+--- mmcblk0 ---
+mmcblk0p1|0|vfat|ESP|-|
+mmcblk0p2|0|ext4|DADOS|-|
+PASS identificar mmcblk0p1 listado
+PASS identificar mmcblk0p2 listado
+--- sda ---
+sda1|0|vfat|ESP|-|
+sda2|0|ntfs|NTFS|-|
+PASS identificar sda1 listado
+PASS identificar sda2 listado
+PASS identificar sem vazamento entre discos
+rc_sh=0

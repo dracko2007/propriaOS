@@ -1,0 +1,3 @@
+#!/bin/sh
+# mount falso: sempre falha (a identificacao segue sem descricao)
+exit 1

@@ -1,0 +1,62 @@
+== teste_aplicar.py ==
+ota: aplicando componente 1 de 2 (0%): compA 2.0
+ota: extraindo compA: 1 de 2 arquivos (50%)
+ota: extraindo compA: 2 de 2 arquivos (100%)
+ota: componente aplicado: compA -> versao 2.0 (backup em anteriores/) [1 de 2 - 50%]
+ota: aplicando componente 2 de 2 (50%): compB 2.0
+ota: extraindo compB: 1 de 2 arquivos (50%)
+ota: extraindo compB: 2 de 2 arquivos (100%)
+PASS a1 queda simulada levantou excecao
+PASS a2 compA foi trocado antes da queda
+PASS a3 backup de compA e a versao BOA
+PASS a4 aplicados.txt marca compA (e nao compB)
+PASS a5 pendentes.json sobreviveu a queda
+ota: aplicando componente 1 de 2 (0%): compA 2.0
+ota: componente compA ja aplicado neste ciclo (marca em aplicados.txt); backup preservado
+ota: aplicando componente 2 de 2 (50%): compB 2.0
+ota: extraindo compB: 1 de 2 arquivos (50%)
+ota: extraindo compB: 2 de 2 arquivos (100%)
+ota: componente aplicado: compB -> versao 2.0 (backup em anteriores/) [2 de 2 - 100%]
+ota: atualizacao aplicada (compA 2.0, compB 2.0); aguardando boot-ok do shell
+PASS a6 reexecucao concluiu compB
+PASS a7 backup de compA NAO foi refeito na reexecucao
+PASS a8 backup de compA continua sendo a versao BOA
+ota: ROLLBACK executado: componentes restaurados: compA 1.0, compB 1.0
+PASS a9 rollback restaura compA bom
+PASS a10 rollback restaura compB bom
+ota: DIVERGENCIA: sha256 de compA.tar.gz nao confere com o manifesto ancorado; nada aplicado
+PASS b1 pacote com sha divergente NAO foi aplicado
+PASS b2 nenhum backup foi feito no cenario divergente
+PASS b3 divergencia registrada no ota.log
+ota: aplicando componente 1 de 1 (0%): compA 2.0
+ota: extraindo compA: 1 de 2 arquivos (50%)
+ota: extraindo compA: 2 de 2 arquivos (100%)
+ota: DIVERGENCIA: versao.txt de compA e 9.9.9, mas o plano declara 2.0; pacote recusado
+PASS c1 pacote com versao.txt divergente NAO foi aplicado
+PASS c2 versao ativa continua 1.0
+PASS c3 divergencia de versao registrada no ota.log
+RESULTADO aplicar.py: PASS
+rc_aplicar=0
+== teste_estrutural.py ==
+PASS 1.5a ancora (ancorar elos) aparece no worker
+PASS 1.5b pendentes.json gravado DEPOIS da ancora
+PASS 1.5c except do worker faz shutil.rmtree(PEND, ignore_errors=True)
+PASS 3.10a ancorar escreve em indice.txt.tmp (p+'.tmp')
+PASS 3.10b ancorar faz fsync antes do rename
+PASS 3.10c nenhum append direto no indice restante
+PASS 3.3a guarda_versao definida
+PASS 3.3b guarda recusa versao menor que a maior ancorada
+PASS 3.3c guarda chamada ANTES de montar o plano
+PASS 2.20a verificar chama guarda_versao e conferir_cadeia
+PASS 2.20b conferencia vem antes do OK_VER no verificar
+PASS 2.19a rollback manual usa mv (troca de arvore)
+PASS 2.19b rollback manual nao usa mais cp -a (merge)
+PASS 2.19c rollback apaga aguardando-boot-ok e boots-falhos no mesmo passo
+PASS extra worker Python embutido compila (compile())
+PASS extra ordem no worker compilado: ancorar < pendentes.json
+RESULTADO estrutural: PASS
+rc_estrutural=0
+== extra: rollback manual (2.19) executado em arvore falsa ==
+PASS script cmd_rb extraido do .propria rodou em /bin/sh: saida OK
+PASS versao anterior restaurada por mv; arquivo so da versao nova removido (sem merge)
+PASS anteriores/compA consumido; aguardando-boot-ok e boots-falhos apagados; pendentes/ apagado

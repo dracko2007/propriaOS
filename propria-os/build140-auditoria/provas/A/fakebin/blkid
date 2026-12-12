@@ -1,0 +1,10 @@
+#!/bin/sh
+# blkid falso (fixture): particoes NVMe, eMMC e SATA de mentira
+cat <<'EOF'
+/dev/nvme0n1p1: LABEL="ESP" TYPE="vfat"
+/dev/nvme0n1p2: LABEL="DEBIAN" TYPE="ext4"
+/dev/mmcblk0p1: LABEL="ESP" TYPE="vfat"
+/dev/mmcblk0p2: LABEL="DADOS" TYPE="ext4"
+/dev/sda1: LABEL="ESP" TYPE="vfat"
+/dev/sda2: LABEL="NTFS" TYPE="ntfs"
+EOF
