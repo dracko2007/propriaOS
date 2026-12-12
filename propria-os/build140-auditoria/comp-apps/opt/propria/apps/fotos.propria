@@ -1,0 +1,91 @@
+# Fotos e Videos - galeria da pasta dados/midia (motor v9.3;
+# apps 9.3.2: miniaturas protegidas por tentar/erro).
+#
+# Grade de miniaturas com imagem() (so .png/.jpg/.jpeg; o resto e
+# ignorado). Clicar numa miniatura abre a foto grande numa janela;
+# o botao Fechar dessa janela volta para a galeria.
+#
+# CORRECAO 9.3.2: o imagem() do motor E FATAL para arquivo que
+# nao decodifica (ex.: um ".jpg" que na verdade e HEIC/WebP
+# renomeado, ou arquivo corrompido) - e como a janela so era
+# mostrada no fim, UM arquivo ruim em dados/midia matava o app
+# inteiro antes de qualquer janela aparecer (na maquina real o
+# clique "nao respondia"). Agora cada miniatura e a foto grande
+# carregam dentro de tentar/erro: o arquivo ruim e pulado,
+# marcado "(sem miniatura)" e contado no rodape; o resto da
+# galeria abre normalmente.
+#
+# LIMITE desta versao: sem rolagem - a grade mostra os primeiros
+# 12 itens (4 colunas x 3 linhas) e um rotulo diz quantos faltam.
+# Rode com cwd na raiz do Propria OS (os caminhos sao relativos:
+# dados/midia/...), como os outros apps graficos.
+
+funcao eh_foto(nome) {
+    seja n = minusculas(nome)
+    retorne termina_com(n, ".png") ou termina_com(n, ".jpg") ou termina_com(n, ".jpeg")
+}
+
+funcao ao_fechar_foto() {
+    fechar(janela_foto)
+}
+
+funcao ao_clicar_foto(caminho) {
+    janela_foto = janela("Foto", 900, 640)
+    tentar {
+        imagem(janela_foto, caminho, 10, 10, 880, 570)
+        botao(janela_foto, "Fechar", 10, 595, ao_fechar_foto)
+    } erro {
+        fechar(janela_foto)
+        mudar_texto(rot_estado, "Nao consegui abrir esta foto: formato nao suportado.")
+    }
+}
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+seja janela_foto = 0
+seja tela = janela("Fotos e Videos", 760, 620)
+rotulo(tela, "Fotos e Videos - dados/midia", 20, 14)
+
+seja saida = executar_cmd(["ls", "-1", "dados/midia"])
+seja fotos = []
+para nome em dividir(saida, "\n") {
+    seja n = aparar(nome)
+    se n != "" e eh_foto(n) {
+        adicionar(fotos, n)
+    }
+}
+
+se tamanho(fotos) == 0 {
+    rotulo(tela, "Nenhuma foto (.png/.jpg/.jpeg) em dados/midia.", 20, 60)
+}
+
+seja maximo = 12
+seja falhas = 0
+seja i = 0
+enquanto i < tamanho(fotos) e i < maximo {
+    seja coluna = i % 4
+    seja linha = (i - coluna) / 4
+    seja x = 20 + coluna * 182
+    seja y = 48 + linha * 168
+    tentar {
+        imagem(tela, "dados/midia/" + fotos[i], x, y, 160, 120, ao_clicar_foto)
+    } erro {
+        falhas = falhas + 1
+        rotulo(tela, "(sem miniatura)", x + 28, y + 52)
+    }
+    rotulo(tela, fotos[i], x, y + 128)
+    i = i + 1
+}
+seja resumo = texto(tamanho(fotos)) + " foto(s). Clique numa miniatura para ver grande."
+se tamanho(fotos) > maximo {
+    resumo = "Mostrando " + texto(maximo) + " de " + texto(tamanho(fotos)) + " fotos - faltam " + texto(tamanho(fotos) - maximo) + " (sem rolagem nesta versao)."
+}
+se falhas > 0 {
+    resumo = resumo + " " + texto(falhas) + " arquivo(s) nao puderam ser mostrados (formato nao suportado)."
+}
+seja rot_estado = rotulo(tela, resumo, 20, 556)
+botao(tela, "Fechar", 640, 580, ao_fechar)
+mostrar(tela)
+mostre "fotos encerrado"

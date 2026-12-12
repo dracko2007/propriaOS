@@ -1,0 +1,123 @@
+# Gerenciador de Dispositivos - Propria UX (build120, item 5
+# da rodada do dono): o que a secao Drivers das Configuracoes
+# tinha de embriao (a lista PCI/USB do drivers.sh dispositivos)
+# virando um app proprio no menu Programas.
+#
+# Mostra TODOS os dispositivos PCI e USB detectados, com o
+# driver de cada um (ou SEM DRIVER em destaque), o detalhe do
+# item selecionado e o resumo das impressoras (CUPS). E uma
+# tela de CONSULTA: instalar/habilitar drivers continua na
+# secao Drivers das Configuracoes e impressora se adiciona na
+# secao Impressoras - aqui o dono VE o hardware num lugar so,
+# como no Gerenciador de Dispositivos do Windows.
+
+seja sair = falso
+seja destino = ""
+seja jan = 0
+seja exibidos = []
+seja brutos = []
+seja rot_detalhe = 0
+seja rot_detalhe2 = 0
+
+funcao ir_para(nome) {
+    destino = nome
+    fechar(jan)
+}
+
+funcao ao_fechar_app() {
+    sair = verdadeiro
+    fechar(jan)
+}
+
+funcao ao_atualizar() {
+    ir_para("principal")
+}
+
+funcao ler_dispositivos() {
+    exibidos = []
+    brutos = []
+    tentar {
+        seja br = executar_cmd(["/bin/sh", "/opt/propria/sistema/drivers.sh", "dispositivos"])
+        seja grupo = ""
+        para l em dividir(br, "\n") {
+            seja p = dividir(aparar(l), "|")
+            se tamanho(p) == 4 {
+                se p[0] != grupo {
+                    grupo = p[0]
+                    adicionar(exibidos, "== " + grupo + " ==")
+                    adicionar(brutos, "")
+                }
+                seja drv = p[3]
+                se drv == "-" {
+                    drv = "SEM DRIVER"
+                } senao {
+                    drv = "driver: " + drv
+                }
+                adicionar(exibidos, p[1] + "  ·  " + p[2] + "  ·  " + drv)
+                adicionar(brutos, l)
+            }
+        }
+    } erro {}
+    se tamanho(exibidos) == 0 {
+        adicionar(exibidos, "(nenhum dispositivo listado)")
+        adicionar(brutos, "")
+    }
+}
+
+funcao ao_escolher(item) {
+    se comeca_com(item, "== ") {
+        retorne 0
+    }
+    seja i = 0
+    seja achou = -1
+    enquanto i < tamanho(exibidos) {
+        se exibidos[i] == item {
+            achou = i
+        }
+        i = i + 1
+    }
+    se achou < 0 {
+        retorne 0
+    }
+    seja p = dividir(aparar(brutos[achou]), "|")
+    se tamanho(p) == 4 {
+        mudar_texto(rot_detalhe, p[0] + ": " + p[1] + "  (" + p[2] + ")")
+        se p[3] == "-" {
+            mudar_texto(rot_detalhe2, "SEM DRIVER carregado - veja Configurações → Drivers (som/Bluetooth) ou aguarde pacote do hardware.")
+        } senao {
+            mudar_texto(rot_detalhe2, "Driver em uso: " + p[3])
+        }
+    }
+    retorne 0
+}
+
+funcao montar_principal() {
+    ler_dispositivos()
+    jan = janela("Gerenciador de Dispositivos", 700, 540)
+    posicao(jan, 333, 100)
+    rotulo(jan, "Gerenciador de Dispositivos", 20, 12)
+    rotulo(jan, "O hardware detectado nesta máquina e o driver de cada item.", 20, 36)
+    lista(jan, exibidos, 20, 64, 660, 300, ao_escolher)
+    rot_detalhe = rotulo(jan, "Selecione um dispositivo para ver o detalhe.", 20, 380)
+    rot_detalhe2 = rotulo(jan, "", 20, 404)
+    # Resumo das impressoras (CUPS, build120).
+    tentar {
+        seja est_imp = aparar(executar_cmd(["/bin/sh", "/opt/propria/sistema/impressoras.sh", "estado"]))
+        rotulo(jan, "Impressoras (CUPS): " + est_imp, 20, 436)
+    } erro {}
+    rotulo(jan, "Instalar drivers: Configurações → Drivers.", 20, 462)
+    rotulo(jan, "Adicionar impressora: Configurações → Impressoras.", 20, 484)
+    botao(jan, "Atualizar", 400, 492, ao_atualizar)
+    botao(jan, "Fechar", 530, 492, ao_fechar_app)
+}
+
+enquanto nao sair {
+    montar_principal()
+    mostrar(jan)
+    se destino != "" {
+        destino = ""
+    } senao {
+        sair = verdadeiro
+    }
+}
+mostre "dispositivos encerrado"

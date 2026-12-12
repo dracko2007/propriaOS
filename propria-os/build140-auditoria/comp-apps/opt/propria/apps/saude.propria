@@ -1,0 +1,104 @@
+# Saude do NAS - Propria UX (Etapa 6, B; apps 9.3.2: abertura
+# em duas fases, consulta protegida por tentar/erro).
+#
+# Mostra, por disco: modelo, SMART (smartctl -H: PASSED/FAILED) e
+# temperatura quando houver; o espaco livre/usado do disco de
+# dados; e o estado da corrente de eventos (D2). Os dados vem de
+# sistema/saude.py (o mesmo do comando `discos` do shell). Disco
+# que NAO passou no SMART ganha uma linha de ALERTA em destaque.
+# Sem SMART de verdade (disco virtual), mostra "indisponivel" -
+# nunca inventa. Botao Atualizar rele tudo (remonta a janela).
+#
+# CORRECAO 9.3.2: a versao anterior so chamava mostrar() DEPOIS
+# de executar o saude.py inteiro - e o smartctl pode demorar
+# dezenas de segundos por disco em hardware real (disco USB,
+# disco acordando). Resultado: clicar em Saude "nao respondia"
+# por um longo tempo, sem nenhuma janela. Agora a janela abre
+# NA HORA com "Consultando os discos..." e os dados entram por
+# um temporizador, ja dentro do loop de eventos; qualquer erro
+# inesperado da consulta vira texto na janela (tentar/erro), em
+# vez de matar o app.
+
+funcao ao_atualizar() {
+    fechar(jan)
+    montar()
+}
+
+funcao ao_fechar() {
+    fechar(jan)
+}
+
+funcao popular() {
+    se nao populado {
+        populado = verdadeiro
+        tentar {
+            seja saida = executar_cmd(["python3", "sistema/saude.py"])
+            mudar_texto(rot_status, "Estado atual dos discos:")
+            seja y = 88
+            para l em dividir(saida, "\n") {
+                seja p = dividir(aparar(l), "|")
+                se tamanho(p) == 5 {
+                    se p[0] == "DISCO" {
+                        seja linha = p[1] + ": " + p[3]
+                        se p[4] != "--" {
+                            linha = linha + ", " + p[4]
+                        }
+                        se p[2] != "desconhecido" {
+                            linha = linha + "  (" + p[2] + ")"
+                        }
+                        rotulo(jan, linha, 20, y)
+                        y = y + 26
+                        se p[3] == "SMART FAILED" {
+                            rotulo(jan, "ALERTA: disco " + p[1] + " nao passou no SMART", 20, y)
+                            y = y + 26
+                        }
+                    }
+                }
+                se tamanho(p) == 4 {
+                    se p[0] == "DADOS" {
+                        rotulo(jan, "Disco de dados: livre " + dividir(p[1], "=")[1] + " | usado " + dividir(p[2], "=")[1] + " | total " + dividir(p[3], "=")[1], 20, y)
+                        y = y + 26
+                    }
+                }
+                se tamanho(p) == 3 {
+                    se p[0] == "EVENTOS" {
+                        se p[1] == "integra" {
+                            rotulo(jan, "Eventos: corrente integra (" + p[2] + " eventos)", 20, y)
+                        } senao {
+                            se p[1] == "quebrada" {
+                                rotulo(jan, "Eventos: CORRENTE QUEBRADA na seq " + p[2], 20, y)
+                            } senao {
+                                rotulo(jan, "Eventos: indisponivel", 20, y)
+                            }
+                        }
+                        y = y + 26
+                    }
+                }
+            }
+            botao(jan, "Atualizar", 20, y + 14, ao_atualizar)
+            botao(jan, "Fechar", 200, y + 14, ao_fechar)
+        } erro {
+            mudar_texto(rot_status, "Nao foi possivel consultar os discos.")
+            botao(jan, "Atualizar", 20, 96, ao_atualizar)
+            botao(jan, "Fechar", 200, 96, ao_fechar)
+        }
+    }
+}
+
+funcao montar() {
+    seja t = tela()
+    jan = janela("Saúde do NAS", 700, 540)
+    posicao(jan, (t["largura"] - 700) / 2, (t["altura"] - 540) / 2)
+    rotulo(jan, "Saúde do NAS - discos, espaço e eventos", 20, 14)
+    rot_status = rotulo(jan, "Consultando os discos...", 20, 52)
+    populado = falso
+    # O temporizador e periodico; a trava "populado" faz o
+    # popular() efetivo acontecer uma unica vez por janela.
+    temporizador(300, popular)
+    mostrar(jan)
+}
+
+seja jan = 0
+seja rot_status = 0
+seja populado = falso
+montar()

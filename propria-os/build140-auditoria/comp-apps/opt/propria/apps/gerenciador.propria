@@ -1,0 +1,31 @@
+# Gerenciador Propria v5.0 - programa real de producao escrito em Propria.
+# Gera um relatorio do sistema (serve no NAS): disco, memoria, tempo ligado.
+# Uso: ./propria apps/gerenciador.propria [completo]
+seja linhas_rel = []
+adicionar(linhas_rel, "=== Relatorio do sistema ===")
+adicionar(linhas_rel, "Gerado em: " + agora())
+adicionar(linhas_rel, "Maquina: " + sistema("hostname"))
+adicionar(linhas_rel, "Tempo ligado: " + aparar(sistema("uptime")))
+adicionar(linhas_rel, "Disco raiz: " + aparar(sistema("df -h / | tail -1")))
+adicionar(linhas_rel, "Memoria: " + aparar(sistema("free -m | head -2 | tail -1")))
+
+se tamanho(argumentos()) > 0 e argumentos()[0] == "completo" {
+  adicionar(linhas_rel, "Processos ativos: " + aparar(sistema("ps | wc -l")))
+  adicionar(linhas_rel, "Usuario: " + ambiente("USER"))
+}
+
+seja catalogo = de_json(carregar("dados/catalogo.json"))
+adicionar(linhas_rel, "Produtos no catalogo da loja: " + tamanho(catalogo))
+adicionar(linhas_rel, "Valor total do catalogo: " + soma([2500, 1000, 1100, 3500]))
+
+seja texto_rel = juntar(linhas_rel, "\n")
+mostre texto_rel
+tentar {
+  se salvar("dados/relatorio.txt", texto_rel + "\n") {
+    mostre "Relatorio salvo em dados/relatorio.txt"
+  } senao {
+    mostre "ERRO ao salvar o relatorio"
+  }
+} erro {
+  mostre "Falha inesperada: " + mensagem_erro
+}
