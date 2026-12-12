@@ -1,0 +1,19 @@
+#!/bin/sh
+# Propria OS: SSH (Dropbear) na porta 22, somente rede local.
+# As chaves do servidor ficam no disco de dados (persistem).
+mountpoint -q /opt/propria/dados || { echo "ssh: disco de dados NAO montado; nao iniciado"; exit 1; }
+KD=/opt/propria/dados/.config/dropbear
+mkdir -p "$KD"
+[ -f "$KD/ed25519" ] || dropbearkey -t ed25519 -f "$KD/ed25519" >/dev/null 2>&1
+[ -f "$KD/rsa" ] || dropbearkey -t rsa -s 2048 -f "$KD/rsa" >/dev/null 2>&1
+# build140 (auditoria 2.10): eco honesto - a existencia das
+# chaves e conferida ANTES de anunciar, e o rc do dropbear e
+# testado; erros no boot.log dos dados.
+mkdir -p /opt/propria/dados/.sistema
+if [ ! -f "$KD/ed25519" ] || [ ! -f "$KD/rsa" ]; then
+  echo "Propria OS: AVISO - chaves do dropbear nao foram geradas; SSH nao iniciado"
+elif dropbear -r "$KD/ed25519" -r "$KD/rsa" -p 22 >>/opt/propria/dados/.sistema/boot.log 2>&1; then
+  echo "ssh iniciado (usuario: nas)"
+else
+  echo "Propria OS: AVISO - dropbear nao subiu (ver dados/.sistema/boot.log)"
+fi

@@ -1,0 +1,23 @@
+#!/bin/sh
+# Propria OS (build140, auditoria 5.3): a rede da edicao
+# principal vira servico de boot, como ja era na edicao
+# Terminal (build137, ovl/etc/local.d/04-rede.start).
+#
+# Antes, o Wi-Fi salvo so subia quando a shell do tty1 abria
+# (propria_os.propria chamava rede.sh aplicar com uma trava em
+# /tmp): qualquer atraso ou falha da shell atrasava a rede, e
+# os servicos do local que dependem dela (VPN, OTA, publicar)
+# ja tinham subido antes. Aqui o rede.sh aplicar roda na fila
+# do boot, depois dos dados (00) e antes dos servicos: ele
+# prefere o cabo com link e, sem cabo, tenta as redes Wi-Fi
+# salvas na ordem (principal, depois as reservas).
+#
+# LIMITACAO CONHECIDA: o servico local da imagem 9.1 expande a
+# lista de *.start UMA vez, a partir dos arquivos da imagem;
+# em sistemas que recebem este arquivo por OTA, ele so entra
+# na fila na proxima ISO. Ate la, a shell mantem o fallback
+# (aplicar apenas se rede.sh estado disser semrede).
+mountpoint -q /opt/propria/dados || { echo "04-rede: dados nao montados, rede salva nao aplicada"; exit 1; }
+[ -f /opt/propria/sistema/rede.sh ] || { echo "04-rede: rede.sh ausente; pulando"; exit 0; }
+/bin/sh /opt/propria/sistema/rede.sh aplicar
+echo "04-rede: rede aplicada no boot (estado: $(/bin/sh /opt/propria/sistema/rede.sh estado 2>/dev/null))"

@@ -1,0 +1,49 @@
+#!/bin/sh
+# Propria OS: parada ordenada da midia e dos lacos que o
+# 40-midia.start lanca (build140, auditoria 2.9).
+#
+# ORDEM (regra do dono: o log desliga POR ULTIMO):
+# o servico local roda os *.stop em ordem numerica, entao
+# quando este 40-midia.stop roda, os servicos de dados dos
+# numeros menores (05-usuarios, 20-torrent) ja pararam. Aqui
+# dentro a ordem e:
+#   1. os daemons de midia (minidlnad, darkhttpd, stunnel);
+#   2. os lacos de publicar e de backup (produtores de dados);
+#   3. sync - tudo que estava pendente vai para o disco;
+#   4. SO ENTAO o laco de logs (logs.py manutencao), o ultimo a
+#      parar neste starter: nenhum log pendente e apagado, o
+#      sync do passo 3 acontece antes de mata-lo.
+# Os *.stop de numero maior (50-webui, 70-vpn) nao escrevem no
+# diretorio de logs do sistema, so nos logs proprios em
+# dados/.config, e tambem terminam com sync.
+matar_cmdline() {
+  for d in /proc/[0-9]*; do
+    [ -r "$d/cmdline" ] || continue
+    if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q "$1"; then
+      P="${d#/proc/}"
+      kill "$P" 2>/dev/null || continue
+      n=0
+      while [ $n -lt 5 ] && kill -0 "$P" 2>/dev/null; do
+        sleep 1; n=$((n + 1))
+      done
+      kill -9 "$P" 2>/dev/null
+    fi
+  done
+}
+# 1. daemons de midia
+if [ -f /var/run/darkhttpd-midia.pid ]; then
+  kill "$(cat /var/run/darkhttpd-midia.pid 2>/dev/null)" 2>/dev/null
+  rm -f /var/run/darkhttpd-midia.pid
+fi
+matar_cmdline 'minidlnad'
+matar_cmdline 'darkhttpd /opt/propria/dados/midia'
+matar_cmdline 'stunnel /etc/stunnel/propria-midia.conf'
+# 2. lacos de publicar e backup
+matar_cmdline 'publicar.py ciclo'
+matar_cmdline 'backup.py ciclo'
+# 3. tudo para o disco antes de parar quem cuida dos logs
+sync
+# 4. o laco de logs para por ultimo (regra do dono)
+matar_cmdline 'logs.py manutencao'
+sync
+echo "midia: daemons e lacos encerrados (logs por ultimo, apos sync)"

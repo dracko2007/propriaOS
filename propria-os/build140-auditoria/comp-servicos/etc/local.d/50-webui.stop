@@ -1,0 +1,26 @@
+#!/bin/sh
+# Propria OS: parada ordenada do File Browser (build140,
+# auditoria 2.9). Kill pelo pidfile com espera curta (o banco
+# filebrowser.db precisa fechar limpo); sem pidfile valido,
+# procura pelo cmdline em /proc.
+PIDF=/var/run/filebrowser.pid
+matar_pid() {
+  kill "$1" 2>/dev/null || return 0
+  n=0
+  while [ $n -lt 5 ] && kill -0 "$1" 2>/dev/null; do
+    sleep 1; n=$((n + 1))
+  done
+  kill -9 "$1" 2>/dev/null
+}
+if [ -f "$PIDF" ]; then
+  matar_pid "$(cat "$PIDF" 2>/dev/null)"
+  rm -f "$PIDF"
+fi
+for d in /proc/[0-9]*; do
+  [ -r "$d/cmdline" ] || continue
+  if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q '/usr/bin/filebrowser'; then
+    matar_pid "${d#/proc/}"
+  fi
+done
+sync
+echo "webui: painel web (File Browser) encerrado"

@@ -1,0 +1,30 @@
+#!/bin/sh
+# Propria OS: parada ordenada do qBittorrent (build140,
+# auditoria 2.9). Padrao minimo dos *.stop: kill pelo pidfile
+# com espera curta; sem pidfile valido, procura pelo cmdline em
+# /proc (o mesmo idioma dos guardas anti-duplicidade dos
+# starters). O perfil e o estado dos torrents vivem no disco de
+# dados: a parada graciosa deixa o qBittorrent gravar o estado
+# antes do killprocs generico do runlevel shutdown.
+PIDF=/var/run/qbittorrent.pid
+matar_pid() {
+  kill "$1" 2>/dev/null || return 0
+  n=0
+  while [ $n -lt 5 ] && kill -0 "$1" 2>/dev/null; do
+    sleep 1; n=$((n + 1))
+  done
+  kill -9 "$1" 2>/dev/null
+}
+if [ -f "$PIDF" ]; then
+  matar_pid "$(cat "$PIDF" 2>/dev/null)"
+  rm -f "$PIDF"
+fi
+# O processo real e filho do su: garante por cmdline tambem.
+for d in /proc/[0-9]*; do
+  [ -r "$d/cmdline" ] || continue
+  if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -q 'qbittorrent-nox'; then
+    matar_pid "${d#/proc/}"
+  fi
+done
+sync
+echo "torrent: qBittorrent encerrado"
