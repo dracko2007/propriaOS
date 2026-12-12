@@ -1,0 +1,404 @@
+# Central de apps - Propria UX (motor v9.4).
+#
+# Catalogo CURADO de pacotes do Alpine 3.21 (nome + descricao em
+# pt + se esta no repositorio LOCAL /media/sda/apks da midia de
+# boot, instalavel sem internet). O estado "instalado" vem de
+# `apk info -e`. Instalar/remover pede CONFIRMACAO antes e roda
+# `apk add` / `apk del`; o resultado aparece na tela. A janela e
+# recriada apos cada operacao (mesmo padrao do app Arquivos).
+#
+# build118 (SPEC-progresso): o apk roda em SEGUNDO PLANO e a
+# tela mostra a fase + a barra indeterminada ANIMADA (o apk nao
+# expoe fracao - % inventado, nunca). O fim e sinalizado pelo
+# arquivo dados/.sistema/tmp-central/apk-status.txt, lido pelo
+# temporizador; fechar a janela NAO mata a operacao. As chaves
+# fluent/animacao do ux.conf (secao UX das Configuracoes)
+# mandam na barra, como no Atualizador.
+#
+# build119 (apps 9.3.11, adendos do dono):
+#  - CARA DE LOJA: o catalogo ganhou NOMES AMIGAVEIS,
+#    CATEGORIAS e descricoes completas - a lista mostra o nome
+#    que uma pessoa reconhece ("Monitor de processos"), com o
+#    nome do pacote e os detalhes no painel abaixo da lista.
+#    A visao crua (nome de pacote puro) virou a secao
+#    "Avancado" (botao proprio), que soma os pacotes do repo
+#    local de boot quando ele existe. Era a queixa do dono: a
+#    Central parecia "a loja do Alpine, muito crua".
+#  - DESINSTALAR em destaque: o botao Remover existia, mas
+#    enterrado entre os demais e com nome tecnico; virou
+#    "Desinstalar", o painel de detalhe mostra o estado do app
+#    selecionado e o fluxo e o mesmo do instalar (confirmacao
+#    + apk em segundo plano + barra da SPEC-progresso).
+# build119 (apps 9.3.11) - BUG DO REABRIR, causa raiz: o laco
+# principal recriava a janela SEMPRE que mostrar() voltava.
+# mostrar() volta por tres motivos: (1) o botao Fechar (via
+# ao_fechar, que marca sair), (2) o fim de uma operacao (o
+# tique fecha para remontar com o resultado) e (3) o X da
+# decoracao do IceWM - e no caso (3) nada marcava saida, entao
+# o laco remontava a janela e o app "reabria sozinho" (o dono:
+# "fecho pelo X e ele fica reabrindo, so fecha pelo botao").
+# Correcao: quem fecha para REMONTAR marca recriar=verdadeiro
+# antes do fechar(); se mostrar() voltar sem a marca, o
+# programa ENCERRA - o X passa a fechar de verdade, como o
+# botao. (O mesmo padrao foi corrigido no app Arquivos, que
+# tem o laco identico.)
+
+# Catalogo da LOJA (build119): pacote -> nome amigavel,
+# categoria e descricao completa. A ordem abaixo ja agrupa
+# por categoria; a lista da loja insere os cabecalhos.
+seja NOMES = ["htop", "btop", "ncdu", "neofetch", "mc", "ranger", "nano", "micro", "tmux", "tree", "file", "git", "jq", "scanelf", "curl", "wget", "rsync", "bridge", "vlan", "usb-modeswitch"]
+seja TITULOS = ["Monitor de processos", "Monitor do sistema (gráficos)", "Uso de disco", "Informações do sistema", "Gerenciador de arquivos (texto)", "Arquivos e pastas (texto)", "Editor de texto simples", "Editor de texto moderno", "Terminais múltiplos", "Pastas em árvore", "Identificador de arquivos", "Controle de versão Git", "Consulta JSON", "Inspetor de binários", "Cliente HTTP", "Baixar arquivos", "Sincronizar arquivos", "Ponte de rede", "Redes VLAN", "Modens 3G/4G USB"]
+seja CATS = ["Sistema", "Sistema", "Sistema", "Sistema", "Arquivos", "Arquivos", "Texto e código", "Texto e código", "Terminal", "Terminal", "Terminal", "Desenvolvimento", "Desenvolvimento", "Desenvolvimento", "Rede", "Rede", "Rede", "Rede", "Rede", "Rede"]
+seja DESCS = ["Veja processos, CPU e memória em tempo real e encerre programas travados.", "Monitor completo com gráficos de CPU, memória, disco e rede.", "Descubra o que está ocupando o disco, pasta por pasta.", "Mostra um resumo bonito do sistema: versão, hardware e memória.", "Navegue, copie e organize arquivos sem sair do terminal.", "Gerenciador de arquivos com prévia e atalhos de teclado.", "Editor de texto simples e direto, ideal para ajustes rápidos.", "Editor de texto com atalhos conhecidos (Ctrl+S, Ctrl+Q).", "Vários terminais numa tela só, que sobrevivem ao fechar a janela.", "Lista as pastas em forma de árvore.", "Identifica o tipo de qualquer arquivo.", "O controle de versão dos seus projetos de código.", "Consulte e filtre arquivos JSON pela linha de comando.", "Inspeciona binários ELF (programas) por dentro.", "Cliente HTTP completo para testes e downloads.", "Baixe arquivos por HTTP/FTP pela linha de comando.", "Sincronize pastas e faça cópias fiéis de arquivos.", "Ferramentas de ponte de rede (bridge-utils).", "Suporte a VLANs (802.1q) na rede.", "Ativa o modo modem de dispositivos USB 3G/4G."]
+seja LOCAL = [falso, falso, falso, falso, falso, falso, falso, falso, falso, falso, falso, falso, falso, verdadeiro, falso, verdadeiro, falso, verdadeiro, verdadeiro, verdadeiro]
+# build126 (Frente 4): o comando de ABRIR de cada pacote -
+# os apps da loja sao de terminal, entao abrem num xterm
+# (os interativos rodam direto; os de consulta usam -hold
+# com o --help/uso, para a janela nao piscar e sumir). E
+# este comando que vai para o registro que o desktop le.
+seja COMANDOS = ["xterm -e htop", "xterm -e btop", "xterm -e ncdu", "xterm -hold -e neofetch", "xterm -e mc", "xterm -e ranger", "xterm -e nano", "xterm -e micro", "xterm -e tmux", "xterm -hold -e tree", "xterm -hold -e file --help", "xterm -hold -e git", "xterm -hold -e jq --help", "xterm -hold -e scanelf --help", "xterm -hold -e curl --help", "xterm -hold -e wget --help", "xterm -hold -e rsync --help", "xterm -hold -e brctl --help", "xterm -hold -e vconfig --help", "xterm -hold -e usb_modeswitch --help"]
+
+# build126 (Frente 4): o REGISTRO dos apps da Central -
+# dados/.config/apps-central.txt, uma linha
+# "pacote|titulo|comando" por pacote do catalogo que esta
+# INSTALADO agora. O desktop le este arquivo toda vez que
+# monta o menu: instalou aqui, aparece la; desinstalou,
+# some. Regravado na abertura da Central e ao fim de cada
+# operacao (instalar/desinstalar).
+funcao registrar_apps_central() {
+    tentar {
+        seja conteudo = ""
+        seja i = 0
+        enquanto i < tamanho(NOMES) {
+            se instalado(NOMES[i]) {
+                conteudo = conteudo + NOMES[i] + "|" + TITULOS[i] + "|" + COMANDOS[i] + "\n"
+            }
+            i = i + 1
+        }
+        salvar("dados/.config/apps-central.txt", conteudo)
+    } erro {}
+    retorne 0
+}
+
+funcao instalado(nome) {
+    retorne aparar(executar_cmd(["apk", "info", "-e", nome])) != ""
+}
+
+funcao indice_pacote(pacote) {
+    seja i = 0
+    enquanto i < tamanho(NOMES) {
+        se NOMES[i] == pacote {
+            retorne i
+        }
+        i = i + 1
+    }
+    retorne -1
+}
+
+funcao estado_txt(i) {
+    se instalado(NOMES[i]) {
+        retorne "Instalado"
+    }
+    se LOCAL[i] {
+        retorne "No pendrive/repo local (instala sem internet)"
+    }
+    retorne "No repositório (precisa de internet)"
+}
+
+funcao ao_escolher(item) {
+    # Cabecalho de categoria ("== Sistema =="): so decoracao
+    # da loja - nao seleciona nada.
+    se comeca_com(item, "== ") {
+        retorne 0
+    }
+    se modo_avancado {
+        selecionado = item
+        mudar_texto(rot_sel, "Pacote: " + item)
+        se instalado(item) {
+            mudar_texto(rot_desc, "Estado: Instalado - Desinstalar remove o pacote.")
+        } senao {
+            mudar_texto(rot_desc, "Estado: não instalado.")
+        }
+        pendente = ""
+        mudar_texto(rot_estado, "")
+        retorne 0
+    }
+    seja i = 0
+    seja achou = -1
+    enquanto i < tamanho(TITULOS) {
+        se TITULOS[i] == item {
+            achou = i
+        }
+        i = i + 1
+    }
+    se achou < 0 {
+        retorne 0
+    }
+    selecionado = NOMES[achou]
+    mudar_texto(rot_sel, TITULOS[achou] + "  (pacote: " + NOMES[achou] + " · " + CATS[achou] + ")  -  " + estado_txt(achou))
+    mudar_texto(rot_desc, DESCS[achou])
+    pendente = ""
+    mudar_texto(rot_estado, "")
+}
+
+funcao ao_instalar() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um pacote na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            mudar_texto(rot_estado, selecionado + " ja esta instalado.")
+        } senao {
+            pendente = "instalar"
+            mudar_texto(rot_estado, "Confirmar instalacao de " + selecionado + "? Clique em Confirmar.")
+        }
+    }
+}
+
+funcao ao_remover() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se selecionado == "" {
+        mudar_texto(rot_estado, "Escolha um app na lista primeiro.")
+    } senao {
+        se instalado(selecionado) {
+            pendente = "remover"
+            mudar_texto(rot_estado, "Desinstalar " + selecionado + "? Clique em Confirmar para apagar o app.")
+        } senao {
+            mudar_texto(rot_estado, selecionado + " nao esta instalado - nada para desinstalar.")
+        }
+    }
+}
+
+funcao ao_confirmar() {
+    se operacao != "" {
+        mudar_texto(rot_estado, "Aguarde a operacao atual terminar (" + operacao + ").")
+        retorne 0
+    }
+    se pendente == "" ou selecionado == "" {
+        mudar_texto(rot_estado, "Nada para confirmar - use Instalar ou Remover antes.")
+    } senao {
+        seja nome = selecionado
+        seja acao = pendente
+        pendente = ""
+        selecionado = ""
+        operacao = nome
+        acao_operacao = acao
+        anim_fase_c = 0
+        anim_dir_c = 1
+        # build118: apk em segundo plano; o status nasce vazio e
+        # o trabalhador grava FIM ao terminar (o nome vem do
+        # catalogo fixo - sem entrada do usuario no comando).
+        executar_cmd(["/bin/sh", "-c", "mkdir -p /opt/propria/dados/.sistema/tmp-central && rm -f /opt/propria/dados/.sistema/tmp-central/apk-status.txt"])
+        se acao == "instalar" {
+            executar_cmd(["/bin/sh", "-c", "apk add " + nome + " > /opt/propria/dados/.sistema/tmp-central/apk.log 2>&1; echo FIM > /opt/propria/dados/.sistema/tmp-central/apk-status.txt &"])
+            mudar_texto(rot_estado, "Instalando " + nome + "... (a barra anda sem %: o apk nao expoe fracao)")
+        } senao {
+            executar_cmd(["/bin/sh", "-c", "apk del " + nome + " > /opt/propria/dados/.sistema/tmp-central/apk.log 2>&1; echo FIM > /opt/propria/dados/.sistema/tmp-central/apk-status.txt &"])
+            mudar_texto(rot_estado, "Desinstalando " + nome + "... (a barra anda sem %: o apk nao expoe fracao)")
+        }
+    }
+}
+
+funcao tique_central() {
+    se operacao == "" {
+        retorne 0
+    }
+    tentar {
+        seja st = aparar(executar_cmd(["cat", "dados/.sistema/tmp-central/apk-status.txt"]))
+        se st == "FIM" {
+            seja nome = operacao
+            seja acao = acao_operacao
+            operacao = ""
+            se barra_c != 0 {
+                mudar_progresso(barra_c, 0)
+            }
+            se acao == "instalar" {
+                se instalado(nome) {
+                    mensagem = "OK: " + nome + " instalado."
+                } senao {
+                    mensagem = "Sem conexao ou repositorio indisponivel; tente de novo. (" + nome + " nao instalou - detalhe no log: /opt/propria/dados/.sistema/tmp-central/apk.log)"
+                }
+            } senao {
+                se nao instalado(nome) {
+                    mensagem = "OK: " + nome + " desinstalado."
+                } senao {
+                    mensagem = "Nao foi possivel desinstalar " + nome + "; tente de novo. (detalhe no log: /opt/propria/dados/.sistema/tmp-central/apk.log)"
+                }
+            }
+            # build126 (Frente 4): o registro do desktop
+            # acompanha a operacao que acabou de terminar.
+            registrar_apps_central()
+            # build119: fecha para REMONTAR com o resultado -
+            # marca explicita (sem ela, o laco encerra: e o que
+            # faz o X da decoracao fechar o app de verdade).
+            recriar = verdadeiro
+            fechar(tela)
+        } senao {
+            se barra_c != 0 e ux_animacao_c {
+                anim_fase_c = anim_fase_c + anim_dir_c * 6
+                se anim_fase_c >= 100 {
+                    anim_fase_c = 100
+                    anim_dir_c = -1
+                }
+                se anim_fase_c <= 0 {
+                    anim_fase_c = 0
+                    anim_dir_c = 1
+                }
+                mudar_progresso(barra_c, anim_fase_c)
+            }
+        }
+    } erro {}
+    retorne 0
+}
+
+funcao ao_fechar() {
+    sair = verdadeiro
+    fechar(tela)
+}
+
+funcao pacotes_avancados() {
+    # A visao crua: os pacotes do catalogo pelos NOMES de
+    # pacote + os pacotes do repo local de boot
+    # (/media/sda/apks), quando a midia esta presente.
+    seja itens = []
+    para n em NOMES {
+        adicionar(itens, n)
+    }
+    tentar {
+        seja br = aparar(executar_cmd(["/bin/sh", "-c", "ls /media/sda/apks/*.apk 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/-[0-9][0-9.]*-r[0-9]*\\.apk$//' | sort -u"]))
+        se br != "" {
+            para l em dividir(br, "\n") {
+                seja p = aparar(l)
+                se p != "" e indice_pacote(p) < 0 e nao contem(itens, p) {
+                    adicionar(itens, p)
+                }
+            }
+        }
+    } erro {}
+    retorne itens
+}
+
+funcao ao_alternar_modo() {
+    modo_avancado = nao modo_avancado
+    selecionado = ""
+    pendente = ""
+    mensagem = ""
+    recriar = verdadeiro
+    fechar(tela)
+}
+
+funcao montar() {
+    seja itens = []
+    se modo_avancado {
+        itens = pacotes_avancados()
+    } senao {
+        seja cat_ant = ""
+        seja i = 0
+        enquanto i < tamanho(NOMES) {
+            se CATS[i] != cat_ant {
+                cat_ant = CATS[i]
+                adicionar(itens, "== " + cat_ant + " ==")
+            }
+            adicionar(itens, TITULOS[i])
+            i = i + 1
+        }
+    }
+    seja t = tela()
+    tela = janela("Central de apps - Propria UX", 700, 545)
+    posicao(tela, (t["largura"] - 700) / 2, (t["altura"] - 545) / 2)
+    se modo_avancado {
+        rotulo(tela, "Central de apps - Avançado (pacotes crus do sistema)", 20, 14)
+    } senao {
+        rotulo(tela, "Central de apps - Loja Propria (apps escolhidos p/ o sistema)", 20, 14)
+    }
+    seja idlista = lista(tela, itens, 20, 44, 660, 296, ao_escolher)
+    # build126 (Frente 9): depois de uma operacao a Central
+    # remonta - e a selecao VOLTA destacada na lista
+    # (selecionar_lista, motor 9.13), nao so no texto.
+    se selecionado != "" {
+        seja alvo = selecionado
+        se nao modo_avancado {
+            seja j = 0
+            enquanto j < tamanho(NOMES) {
+                se NOMES[j] == selecionado {
+                    alvo = TITULOS[j]
+                }
+                j = j + 1
+            }
+        }
+        seja k = 0
+        enquanto k < tamanho(itens) {
+            se itens[k] == alvo {
+                selecionar_lista(idlista, k)
+            }
+            k = k + 1
+        }
+    }
+    rot_sel = rotulo(tela, "Selecione um app na lista.", 20, 352)
+    rot_desc = rotulo(tela, "", 20, 376)
+    rot_estado = rotulo(tela, mensagem, 20, 402)
+    se ux_fluent_c {
+        barra_c = barra_progresso(tela, 20, 424, 660, 14, 0)
+    }
+    temporizador(300, tique_central)
+    botao(tela, "Instalar", 20, 470, ao_instalar)
+    botao(tela, "Desinstalar", 140, 470, ao_remover)
+    botao(tela, "Confirmar", 300, 470, ao_confirmar)
+    se modo_avancado {
+        botao(tela, "Loja", 450, 470, ao_alternar_modo)
+    } senao {
+        botao(tela, "Avançado", 450, 470, ao_alternar_modo)
+    }
+    botao(tela, "Fechar", 580, 470, ao_fechar)
+}
+
+seja selecionado = ""
+seja pendente = ""
+seja mensagem = ""
+seja recriar = falso
+seja modo_avancado = falso
+seja tela = 0
+seja rot_sel = 0
+seja rot_desc = 0
+seja rot_estado = 0
+seja sair = falso
+# build118: operacao apk em curso + barra indeterminada
+seja operacao = ""
+seja acao_operacao = ""
+seja barra_c = 0
+seja anim_fase_c = 0
+seja anim_dir_c = 1
+seja ux_fluent_c = verdadeiro
+seja ux_animacao_c = verdadeiro
+tentar {
+    seja bruto_c = carregar("dados/.config/ux.conf")
+    para l_c em dividir(bruto_c, "\n") {
+        seja p_c = dividir(l_c, "=")
+        se tamanho(p_c) == 2 {
+            se aparar(p_c[0]) == "fluent" { ux_fluent_c = aparar(p_c[1]) != "nao" }
+            se aparar(p_c[0]) == "animacao" { ux_animacao_c = aparar(p_c[1]) != "nao" }
+        }
+    }
+} erro {}
+# build126 (Frente 4): abrir a Central ja sincroniza o
+# registro (pacotes instalados por fora - ou antes da v25 -
+# entram no menu sem precisar mexer em nada).
+registrar_apps_central()
+enquanto nao sair {
+    montar()
+    mostrar(tela)
+    # build119: mostrar() voltou. Se ninguem pediu remontagem
+    # (fim de operacao), a janela foi fechada pelo usuario -
+    # pelo X da decoracao ou pelo botao Fechar: ENCERRA.
+    se nao recriar {
+        sair = verdadeiro
+    }
+    recriar = falso
+}
+mostre "central encerrada"

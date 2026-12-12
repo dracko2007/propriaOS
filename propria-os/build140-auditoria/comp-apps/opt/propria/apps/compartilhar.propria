@@ -1,0 +1,65 @@
+# Compartilhar - estado do acesso externo seguro (motor v9.x).
+#
+# Esta tela e uma FRENTE DE ESTADO/LINKS sobre a base que ja existe
+# no sistema: o acesso de fora de casa e via Tailscale (VPN). Aqui
+# nao se abre porta nenhuma - so se mostra o IP Tailscale desta
+# maquina, os enderecos dos servicos DENTRO da rede VPN e o que ha
+# na pasta compartilhada de midia (dados/midia):
+#   painel do NAS : http://<ip-ts>:8082
+#   torrent       : http://<ip-ts>:8080
+#   midia (HTTPS) : https://<ip-ts>:8443
+# (8082/8080 sao os servicos do NAS; a midia publica so sai por
+# HTTPS 8443 desde a Etapa 2 - o 8081 ficou so em 127.0.0.1.)
+
+funcao ao_fechar() {
+    fechar(tela)
+}
+
+funcao ao_escolher(item) {
+  tentar {
+    mostre "midia: " + item
+  } erro {
+    # build140 (auditoria 2.21): erro visivel no proprio app.
+    se rot_estado != 0 {
+        mudar_texto(rot_estado, "Erro: " + mensagem_erro)
+    }
+  }
+}
+
+seja tela = janela("Compartilhar", 760, 560)
+rotulo(tela, "Compartilhar - acesso externo seguro", 16, 12)
+rotulo(tela, "O acesso de fora de casa e via Tailscale (VPN).", 16, 38)
+rotulo(tela, "Estes sao os enderecos DENTRO da sua rede VPN:", 16, 60)
+
+seja rot_estado = rotulo(tela, "", 130, 512)
+tentar {
+seja ip = aparar(executar_cmd(["tailscale", "ip", "-4"]))
+se ip == "" {
+    rotulo(tela, "VPN desconectada - abra o app VPN e toque em Conectar.", 16, 92)
+    rotulo(tela, "Sem o IP da VPN nao ha endereco externo para mostrar.", 16, 116)
+} senao {
+    rotulo(tela, "IP Tailscale desta maquina: " + ip, 16, 92)
+    rotulo(tela, "Painel do NAS : http://" + ip + ":8082", 16, 124)
+    rotulo(tela, "Torrent       : http://" + ip + ":8080", 16, 148)
+    rotulo(tela, "Midia (HTTPS) : https://" + ip + ":8443", 16, 172)
+}
+
+rotulo(tela, "Conteudo compartilhado (dados/midia):", 16, 210)
+seja itens = []
+seja saida = executar_cmd(["ls", "-1", "dados/midia"])
+para nome em dividir(saida, "\n") {
+    seja n = aparar(nome)
+    se n != "" {
+        adicionar(itens, n)
+    }
+}
+se tamanho(itens) == 0 {
+    rotulo(tela, "A pasta dados/midia esta vazia.", 16, 238)
+}
+lista(tela, itens, 16, 238, 728, 250, ao_escolher)
+} erro {
+    mudar_texto(rot_estado, "Erro: " + mensagem_erro)
+}
+botao(tela, "Fechar", 16, 508, ao_fechar)
+mostrar(tela)
+mostre "compartilhar encerrado"
