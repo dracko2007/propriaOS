@@ -1,0 +1,45 @@
+Insercao para a frente A aplicar no componente DESKTOP (build142, frente C nao edita o desktop)
+==============================================================================================
+
+Arquivo alvo: etc/propria/xinitrc (componente desktop; referencia:
+build140-auditoria/comp-desktop/etc/propria/xinitrc, linhas 131-135).
+
+Contexto atual (linhas 131-135):
+
+  TENT_LOGIN=0
+  while [ ! -f /tmp/propria-login-ok ] && [ "$TENT_LOGIN" -lt 5 ]; do
+    ./propria-c apps/login_sessao.propria
+    TENT_LOGIN=$((TENT_LOGIN + 1))
+  done
+
+Inserir, DENTRO do laco, imediatamente ANTES da linha
+"./propria-c apps/login_sessao.propria", o trecho:
+
+    # build142: marca da chegada a tela de login (boot-tempos.log);
+    # falha de log nunca quebra o xinitrc. O [ -f ] protege o source:
+    # "." sobre arquivo ausente encerra o script em ash/dash.
+    [ -f /opt/propria/sistema/marca-boot.sh ] && . /opt/propria/sistema/marca-boot.sh 2>/dev/null
+    marca_login 2>/dev/null
+
+Resultado esperado (trecho final):
+
+  TENT_LOGIN=0
+  while [ ! -f /tmp/propria-login-ok ] && [ "$TENT_LOGIN" -lt 5 ]; do
+    # build142: marca da chegada a tela de login (boot-tempos.log);
+    # falha de log nunca quebra o xinitrc. O [ -f ] protege o source:
+    # "." sobre arquivo ausente encerra o script em ash/dash.
+    [ -f /opt/propria/sistema/marca-boot.sh ] && . /opt/propria/sistema/marca-boot.sh 2>/dev/null
+    marca_login 2>/dev/null
+    ./propria-c apps/login_sessao.propria
+    TENT_LOGIN=$((TENT_LOGIN + 1))
+  done
+
+Notas:
+- A primeira chamada marca a chegada do greeter; chamadas seguintes
+  (relogin, ate 5 tentativas) sao distinguiveis pelo uptime gravado,
+  como desenha o README de instrumentacao da investigacao.
+- marca_login grava "<uptime> LOGIN fim" em
+  /opt/propria/dados/.sistema/boot-tempos.log (funcao definida em
+  opt/propria/sistema/marca-boot.sh, entregue pela frente C no
+  componente servicos).
+- Sem nenhuma espera nova; tudo com 2>/dev/null.

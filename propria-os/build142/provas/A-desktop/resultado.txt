@@ -1,0 +1,13 @@
+aplicar_desempenho: funcao da investigacao identica a do arquivo final 9.4.32: True
+(a) barra vazia: processo vivo na captura=True; px #9ec3f7 na barra=0; px do gradiente=1390
+    resultado (a): OK
+(b) slot ocupado (Terminal): processo vivo=True; px #9ec3f7 na barra=0; px do gradiente=1390
+    resultado (b): OK
+(c) remoto nobody + ux.conf root 644: processo vivo na captura=True; px #9ec3f7=0; px do gradiente=1390; px pretos na faixa=0
+    saida do harness: (sem saida)
+    resultado (c): OK
+(d) motor estatico, arquivo final 9.4.32, ultima linha: Erro: linha 3274: funcao nao definida: tema
+(d) motor estatico, base build141 9.4.31, ultima linha: Erro: linha 3232: funcao nao definida: tema
+    resultado (d-sintaxe): OK (ambos param no mesmo primeiro builtin de GUI, tema; a linha difere so pelas linhas de comentario e pelas correcoes da 9.4.32 acima dela)
+(d) salvar_conf como nobody (ux.conf root 644): DEPOIS-DE-SALVAR_CONF presente: True ; DEPOIS-DA-MARCA presente: True
+    resultado (d-salvar_conf): OK

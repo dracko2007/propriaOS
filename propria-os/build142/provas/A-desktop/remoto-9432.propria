@@ -1,0 +1,116 @@
+# Harness build142: replica FIEL da criacao da barra Luna
+# (desktop_sessao.propria da v33, linhas 3281-3400), tela 1366x768.
+funcao ao_nada(arg) {
+}
+funcao ao_iniciar_img(arg) {
+}
+funcao ao_janelas() {
+}
+funcao ao_bandeja_abrir(arg) {
+}
+funcao ao_relogio_clique(arg) {
+}
+funcao ao_tarefa_slot(idx_txt) {
+}
+funcao tique() {
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+seja larg_tela = 1366
+seja desempenho_atual = "normal"
+seja rot_bandeja_modo = 0
+funcao aplicar_desempenho(modo) {
+    desempenho_atual = modo
+    # build119: TRES modos. Turbo = performance travado (o teto
+    # da maquina); ECO = powersave (o piso); Normal = o governor
+    # equilibrado que o sistema oferecer (schedutil, senao
+    # ondemand, senao performance) - quem escolhe e o trecho de
+    # shell, lendo scaling_available_governors de cada CPU.
+    se modo == "turbo" {
+        executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then echo performance > $f 2>/dev/null; fi; done; true"])
+    } senao {
+        se modo == "eco" {
+            executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then echo powersave > $f 2>/dev/null; fi; done; true"])
+        } senao {
+            executar_cmd(["/bin/sh", "-c", "for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do if [ -w $f ]; then A=$(cat $(dirname $f)/scaling_available_governors 2>/dev/null); G=performance; for C in schedutil ondemand performance; do case \" $A \" in *\" $C \"*) G=$C; break;; esac; done; echo $G > $f 2>/dev/null; fi; done; true"])
+        }
+    }
+    # persiste em ux.conf preservando as demais chaves
+    seja cru = carregar("dados/.config/ux.conf")
+    seja linhas = dividir(cru, "\n")
+    seja novo = ""
+    seja i = 0
+    enquanto i < tamanho(linhas) {
+        seja l = aparar(linhas[i])
+        se l != "" e nao comeca_com(l, "desempenho=") {
+            novo = novo + l + "\n"
+        }
+        i = i + 1
+    }
+    novo = novo + "desempenho=" + modo + "\n"
+    # build142 (desktop 9.4.32): a persistencia do modo NAO pode
+    # derrubar a sessao. Desde o motor 9.18 (build140, item 2.17),
+    # salvar() com falha LEVANTA erro em vez de devolver falso:
+    # numa sessao de usuario comum (a remota, via sessao-remota.sh,
+    # que nunca roda como root), o ux.conf e do root, o fopen
+    # falha e esta chamada - feita no topo, ANTES do
+    # mostrar(barra) - matava o desktop inteiro: o laco da sessao
+    # remota reiniciava a cada 2 s e a barra nunca nascia, so os
+    # icones do PCManFM apareciam. Quem nao pode gravar segue sem
+    # persistir o modo, como era ate o motor 9.17.
+    tentar {
+        salvar("dados/.config/ux.conf", novo)
+    } erro {
+    }
+    se rot_bandeja_modo != 0 {
+        se modo == "eco" {
+            mudar_texto(rot_bandeja_modo, "ECO")
+        } senao {
+            se modo == "turbo" {
+                mudar_texto(rot_bandeja_modo, "Turbo")
+            } senao {
+                mudar_texto(rot_bandeja_modo, "Normal")
+            }
+        }
+    }
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+seja larg_tela = 1366
+seja alt_tela = 768
+seja barra = janela("Barra Propria", larg_tela, 40)
+painel(barra)
+posicao(barra, 0, alt_tela - 40)
+gradiente(barra, 0, 0, larg_tela, 40, "#3f8cf3", "#245edb")
+imagem(barra, "icones/luna/iniciar_xp.png", 4, 2, 100, 36, ao_iniciar_img)
+botao_cor(barra, "Janelas", 112, 5, 86, 30, "#245edb", "#ffffff", ao_janelas)
+seja tray_icones = ["icones/luna/tray_wifi.png", "icones/luna/tray_som.png", "icones/luna/tray_usb.png", "icones/luna/tray_vpn.png"]
+seja n_icones = tamanho(tray_icones)
+seja x_relogio_barra = larg_tela - 108
+seja grupo_larg = n_icones * 26 + (n_icones - 1) * 8
+seja grupo_x = x_relogio_barra - grupo_larg - 16
+seja icone_x = grupo_x
+para ic_t em tray_icones {
+    imagem(barra, ic_t, icone_x, 7, 26, 26, ao_nada)
+    icone_x = icone_x + 34
+}
+area_clique(barra, grupo_x - 6, 0, grupo_larg + 12, 40, ao_bandeja_abrir, "grupo")
+seja dispositivos = rotulo(barra, "", 632, 13)
+seja relogio = rotulo(barra, "15:32:46", x_relogio_barra + 6, 2)
+seja relogio_data = rotulo(barra, "13/12/2026", x_relogio_barra + 6, 20)
+area_clique(barra, x_relogio_barra, 0, larg_tela - x_relogio_barra, 40, ao_relogio_clique, "")
+seja rot_slots = []
+seja slots_ids = []
+# --- laco de slots EXATO da v33 (desktop 9.4.31, linhas 3395-3400) ---
+seja sx_s = 206
+seja i_s = 0
+enquanto i_s < 4 {
+    adicionar(rot_slots, rotulo(barra, "", sx_s + 4, 12))
+    adicionar(slots_ids, "")
+    area_clique(barra, sx_s - 4, 2, 174, 36, ao_tarefa_slot, texto(i_s))
+    sx_s = sx_s + 178
+    i_s = i_s + 1
+}
+
+aplicar_desempenho(desempenho_atual)
+mostrar(barra)

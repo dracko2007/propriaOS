@@ -1,0 +1,9 @@
+#!/bin/sh
+# build142: marcas de tempo do boot pre-login (marca-boot.sh);
+# falha de log nunca quebra o starter.
+[ -f /opt/propria/sistema/marca-boot.sh ] && . /opt/propria/sistema/marca-boot.sh
+marca_inicio 03-expandir 2>/dev/null
+# Propria OS 9.0: expansao automatica da particao PROPRIA_DADOS no
+# primeiro boot (ver sistema/ota/expandir.py). Idempotente.
+python3 /opt/propria/sistema/ota/expandir.py 2>&1
+marca_fim 03-expandir 2>/dev/null || true

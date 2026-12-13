@@ -1,0 +1,107 @@
+=== PROVA (a) componentes.py incremental ===
+== componentes.py de build142/comp-servicos ==
+ota: componente teste: removido da raiz: etc/local.d/obsoleto.start
+ota: componente teste: removido etc/local.d/obsoleto.start
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem, 1 removidos)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 3, pulados 0
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 1 retorna 0
+  ok: boot 1 copiou etc/local.d/00-dados.start com o conteudo certo
+  ok: boot 1 preservou o mtime de etc/local.d/00-dados.start (copy2)
+  ok: boot 1 copiou opt/propria/sistema/marca-boot.sh com o conteudo certo
+  ok: boot 1 preservou o mtime de opt/propria/sistema/marca-boot.sh (copy2)
+  ok: boot 1 copiou opt/propria/sistema/ota/componentes.py com o conteudo certo
+  ok: boot 1 preservou o mtime de opt/propria/sistema/ota/componentes.py (copy2)
+  ok: boot 1 loga copiados 3, pulados 0: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 3, pulados 0
+  ok: boot 1 loga o tempo do componente
+  ok: removidos.txt apagou etc/local.d/obsoleto.start
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem, 0 removidos)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 0, pulados 3
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 2 retorna 0
+  ok: boot 2 loga copiados 0, pulados 3: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 0, pulados 3
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem, 0 removidos)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 2, pulados 1
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 3 retorna 0
+  ok: boot 3 loga copiados 2, pulados 1: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 2, pulados 1
+  ok: boot 3 trouxe o conteudo novo do arquivo alterado
+
+== componentes.py de overlay (imagem) ==
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 3, pulados 0
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 1 retorna 0
+  ok: boot 1 copiou etc/local.d/00-dados.start com o conteudo certo
+  ok: boot 1 preservou o mtime de etc/local.d/00-dados.start (copy2)
+  ok: boot 1 copiou opt/propria/sistema/marca-boot.sh com o conteudo certo
+  ok: boot 1 preservou o mtime de opt/propria/sistema/marca-boot.sh (copy2)
+  ok: boot 1 copiou opt/propria/sistema/ota/componentes.py com o conteudo certo
+  ok: boot 1 preservou o mtime de opt/propria/sistema/ota/componentes.py (copy2)
+  ok: boot 1 loga copiados 3, pulados 0: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 3, pulados 0
+  ok: boot 1 loga o tempo do componente
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 0, pulados 3
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 2 retorna 0
+  ok: boot 2 loga copiados 0, pulados 3: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 0, pulados 3
+ota: componente sombreado: teste 9.9.9 (3 arquivos sobre a imagem)
+ota: boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 2, pulados 1
+ota: componente teste 9.9.9 aplicado sobre a imagem
+  ok: boot 3 retorna 0
+  ok: boot 3 loga copiados 2, pulados 1: 2026-12-13 06:46:54 boot-tempos: componentes/teste levou 0.0s (uptime 3266.2s); copiados 2, pulados 1
+  ok: boot 3 trouxe o conteudo novo do arquivo alterado
+
+PROVA (a) PASSOU
+rc(a)=0
+
+=== PROVA (b) sintaxe sh -n e py_compile ===
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/00-dados.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/03-expandir.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/05-usuarios.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/10-firewall.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/15-dns.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/20-torrent.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/30-ftp.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/40-midia.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/50-webui.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/60-samba.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/70-vpn.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/80-ssh.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/etc/local.d/90-desktop.start
+ok: sh -n /home/hatch/workspace/propria-os/build142/comp-servicos/opt/propria/sistema/marca-boot.sh
+ok: py_compile /home/hatch/workspace/propria-os/build142/comp-servicos/opt/propria/sistema/ota/componentes.py
+ok: py_compile /home/hatch/workspace/propria-os/overlay/opt/propria/sistema/ota/componentes.py
+PROVA (b) PASSOU
+rc(b)=0
+
+=== PROVA (c) laco de espera do 00-dados (0,2 s, teto 15 s) ===
+laco extraido do 00-dados.start entregue:
+PASSOS=0
+while [ -z "$CANDS" ] && [ "$PASSOS" -lt 75 ]; do
+  sleep 0.2
+  PASSOS=$((PASSOS + 1))
+  CANDS=$(blkid | grep 'LABEL="PROPRIA_DADOS"' | cut -d: -f1)
+done
+
+caso A (aparece no 1o passo): saida='PASSOS=1 CANDS=/dev/sda7' duracao=0.21s
+caso B (nunca aparece): saida='PASSOS=75 CANDS=' duracao=15.39s
+PROVA (c) PASSOU
+rc(c)=0
+
+=== PROVA (d) marca-boot.sh de verdade ===
+conteudo de /tmp/boot-tempos.log:
+3281.96 03-expandir inicio
+3281.96 03-expandir fim 0.0
+3281.97 90-desktop inicio
+3281.97 90-desktop fim 0.0
+ok: linha de inicio no formato
+ok: linha de fim no formato (com duracao)
+ok: segunda etapa tambem marcada
+starter continuou apos a marca quebrada
+starter chegou ao fim
+ok: log quebrado nao quebra o starter (exit 0)
+starter continuou sem o marca-boot.sh
+ok: sem marca-boot.sh o starter segue e sai 0
+PROVA (d) PASSOU
+rc(d)=0

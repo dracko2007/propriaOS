@@ -1,0 +1,92 @@
+ota: ERRO: pacote pendente nao encontrado: /tmp/prova-ota142-r6zrjtml/dados/.sistema/pendentes/desktop.tar.gz (componente desktop); nada aplicado; pendentes preservados (tentativa 1 de 3)
+PASS 1a apps NAO foi aplicado
+PASS 1b desktop NAO foi aplicado
+PASS 1c versoes ativas continuam 1.0
+PASS 1d nenhum backup foi feito
+PASS 1e pendentes/ preservado byte a byte
+PASS 1f ota.log nomeia o pacote ausente e o motivo
+PASS 1g contador de tentativas = 1 (fora de pendentes/)
+PASS 1h nenhum aguardando-boot-ok gravado
+ota: aplicando componente 1 de 2 (0%): apps 2.0
+ota: extraindo apps: 1 de 2 arquivos (50%)
+ota: extraindo apps: 2 de 2 arquivos (100%)
+ota: componente aplicado: apps -> versao 2.0 (backup em anteriores/) [1 de 2 - 50%]
+ota: aplicando componente 2 de 2 (50%): desktop 2.0
+ota: extraindo desktop: 1 de 2 arquivos (50%)
+ota: extraindo desktop: 2 de 2 arquivos (100%)
+ota: componente aplicado: desktop -> versao 2.0 (backup em anteriores/) [2 de 2 - 100%]
+ota: atualizacao aplicada (apps 2.0, desktop 2.0); aguardando boot-ok do shell
+PASS 2a apps aplicado
+PASS 2b desktop aplicado
+PASS 2c versoes ativas sao 2.0
+PASS 2d backups guardam as versoes boas
+PASS 2e pendentes/ removido no fim do ciclo feliz
+PASS 2f aguardando-boot-ok com os dois componentes
+PASS 2g contador de tentativas zerado apos o sucesso
+ota: DIVERGENCIA: sha256 de desktop.tar.gz nao confere com o manifesto ancorado; nada aplicado; pendentes preservados (tentativa 1 de 3)
+PASS 3a apps NAO foi aplicado
+PASS 3b desktop NAO foi aplicado
+PASS 3c nenhum backup foi feito
+PASS 3d pendentes/ preservado byte a byte
+PASS 3e ota.log nomeia o pacote e a divergencia de sha
+PASS 3f contador de tentativas = 1
+ota: ERRO: pacote pendente nao encontrado: /tmp/prova-ota142-w76e2enh/dados/.sistema/pendentes/desktop.tar.gz (componente desktop); nada aplicado; pendentes preservados (tentativa 1 de 3)
+PASS 4a boot 1: pendentes/ ainda no lugar
+ota: ERRO: pacote pendente nao encontrado: /tmp/prova-ota142-w76e2enh/dados/.sistema/pendentes/desktop.tar.gz (componente desktop); nada aplicado; pendentes preservados (tentativa 2 de 3)
+PASS 4b boot 2: pendentes/ ainda no lugar, contador = 2
+ota: ERRO: pacote pendente nao encontrado: /tmp/prova-ota142-w76e2enh/dados/.sistema/pendentes/desktop.tar.gz (componente desktop); nada aplicado; pendentes preservados (tentativa 3 de 3)
+ota: pendentes rejeitados apos 3 tentativas pelo mesmo motivo (ERRO: pacote pendente nao encontrado: /tmp/prova-ota142-w76e2enh/dados/.sistema/pendentes/desktop.tar.gz (componente desktop)); fila movida para /tmp/prova-ota142-w76e2enh/dados/.sistema/pendentes-rejeitados
+PASS 4c boot 3: pendentes/ saiu do lugar
+PASS 4d fila inteira esta em pendentes-rejeitados/
+PASS 4e ota.log registra motivo e destino da rejeicao
+PASS 4f contador zerado apos a rejeicao
+PASS 4g nada foi aplicado nos 3 boots
+PASS 4h 4o boot (main) normal, sem pendentes: rc=0
+PASS 4i 4o boot nao recria pendentes nem mexe nos componentes
+ota: aplicando componente 1 de 2 (0%): apps 2.0
+ota: extraindo apps: 1 de 2 arquivos (50%)
+ota: extraindo apps: 2 de 2 arquivos (100%)
+ota: componente aplicado: apps -> versao 2.0 (backup em anteriores/) [1 de 2 - 50%]
+ota: aplicando componente 2 de 2 (50%): desktop 2.0
+ota: extraindo desktop: 1 de 2 arquivos (50%)
+ota: extraindo desktop: 2 de 2 arquivos (100%)
+ota: componente aplicado: desktop -> versao 2.0 (backup em anteriores/) [2 de 2 - 100%]
+ota: atualizacao aplicada (apps 2.0, desktop 2.0); aguardando boot-ok do shell
+PASS 5a tudo aplicado de uma vez
+PASS 5b pendentes/ removido e aguardando-boot-ok gravado
+PASS 5c backups das versoes boas em anteriores/
+PASS 5d sem contador de tentativas
+ota: aplicando componente 1 de 2 (0%): compA 2.0
+ota: extraindo compA: 1 de 2 arquivos (50%)
+ota: extraindo compA: 2 de 2 arquivos (100%)
+ota: componente aplicado: compA -> versao 2.0 (backup em anteriores/) [1 de 2 - 50%]
+ota: aplicando componente 2 de 2 (50%): compB 2.0
+ota: extraindo compB: 1 de 2 arquivos (50%)
+ota: extraindo compB: 2 de 2 arquivos (100%)
+PASS 6a queda simulada levantou excecao
+PASS 6b compA foi trocado antes da queda
+PASS 6c backup de compA e a versao BOA
+PASS 6d aplicados.txt marca compA (e nao compB)
+PASS 6e pendentes.json sobreviveu a queda
+ota: aplicando componente 1 de 2 (0%): compA 2.0
+ota: componente compA ja aplicado neste ciclo (marca em aplicados.txt); backup preservado
+ota: aplicando componente 2 de 2 (50%): compB 2.0
+ota: extraindo compB: 1 de 2 arquivos (50%)
+ota: extraindo compB: 2 de 2 arquivos (100%)
+ota: componente aplicado: compB -> versao 2.0 (backup em anteriores/) [2 de 2 - 100%]
+ota: atualizacao aplicada (compA 2.0, compB 2.0); aguardando boot-ok do shell
+PASS 6f reexecucao concluiu compB
+PASS 6g backup de compA NAO foi refeito na reexecucao
+PASS 6h backup de compA continua sendo a versao BOA
+ota: ROLLBACK executado: componentes restaurados: compA 1.0, compB 1.0
+PASS 6i rollback restaura compA bom
+PASS 6j rollback restaura compB bom
+ota: DIVERGENCIA: versao.txt de desktop e 9.9.9, mas o plano declara 2.0; pacote recusado; nada aplicado; pendentes preservados (tentativa 1 de 3)
+PASS 7a nada aplicado com versao.txt divergente
+PASS 7b pendentes/ preservado byte a byte
+PASS 7c divergencia de versao no ota.log, nomeando o componente
+ota: ERRO: pacote de desktop sem versao.txt; pacote recusado; nada aplicado; pendentes preservados (tentativa 1 de 3)
+PASS 8a nada aplicado com versao.txt ausente
+PASS 8b pendentes/ preservado byte a byte
+PASS 8c erro de versao.txt ausente no ota.log, nomeando o componente
+RESULTADO aplicar.py build142: PASS

@@ -1,0 +1,54 @@
+# Harness build142: replica FIEL da criacao da barra Luna
+# (desktop_sessao.propria da v33, linhas 3281-3400), tela 1366x768.
+funcao ao_nada(arg) {
+}
+funcao ao_iniciar_img(arg) {
+}
+funcao ao_janelas() {
+}
+funcao ao_bandeja_abrir(arg) {
+}
+funcao ao_relogio_clique(arg) {
+}
+funcao ao_tarefa_slot(idx_txt) {
+}
+funcao tique() {
+}
+
+tema("#3a6ea5", "#245edb", "#ffffff")
+seja larg_tela = 1366
+seja alt_tela = 768
+seja barra = janela("Barra Propria", larg_tela, 40)
+painel(barra)
+posicao(barra, 0, alt_tela - 40)
+gradiente(barra, 0, 0, larg_tela, 40, "#3f8cf3", "#245edb")
+imagem(barra, "icones/luna/iniciar_xp.png", 4, 2, 100, 36, ao_iniciar_img)
+botao_cor(barra, "Janelas", 112, 5, 86, 30, "#245edb", "#ffffff", ao_janelas)
+seja tray_icones = ["icones/luna/tray_wifi.png", "icones/luna/tray_som.png", "icones/luna/tray_usb.png", "icones/luna/tray_vpn.png"]
+seja n_icones = tamanho(tray_icones)
+seja x_relogio_barra = larg_tela - 108
+seja grupo_larg = n_icones * 26 + (n_icones - 1) * 8
+seja grupo_x = x_relogio_barra - grupo_larg - 16
+seja icone_x = grupo_x
+para ic_t em tray_icones {
+    imagem(barra, ic_t, icone_x, 7, 26, 26, ao_nada)
+    icone_x = icone_x + 34
+}
+area_clique(barra, grupo_x - 6, 0, grupo_larg + 12, 40, ao_bandeja_abrir, "grupo")
+seja dispositivos = rotulo(barra, "", 632, 13)
+seja relogio = rotulo(barra, "15:32:46", x_relogio_barra + 6, 2)
+seja relogio_data = rotulo(barra, "13/12/2026", x_relogio_barra + 6, 20)
+area_clique(barra, x_relogio_barra, 0, larg_tela - x_relogio_barra, 40, ao_relogio_clique, "")
+seja rot_slots = []
+seja slots_ids = []
+# --- laco de slots EXATO da v33 (desktop 9.4.31, linhas 3395-3400) ---
+seja sx_s = 206
+seja i_s = 0
+enquanto i_s < 4 {
+    adicionar(rot_slots, rotulo(barra, "", sx_s + 4, 12))
+    adicionar(slots_ids, "")
+    area_clique(barra, sx_s - 4, 2, 174, 36, ao_tarefa_slot, texto(i_s))
+    sx_s = sx_s + 178
+    i_s = i_s + 1
+}
+mostrar(barra)

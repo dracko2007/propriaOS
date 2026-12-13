@@ -1,0 +1,26 @@
+#!/bin/sh
+# build142: marcas de tempo do boot pre-login (marca-boot.sh);
+# falha de log nunca quebra o starter.
+[ -f /opt/propria/sistema/marca-boot.sh ] && . /opt/propria/sistema/marca-boot.sh
+marca_inicio 30-ftp 2>/dev/null
+# Propria OS: servidor FTP (vsftpd)
+mountpoint -q /opt/propria/dados || { echo "Propria OS: disco de dados NAO montado - servico nao iniciado"; exit 1; }
+# OTA 9.0.1: certificado TLS unico (FTPS + HTTPS da midia), gerado na
+# primeira vez no disco de dados - nunca dentro do pacote OTA.
+CERT=/opt/propria/dados/.config/tls.pem
+mkdir -p /opt/propria/dados/.config
+if [ ! -f "$CERT" ]; then
+  openssl req -x509 -newkey rsa:2048 -keyout "$CERT" -out "$CERT" -days 3650 -nodes -subj "/CN=propriaos" >/dev/null 2>&1 && chmod 600 "$CERT"
+  echo "Propria OS: certificado TLS autoassinado gerado em dados/.config/tls.pem"
+fi
+# build140 (auditoria 2.10): eco honesto - o rc do vsftpd e
+# testado e o erro vai para o boot.log dos dados, nao para
+# /dev/null. Porta ocupada ou config invalida vinda de OTA nao
+# produzem mais boot verde com o servico morto.
+mkdir -p /opt/propria/dados/.sistema
+if vsftpd /etc/vsftpd/vsftpd.conf >>/opt/propria/dados/.sistema/boot.log 2>&1; then
+  echo "Propria OS: FTPS iniciado na porta 21 (usuario nas, TLS obrigatorio)"
+else
+  echo "Propria OS: AVISO - vsftpd nao subiu (ver dados/.sistema/boot.log)"
+fi
+marca_fim 30-ftp 2>/dev/null || true

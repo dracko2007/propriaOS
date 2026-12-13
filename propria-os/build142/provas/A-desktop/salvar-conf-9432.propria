@@ -1,0 +1,31 @@
+seja conf = {"tema": "oceano", "segundos": "nao", "data": "sim", "desempenho": "normal"}
+funcao salvar_conf() {
+    # Regrava o ux.conf a partir do dict lido na subida,
+    # preservando as chaves que esta sessao conhece (tema,
+    # segundos, data, desempenho, interface).
+    seja linhas_c = ["tema=" + conf["tema"],
+                     "segundos=" + conf["segundos"],
+                     "data=" + conf["data"]]
+    se tem_chave(conf, "desempenho") {
+        adicionar(linhas_c, "desempenho=" + conf["desempenho"])
+    }
+    se tem_chave(conf, "interface") {
+        adicionar(linhas_c, "interface=" + conf["interface"])
+    }
+    # build142 (desktop 9.4.32, varredura): mesmo criterio do
+    # salvar de aplicar_desempenho - persistir a exibicao
+    # (segundos/data) e nao essencial; como usuario comum o
+    # ux.conf e do root e o erro abortaria o callback antes de
+    # o popup Data e Hora fechar e reabrir com o novo estado.
+    tentar {
+        salvar("dados/.config/ux.conf", juntar(linhas_c, "\n") + "\n")
+    } erro {
+    }
+}
+salvar_conf()
+mostre "DEPOIS-DE-SALVAR_CONF: o chamador seguiu vivo"
+tentar {
+    salvar("dados/.sistema/abrir-config.txt", "datahora")
+} erro {
+}
+mostre "DEPOIS-DA-MARCA: o escolher() seria chamado aqui"
