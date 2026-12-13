@@ -1,0 +1,45 @@
+=== PROVA 1: sintaxe pelo motor (comparativo com a base) ===
+ia_conversa base build141: (1, 'Erro: linha 3047: funcao nao definida: janela')
+ia_conversa build143:     (1, 'Erro: linha 3156: funcao nao definida: janela')
+OK  motor: mesmo primeiro erro de GUI da base (linha deslocada pelas linhas novas)
+
+=== PROVA 2: caminhos novos no app (estrutural) ===
+OK  download_vivo existe
+OK  pgrep com [i] (nao casa consigo)
+OK  limpar_download_morto existe
+OK  ao_cancelar_download existe
+OK  detectar confere processo vivo
+OK  tique desiste apos 3 tiques sem processo
+OK  tique trata fim cancelado
+OK  botao Cancelar na tela Baixando
+OK  botao Cancelar na tela Modelos
+OK  segundo download bloqueado
+OK  linha 4 (PID) lida
+OK  base nao tinha download_vivo
+
+=== PROVA 3: instalar-modelo.sh real, bancada ===
+download-atual.txt: ['/tmp/provas143/ok/.sistema/ia/modelos/Bancada.gguf.tmp', 'Bancada (teste)', '12345', '22729']
+OK  linha 1 = .tmp
+OK  linha 2 = rotulo
+OK  linha 3 = bytes
+OK  linha 4 = PID vivo do script
+apos TERM: fim = cancelado | saida: ['baixando modelo de: https://exemplo.invalid/modelo.gguf']
+OK  fim = cancelado
+OK  download-atual.txt removido
+OK  .tmp removido
+OK  modelo nao entrou na estante
+OK  wget recebeu -T 30
+wget falha -> fim = ok | log: ['wget -T 30 -O /tmp/provas143/curl/.sistema/ia/modelos/Bancada.gguf.tmp https://exemplo.invalid/modelo.gguf', 'curl -L --connect-timeout 30 --speed-limit 1024 --speed-time 60 -o /tmp/provas143/curl/.sistema/ia/modelos/Bancada.gguf.tmp https://exemplo.invalid/modelo.gguf']
+OK  fim = ok via curl
+OK  modelo na estante via curl
+OK  curl com --connect-timeout 30 e --speed-limit
+OK  fim = ok via wget
+OK  estado removido no ok
+
+=== PROVA 4: estado morto e padrao pgrep ===
+OK  comando de limpeza extraido do app
+OK  limpeza apaga estado e .tmp
+pgrep sem download rodando: nao
+OK  pgrep nao casa com a propria linha
+
+RESULTADO: TODAS VERDES
